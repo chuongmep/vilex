@@ -1,0 +1,52 @@
+//! Mô hình ngôn ngữ nhỏ: bộ ba âm tiết đã tỉa, từ điển tần suất tiếng Anh. Chi phí = -ln(xác suất).
+use crate::syl::{parse, plain};
+use std::collections::HashMap;
+
+pub fn mix(k: u64) -> u64 { let mut x = k ^ 0x9E37_79B9_7F4A_7C15; x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9); x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB); x ^ (x >> 31) }
+
+struct Table { m: usize, d: Vec<u8> }
+impl Table {
+    fn get(&self, k: u64) -> Option<f32> {
+        let h = mix(k); let mut i = ((h >> 20) % self.m as u64) as usize; let f = (h as u16) | 1;
+        loop { let g = u16::from_le_bytes([self.d[2 * i], self.d[2 * i + 1]]); if g == 0 { return None; } if g == f { return Some(self.d[2 * self.m + i] as f32 / 12.0); } i += 1; if i == self.m { i = 0; } }
+    }
+}
+pub struct Syl { pub base: Vec<char>, pub tone: u8 }
+pub struct Model {
+    pub words: Vec<Syl>, pub by_plain: HashMap<String, Vec<u16>>, pub foreign: HashMap<String, u16>, pub ids: HashMap<(String, u8), u16>,
+    p1: Vec<u8>, t2: Table, t3: Table, pub en: HashMap<String, f32>, tri: Vec<u8>,
+}
+pub const F: u16 = 0; pub const S: u16 = 1; pub const NO: u16 = u16::MAX;
+impl Model {
+    pub fn load(mut d: &[u8]) -> Option<Model> {
+        let mut s: Vec<&[u8]> = vec![];
+        while d.len() >= 4 { let n = u32::from_le_bytes(d[..4].try_into().ok()?) as usize; if d.len() < 4 + n { return None; } s.push(&d[4..4 + n]); d = &d[4 + n..]; }
+        if s.len() != 10 { return None; }
+        let nsy = u32::from_le_bytes(s[1].try_into().ok()?) as usize;
+        let (mut words, mut by_plain, mut foreign, mut ids) = (vec![], HashMap::<String, Vec<u16>>::new(), HashMap::new(), HashMap::new());
+        for (i, w) in std::str::from_utf8(s[0]).ok()?.split('\n').enumerate() {
+            if i < 2 { words.push(Syl { base: vec![], tone: 0 }); }
+            else if i < 2 + nsy { let (b, t) = w.split_at(w.len() - 1); let t = t.as_bytes()[0] - b'0'; let v: Vec<char> = b.chars().collect(); by_plain.entry(v.iter().map(|c| plain(*c)).collect()).or_default().push(i as u16); ids.insert((b.to_string(), t), i as u16); words.push(Syl { base: v, tone: t }); }
+            else { foreign.insert(w.to_string(), i as u16); words.push(Syl { base: w.chars().collect(), tone: 0 }); }
+        }
+        let tab = |m: &[u8], d: &[u8]| Table { m: u32::from_le_bytes(m.try_into().unwrap()) as usize, d: d.to_vec() };
+        let en = std::str::from_utf8(s[7]).ok()?.split('\n').zip(s[8]).map(|(w, c)| (w.to_string(), *c as f32 / 12.0)).collect();
+        Some(Model { words, by_plain, foreign, ids, p1: s[2].to_vec(), t2: tab(s[3], s[4]), t3: tab(s[5], s[6]), en, tri: s[9].to_vec() })
+    }
+    pub fn uni(&self, w: u16) -> f32 { self.p1[w as usize] as f32 / 12.0 }
+    pub fn lm(&self, u: u16, v: u16, w: u16, a: (f32, f32)) -> f32 {
+        if v == NO { return self.uni(w); }
+        if u != NO { if let Some(c) = self.t3.get(2 << 60 | (u as u64) << 32 | (v as u64) << 16 | w as u64) { return c; } }
+        let b = if u != NO { a.1 } else { 0.0 };
+        if let Some(c) = self.t2.get(1 << 60 | (v as u64) << 16 | w as u64) { return c + b; }
+        self.uni(w) + a.0 + b
+    }
+    /// chi phí của một từ viết bằng chữ cái Latin, và có trong từ điển Anh hay không
+    pub fn en_cost(&self, w: &str) -> (f32, bool) {
+        if let Some(c) = self.en.get(w) { return (*c, true); }
+        let (mut a, mut b, mut c) = (0usize, 0usize, 0.0);
+        for k in w.bytes().filter(|x| x.is_ascii_lowercase()).map(|x| (x - b'a' + 1) as usize).chain([0]) { c += self.tri[(a * 27 + b) * 27 + k] as f32 / 24.0; a = b; b = k; }
+        (c, false)
+    }
+    pub fn word_id(&self, w: &str) -> u16 { let l = w.to_lowercase(); parse(&l).and_then(|k| self.ids.get(&k).copied()).or_else(|| self.foreign.get(&l).copied()).unwrap_or(F) }
+}

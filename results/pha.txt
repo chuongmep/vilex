@@ -1,0 +1,14 @@
+Tên riêng, địa danh 12/12
+Mã, đường dẫn, số 17/18
+Anh trùng âm tiết Việt 12/16
+Tiếng lóng, viết tắt 8/10
+Vần hiếm 12/12
+Gõ chồng phím, bỏ dấu muộn 13/13
+tong 74/81
+Mã, đường dẫn, số: max-width: 100px -> mã-width: 100px (muon max-width: 100px)
+Anh trùng âm tiết Việt: nghe nhacj too quas -> nghe nhạc tô quá (muon nghe nhạc too quá)
+Anh trùng âm tiết Việt: queue ddaayf -> quêu đầy (muon queue đầy)
+Anh trùng âm tiết Việt: own -> ơn (muon own)
+Anh trùng âm tiết Việt: nhaf cos car -> nhà có cả (muon nhà có car)
+Tiếng lóng, viết tắt: khphas -> khphas (muon khphá)
+Tiếng lóng, viết tắt: okie nha -> okie nhà (muon okie nha)

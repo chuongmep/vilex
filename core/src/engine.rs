@@ -1,0 +1,206 @@
+//! Bộ giải mã: mỗi từ là một chuỗi phím thô. Phím nào không phải chữ cái gốc thì phải là một dấu của âm tiết.
+use crate::model::*;
+use crate::syl::*;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Lang { Vi, En, Neutral }
+
+#[derive(Clone, Debug)]
+pub struct P { pub lam: f32, pub a2: f32, pub a3: f32, pub stay: f32, pub hop_ve: f32, pub hop_ev: f32, pub start_en: f32, pub oov: f32, pub en_bias: f32, pub skip: f32, pub mid: f32, pub cap: f32, pub over: f32, pub half: f32, pub loan: f32, pub slang: f32, pub tone_skip_hat: f32, pub bare_given: f32, pub chan: f32, pub free: f32, pub pre: f32, pub cancel: f32, pub decay: f32, pub prior: [f32; 5], pub fix: f32, pub beam: usize }
+impl Default for P { fn default() -> Self { P { lam: 0.85, a2: 0.96, a3: 0.576, stay: 0.045, hop_ve: 4.5, hop_ev: 2.1, start_en: 1.9, oov: 6.0, en_bias: 0.0, skip: 0.003, mid: 3.75, cap: 11.0, over: 3.0, half: 3.1, loan: 6.5, slang: 13.0, tone_skip_hat: 0.56, bare_given: 0.058, chan: 3.2, free: 2.0, pre: 7.8, cancel: 4.4, decay: 0.92, prior: [0.7, 2.75, 1.9, 3.0, 1.12], fix: 5.0, beam: 40 } } }
+
+/// Từ mượn tiếng Anh hay chen vào câu tiếng Việt và trùng phím với một âm tiết. Danh sách tự soạn.
+const LOAN: &str = " app box bug case chat check class clip code cool course deal demo design dev error ex file fix flex food form free game gas gym how inbox jeans job last laser less like link list live look mail max meet menu mess message mix mobile most next now offer order out owner page paper park part party pass past paste per plus poster post power pro push queen reset resort review robot room rose router sale server setup sex sexy ship shop show sir six size slow smart software sort source spa staff star start status step stock store story stress style super support tax taxi team test text tips top tour toxic trend type user vest video view virus visa vs wax web week wow zoom ";
+
+/// Dấu đã gõ, dấu còn thiếu, và kênh phím dùng để gõ dấu
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub struct Ev { pub gh: u8, pub sh: u8, pub gt: u8, pub st: u8, pub letters: u8, pub digits: u8 }
+#[derive(Clone, Debug)]
+pub struct Cand { pub lang: Lang, pub id: u16, pub text: String, pub cost: f32, pub ev: Ev }
+#[derive(Clone, Debug)]
+pub struct Tok { pub raw: String, pub text: String, pub lang: Lang, pub margin: f32, pub alts: Vec<(String, Lang, f32)>, pub ev: Ev }
+#[derive(Clone, Copy, Debug)]
+pub struct Ctx { pub u: u16, pub v: u16, pub lang: Lang }
+impl Default for Ctx { fn default() -> Self { Ctx { u: NO, v: S, lang: Lang::Neutral } } }
+
+/// Năm thói quen gõ: đủ dấu bằng chữ, chỉ thanh bằng chữ, đủ dấu bằng số, chỉ thanh bằng số, không dấu
+pub const STYLES: usize = 5;
+pub struct Engine { pub m: Model, pub p: P, pub rules: Rules, pub new_style: bool, pub guess: bool, pub hist: [f32; STYLES], pub fixed: Vec<(String, String, f32)> }
+
+struct Rem { keep: Vec<char>, tone: Option<u8>, circ: [u8; 3], any: u8, w: u8, horn: u8, breve: u8, d: u8, let_: u8, dig: u8, cost: f32 }
+#[derive(Clone, Copy)]
+struct Hyp { c: f32, u: u16, v: u16, lang: Lang, from: usize, cand: usize }
+
+/// Đưa chữ đã có dấu về phím thô, để quay lại sửa một từ cũ vẫn gõ tiếp được: "việ" thành "vieej"
+pub fn to_keys(s: &str) -> String {
+    let mut o = String::new(); let mut tone = 0;
+    for c0 in s.chars() {
+        let up = c0.is_uppercase(); let c = c0.to_lowercase().next().unwrap_or(c0); let mut b = c;
+        for (row, x) in TONED.iter() { if let Some(t) = row.chars().position(|y| y == c) { b = *x; if t > 0 { tone = t; } break; } }
+        let p = plain(b); let k = match b { 'ă' | 'ơ' | 'ư' => Some('w'), 'â' | 'ê' | 'ô' | 'đ' => Some(p), _ => None };
+        for x in [Some(p), k].into_iter().flatten() { if up { o.extend(x.to_uppercase()); } else { o.push(x); } }
+    }
+    if tone > 0 { o.push([' ', 's', 'f', 'r', 'x', 'j'][tone]); } o
+}
+
+impl Engine {
+    pub fn new(m: Model) -> Engine { Engine { m, p: P::default(), rules: Rules::new(), new_style: false, guess: true, hist: [0.0; STYLES], fixed: vec![] } }
+
+    fn removals(&self, l: &[char]) -> Vec<Rem> {
+        fn go(p: &P, l: &[char], i: usize, r: &mut Rem, last: Option<char>, out: &mut Vec<Rem>) {
+            if i == l.len() { out.push(Rem { keep: r.keep.clone(), ..*r }); return; }
+            let c = l[i]; let vow = r.keep.iter().any(|c| is_vowel(*c));
+            if c.is_ascii_alphabetic() { r.keep.push(c); go(p, l, i + 1, r, None, out); r.keep.pop(); }
+            let save = (r.tone, r.circ, r.any, r.w, r.horn, r.breve, r.d, r.let_, r.dig, r.cost);
+            let adj = |r: &Rem, x: char| last.is_some() || r.keep.last() == Some(&x);
+            let mut hit = false;
+            match c {
+                's' | 'f' | 'r' | 'x' | 'j' | 'z' if r.tone.is_none() || (vow && last.map_or(true, |l| l != c)) => {
+                    let t = match c { 's' => 1, 'f' => 2, 'r' => 3, 'x' => 4, 'j' => 5, _ => 0 };
+                    let nextv = l.get(i + 1).map_or(false, |c| is_vowel(*c));
+                    if vow { hit = r.tone != Some(t); if r.tone.is_some() { r.cost += p.over; } if nextv && l.get(i + 1) != r.keep.last() { r.cost += p.mid; } } else if nextv && i > 0 { hit = true; r.cost += p.pre; }
+                    if hit { if r.tone.is_none() { r.let_ += 1; } r.tone = Some(t); }
+                }
+                'a' | 'e' | 'o' => { let k = match c { 'a' => 0, 'e' => 1, _ => 2 }; if r.circ[k] == 0 && r.keep.contains(&c) { hit = true; r.circ[k] = 1; r.let_ += 1; if !adj(r, c) { r.cost += p.free; } } }
+                'w' => if r.w < 2 && r.keep.iter().any(|c| matches!(c, 'a' | 'o' | 'u')) { hit = true; r.w += 1; if r.w == 1 { r.let_ += 1; } },
+                'd' => if r.keep.first() == Some(&'d') && (r.d == 0 || i == 2) { hit = true; if r.d == 0 { r.let_ += 1; if i > 1 { r.cost += 0.4; } } else { r.cost += p.over; } r.d = 1; },
+                '0'..='5' => if vow && r.tone != Some(c as u8 - b'0') { hit = true; if r.tone.is_some() { r.cost += p.over; } r.tone = Some(c as u8 - b'0'); r.dig += 1; },
+                '6' => if r.any == 0 && vow { hit = true; r.any = 1; r.dig += 1; },
+                '7' => if r.horn == 0 && vow { hit = true; r.horn = 1; r.dig += 1; },
+                '8' => if r.breve == 0 && vow { hit = true; r.breve = 1; r.dig += 1; },
+                '9' => if r.d == 0 && r.keep.first() == Some(&'d') { hit = true; r.d = 1; r.dig += 1; },
+                _ => {}
+            }
+            if hit { go(p, l, i + 1, r, Some(c), out); (r.tone, r.circ, r.any, r.w, r.horn, r.breve, r.d, r.let_, r.dig, r.cost) = save; }
+        }
+        let mut out = vec![]; if l.len() > 14 || l.is_empty() { return out; }
+        let z = || Rem { keep: vec![], tone: None, circ: [0; 3], any: 0, w: 0, horn: 0, breve: 0, d: 0, let_: 0, dig: 0, cost: 0.0 };
+        go(&self.p, l, 0, &mut z(), None, &mut out);
+        // w đứng một mình là ư: dw, tw, nhwng
+        if let Some(i) = l.iter().position(|c| *c == 'w') { if i == 0 || !matches!(l[i - 1], 'a' | 'o' | 'u') { let mut v = l.to_vec(); v.insert(i, 'u'); let n = out.len(); go(&self.p, &v, 0, &mut z(), None, &mut out); for r in &mut out[n..] { r.cost += 0.7; } } }
+        out
+    }
+    /// các dấu đã gõ có hợp với âm tiết này không. Trả về (dấu mũ đã gõ, dấu mũ còn thiếu)
+    fn fit(r: &Rem, b: &[char]) -> Option<(u8, u8)> {
+        let has = |c: char| b.contains(&c) as u8; let (a, e, o, br, dd) = (has('â'), has('ê'), has('ô'), has('ă'), has('đ'));
+        let horn = (has('ơ') | has('ư')) as u8; let total = a + e + o + br + dd + horn;
+        let oo = b.windows(2).any(|w| w == ['o', 'o']);
+        if r.circ[0] > a || r.circ[1] > e || (r.circ[2] > o && !oo) || r.d > dd || r.horn > horn || r.breve > br { return None; }
+        if r.any > a + e + o || (r.w > 0 && br + horn == 0) { return None; }
+        if r.w > 1 && !(has('ơ') == 1 && has('ư') == 1) { return None; }
+        let g = r.circ[0] + r.circ[1] + if oo { 0 } else { r.circ[2] } + r.d + r.any + (r.w > 0 || r.horn > 0 || r.breve > 0) as u8;
+        Some((g.min(total), total - g.min(total)))
+    }
+    /// DDi, AAm, OWr: giữ Shift qua cả phím dấu của chữ đầu
+    fn dcap(l: &[char], up: &[bool]) -> bool { up.len() >= 2 && l.len() == up.len() && up[0] && up[1] && !up[2..].iter().any(|x| *x) && ((l[0] == l[1] && matches!(l[0], 'd' | 'a' | 'e' | 'o')) || (l[1] == 'w' && matches!(l[0], 'a' | 'o' | 'u'))) }
+    fn case(raw: &str, t: String) -> String {
+        let l: Vec<char> = raw.chars().filter(|c| c.is_alphabetic()).collect();
+        if l.len() > 1 && l.iter().all(|c| c.is_uppercase()) && t.chars().count() > 1 { return t.to_uppercase(); }
+        if l.first().map_or(false, |c| c.is_uppercase()) { let mut c = t.chars(); return c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str()); }
+        t
+    }
+    pub fn analyze(&self, raw0: &str) -> Vec<Cand> {
+        let raw: String = if raw0.is_ascii() { raw0.to_string() } else { to_keys(raw0) };
+        let mut o: Vec<Cand> = vec![]; let low = raw.to_ascii_lowercase(); let l: Vec<char> = low.chars().collect();
+        let lit = |lang, id, cost| Cand { lang, id, text: raw0.to_string(), cost, ev: Ev::default() };
+        let digit = l.iter().any(|c| c.is_ascii_digit()); let alpha = l.iter().any(|c| c.is_ascii_alphabetic());
+        if !alpha { return vec![lit(Lang::Neutral, NO, 0.0)]; }
+        if !l.iter().all(|c| c.is_ascii_alphanumeric()) { return vec![lit(Lang::En, F, if low.contains('\'') { 6.0 } else { 0.0 })]; }
+        let up: Vec<bool> = raw.chars().filter(|c| c.is_ascii_alphabetic()).map(|c| c.is_ascii_uppercase()).collect();
+        let allup = up.iter().all(|x| *x); let body = up.iter().skip(1).any(|x| *x) && !Self::dcap(&l, &up);
+        // tiếng Anh, tên riêng, mã
+        let ec = if digit { if l[0].is_ascii_digit() || body || allup { 2.0 } else { 13.0 } }
+            else if l.len() == 1 { if matches!(l[0], 'a' | 'i') { self.m.en_cost(&low).0 } else { 7.0 } }
+            else { let (c, known) = self.m.en_cost(&low); if known { c + self.p.en_bias } else { let c = c + self.p.oov; if allup && l.len() <= 5 { c.min(10.0) } else if body { c.min(9.0) } else if up[0] { (c - 2.0).max(8.0) } else { c } } };
+        o.push(lit(Lang::En, self.m.foreign.get(&low).copied().unwrap_or(F), ec));
+        if let Some(&f) = self.m.foreign.get(&low) { o.push(lit(Lang::Vi, f, 0.3)); }
+        if LOAN.contains(&format!(" {low} ")) { o.push(lit(Lang::Vi, F, self.p.loan)); }
+        // gõ đôi phím dấu để huỷ dấu: hass ra has
+        if !digit { for i in 2..l.len() { if l[i] == l[i - 1] && (matches!(l[i], 's' | 'f' | 'r' | 'x' | 'j' | 'w') || (matches!(l[i], 'a' | 'e' | 'o' | 'd') && l[i - 2] == l[i])) && (l[i] == 'd' || l[..i].iter().any(|c| is_vowel(*c) && *c != 'w')) && (matches!(l[i], 'a' | 'e' | 'o' | 'd') || l[..i - 1].iter().any(|c| is_vowel(*c))) { let mut t: Vec<char> = raw.chars().collect(); t.remove(i); let t: String = t.into_iter().collect(); let (c, k) = self.m.en_cost(&t.to_ascii_lowercase()); o.push(Cand { lang: Lang::En, id: F, text: t, cost: c + if k { 0.0 } else { self.p.oov } + self.p.cancel, ev: Ev::default() }); break; } } }
+        if body && !allup { return o; }
+        let mut seen: Vec<(u16, f32, usize)> = vec![]; let rs = self.removals(&l);
+        for r in &rs {
+            let k: String = r.keep.iter().collect();
+            for &id in self.m.by_plain.get(&k).map(|v| v.as_slice()).unwrap_or(&[]) {
+                let s = &self.m.words[id as usize]; if let Some(t) = r.tone { if t != s.tone { continue; } }
+                let Some((gh, sh)) = Self::fit(r, &s.base) else { continue };
+                let gt = (r.tone.unwrap_or(0) > 0) as u8; let ev = Ev { gh, sh, gt, st: (s.tone > 0) as u8 - gt, letters: r.let_, digits: r.dig };
+                if let Some(x) = seen.iter_mut().find(|x| x.0 == id) { if r.cost < x.1 { x.1 = r.cost; o[x.2].cost = r.cost; o[x.2].ev = ev; } continue; }
+                let b: String = s.base.iter().collect(); seen.push((id, r.cost, o.len()));
+                o.push(Cand { lang: Lang::Vi, id, text: Self::case(&raw, compose(&b, s.tone, self.new_style)), cost: r.cost, ev });
+            }
+        }
+        // âm tiết hiếm, địa danh, tiếng lóng: chỉ nhận khi người gõ đã ghi đủ dấu
+        for r in &rs {
+            if r.let_ + r.dig == 0 || r.any > 0 { continue; }
+            let mut b: Vec<char> = r.keep.clone(); let Some(vi) = (0..b.len()).find(|&i| is_vowel(b[i]) && !(i == 1 && b[0] == 'q')) else { continue };
+            if r.d > 0 { b[0] = 'đ'; }
+            let mut ok = true; for (k, c, m) in [(0, 'a', 'â'), (1, 'e', 'ê'), (2, 'o', 'ô')] { if r.circ[k] > 0 { match (vi..b.len()).find(|&i| b[i] == c) { Some(i) => b[i] = m, None => ok = false } } }
+            if r.w > 0 || r.horn > 0 { let v: Vec<usize> = (vi..b.len()).filter(|&i| matches!(b[i], 'o' | 'u')).collect(); if v.len() >= 2 && b[v[0]] == 'u' && b[v[1]] == 'o' { if v[1] + 1 < b.len() { b[v[0]] = 'ư'; } b[v[1]] = 'ơ'; } else if let Some(i) = v.first() { b[*i] = if b[*i] == 'o' { 'ơ' } else { 'ư' }; } else if let Some(i) = b.iter().position(|c| *c == 'a') { b[i] = 'ă'; } else { ok = false; } }
+            if r.breve > 0 { if let Some(i) = b.iter().position(|c| *c == 'a') { b[i] = 'ă'; } else { ok = false; } }
+            if !ok { continue; } let bs: String = b.iter().collect(); let t = r.tone.unwrap_or(0);
+            if self.m.ids.contains_key(&(bs.clone(), t)) { continue; }
+            let lv = self.rules.level(&bs, t); if lv == 0 { continue; }
+            let text = Self::case(&raw, compose(&bs, t, self.new_style)); if o.iter().any(|c| c.text == text) { continue; }
+            o.push(Cand { lang: Lang::Vi, id: F, text, cost: r.cost + if lv == 2 { 9.0 } else { self.p.slang }, ev: Ev { gh: (r.let_ + r.dig).saturating_sub((t > 0) as u8), sh: 0, gt: (t > 0) as u8, st: 0, letters: r.let_, digits: r.dig } });
+        }
+        if !self.guess { for c in o.iter_mut() { c.cost += 12.0 * (c.ev.sh + c.ev.st) as f32; } }
+        for c in o.iter_mut() { for f in &self.fixed { if f.0 == low { if f.1 == c.text.to_lowercase() { c.cost -= f.2; } } } }
+        o
+    }
+    fn emit(&self, s: usize, e: &Ev) -> f32 {
+        let p = &self.p; let ln = |x: f32| -x.ln(); let g = |n: u8, q: f32| n as f32 * ln(q);
+        let (qh, qt) = match s { 0 | 2 => (p.skip, p.skip), 1 | 3 => (p.tone_skip_hat, p.skip), _ => (1.0 - p.bare_given, 1.0 - p.bare_given) };
+        let ch = match s { 0 | 1 => e.digits, 2 | 3 => e.letters, _ => 0 } as f32 * p.chan;
+        (if s == 4 && e.gh > 0 && e.st > 0 { p.half } else { 0.0 }) + g(e.sh, qh) + g(e.gh, 1.0 - qh) + g(e.st, qt) + g(e.gt, 1.0 - qt) + ch
+    }
+    /// Giải mã một cụm. lock: chữ đã chốt cho từng từ (rỗng là chưa)
+    pub fn decode(&self, toks: &[&str], lock: &[&str], cx: Ctx) -> Vec<Tok> {
+        let p = &self.p; let n = toks.len(); if n == 0 { return vec![]; }
+        let cs: Vec<Vec<Cand>> = toks.iter().enumerate().map(|(i, t)| {
+            let k = lock.get(i).copied().unwrap_or(""); let mut c = self.analyze(t);
+            if !k.is_empty() { let hit: Vec<Cand> = c.iter().filter(|c| c.text == k).cloned().collect(); c = if hit.is_empty() { let id = self.m.word_id(k); vec![Cand { lang: if id == F { Lang::En } else { Lang::Vi }, id, text: k.to_string(), cost: 0.0, ev: Ev::default() }] } else { hit }; }
+            c }).collect();
+        // chi phí tốt nhất đi qua từng ứng viên, gộp mọi thói quen gõ
+        let mut via: Vec<Vec<f32>> = cs.iter().map(|c| vec![f32::MAX; c.len()]).collect(); let (mut best, mut path) = (f32::MAX, vec![0usize; n]);
+        for s in 0..STYLES {
+            let mut beams: Vec<Vec<Hyp>> = Vec::with_capacity(n + 1); beams.push(vec![Hyp { c: self.hist[s] + p.prior[s], u: cx.u, v: cx.v, lang: cx.lang, from: 0, cand: 0 }]);
+            for c in &cs {
+                let prev = beams.last().unwrap(); let mut nx: Vec<Hyp> = Vec::with_capacity(prev.len() * c.len());
+                let em: Vec<f32> = c.iter().map(|x| x.cost + self.emit(s, &x.ev)).collect();
+                for (hi, h) in prev.iter().enumerate() { for (ci, x) in c.iter().enumerate() {
+                    let (t, u, v, lang) = match x.lang {
+                        Lang::Neutral => (0.0, NO, NO, h.lang),
+                        Lang::Vi => ({ let l = p.lam * self.m.lm(h.u, h.v, x.id, (p.a2, p.a3)); if x.ev.letters + x.ev.digits > 0 && x.ev.sh + x.ev.st == 0 { l.min(p.cap) } else { l } } + match h.lang { Lang::Vi => p.stay, Lang::En => p.hop_ev, _ => 0.35 }, h.v, x.id, Lang::Vi),
+                        Lang::En => (match h.lang { Lang::En => p.stay, Lang::Vi => p.hop_ve, _ => p.start_en }, h.v, x.id, Lang::En),
+                    };
+                    let c = h.c + em[ci] + t; if let Some(y) = if n <= 4 { None } else { nx.iter_mut().find(|y| y.u == u && y.v == v && y.lang == lang && y.cand == ci) } { if c < y.c { y.c = c; y.from = hi; } } else { nx.push(Hyp { c, u, v, lang, from: hi, cand: ci }); }
+                } }
+                nx.sort_by(|a, b| a.c.total_cmp(&b.c)); nx.truncate(if n <= 4 { p.beam * 3 } else { p.beam }); beams.push(nx);
+            }
+            for (k, h) in beams[n].iter().enumerate() {
+                let (mut i, mut j) = (n, k); let b = h.c < best; if b { best = h.c; }
+                while i > 0 { let y = beams[i][j]; if h.c < via[i - 1][y.cand] { via[i - 1][y.cand] = h.c; } if b { path[i - 1] = y.cand; } j = y.from; i -= 1; }
+            }
+        }
+        (0..n).map(|i| {
+            let c = &cs[i]; let b = path[i]; let mut a: Vec<(String, Lang, f32)> = vec![];
+            for (k, x) in c.iter().enumerate() { let q = if via[i][k] < f32::MAX { via[i][k] - best } else { 25.0 + x.cost + self.emit(0, &x.ev) + if x.lang == Lang::Vi { self.m.uni(x.id) } else { 0.0 } }; if let Some(y) = a.iter_mut().find(|y| y.0 == x.text) { if q < y.2 { y.2 = q; y.1 = x.lang; } } else { a.push((x.text.clone(), x.lang, q)); } }
+            a.sort_by(|x, y| x.2.total_cmp(&y.2)); let m = a.iter().find(|x| x.0 != c[b].text).map_or(30.0, |x| x.2); a.truncate(8);
+            Tok { raw: toks[i].to_string(), text: c[b].text.clone(), lang: c[b].lang, margin: m, alts: a, ev: c[b].ev }
+        }).collect()
+    }
+    pub fn push(&self, cx: Ctx, t: &Tok) -> Ctx { if t.lang == Lang::Neutral { return Ctx { u: NO, v: NO, lang: cx.lang }; } let id = self.m.word_id(&t.text); Ctx { u: cx.v, v: if t.lang == Lang::En { self.m.foreign.get(&t.text.to_lowercase()).copied().unwrap_or(F) } else { id }, lang: t.lang } }
+    /// Ghi nhận thói quen gõ từ một từ đã khoá
+    pub fn learn(&mut self, t: &Tok) {
+        if t.lang != Lang::Vi || (t.ev.gh + t.ev.sh + t.ev.gt + t.ev.st) == 0 { return; }
+        let e: Vec<f32> = (0..STYLES).map(|s| self.emit(s, &t.ev)).collect(); let m = e.iter().copied().fold(f32::MAX, f32::min);
+        for s in 0..STYLES { self.hist[s] = self.hist[s] * self.p.decay + (e[s] - m).min(8.0); }
+        let m = self.hist.iter().copied().fold(f32::MAX, f32::min); for h in &mut self.hist { *h -= m; }
+    }
+    /// Người dùng vừa đổi một từ: nhớ ngay, đổi lại thì quên
+    pub fn fix(&mut self, raw: &str, text: &str) {
+        let (r, t) = (raw.to_lowercase(), text.to_lowercase()); let add = self.p.fix;
+        self.fixed.retain(|f| f.0 != r); self.fixed.push((r, t, add)); if self.fixed.len() > 500 { self.fixed.remove(0); }
+    }
+}
