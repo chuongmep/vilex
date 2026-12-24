@@ -173,6 +173,7 @@ fn main() {
         "no-literal",
         "no-loan",
         "no-switchcost",
+        "guess-off",
     ];
     let jobs: Vec<(usize, usize)> = (0..names.len()).flat_map(|i| (0..st.len()).map(move |j| (i, j))).collect();
     let nx = std::sync::atomic::AtomicUsize::new(0);
@@ -191,6 +192,8 @@ fn main() {
                     _ => d.clone(),
                 };
                 let mut e = Engine::new(Model::load(&m).unwrap());
+                // omitted marks can only be restored with the option on; it is off by default since 0.1.0-alpha.3
+                e.guess = i != 8;
                 let mut o = Opt { win: 1, adapt: true };
                 match i {
                     3 => o.adapt = false,
@@ -248,6 +251,7 @@ fn main() {
     // latency: each keystroke decodes previous + current word
     let t0 = Instant::now();
     let mut e = Engine::new(Model::load(&d).unwrap());
+    e.guess = true;
     println!("load ms {:.1}", t0.elapsed().as_secs_f64() * 1e3);
     let rules = Rules::new();
     let mut rnd = 7;

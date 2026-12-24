@@ -4,6 +4,7 @@ use crate::engine::{to_keys, Ctx, Engine, Ev, Lang, Tok};
 use crate::{sim, syl::{plain, TONED}};
 
 /// Giữ tối đa chừng này ký tự để nhìn lại ngữ cảnh khi chạy như bộ gõ hệ thống
+const CALM: u8 = 3;
 const KEEP: usize = 256;
 /// Bỏ qua cách hiểu quá xa
 const MAX_MARGIN: f32 = 23.95;
@@ -61,6 +62,8 @@ pub struct Typer {
     pub cur: Option<Word>,
     pub last: Option<Word>,
     ctx: Vec<(String, Lang)>,
+    /// đang viết tiếng Anh được bao lâu, giữ qua dấu câu
+    english: u8,
     /// None: không nhớ để hoàn tác
     undo: Option<Vec<(Vec<char>, usize)>>,
     /// phần trước mốc này đã giao hẳn cho ứng dụng, không sửa lại được (chỉ IBus dùng)
@@ -114,7 +117,7 @@ impl Typer {
         let Some(u) = &mut self.undo else { return };
         if u.last().map_or(true, |x| x.0 != self.text) { u.push((self.text.clone(), self.pos)); if u.len() > MAX_UNDO { u.remove(0); } }
     }
-    pub fn forget_words(&mut self) { self.cur = None; self.last = None; self.ctx.clear(); }
+    pub fn forget_words(&mut self) { self.english = 0; self.cur = None; self.last = None; self.ctx.clear(); }
 
     // ---- cho bộ gõ hệ thống
     /// Con trỏ đã đi chỗ khác: quên hết chữ xung quanh
@@ -165,8 +168,9 @@ impl Typer {
         let new: Vec<char> = out.chars().collect();
         self.text.splice(w.start..w.end(), new.iter().copied()); w.out = new;
     }
-    fn decode(e: &Engine, ctx: &[(String, Lang)], toks: &[(&str, &str)]) -> Vec<Tok> {
-        let mut cx = Ctx::default();
+    /// english: đã viết tiếng Anh được bao lâu, xem Engine::english. Từ 2 trở lên thì coi như vẫn trong đoạn tiếng Anh
+    fn decode(e: &Engine, english: u8, ctx: &[(String, Lang)], toks: &[(&str, &str)]) -> Vec<Tok> {
+        let mut cx = Ctx::default(); if english > 1 { (cx.lang, cx.run) = (Lang::En, english); }
         for (text, lang) in ctx { cx = e.push(cx, &Tok { raw: String::new(), text: text.clone(), lang: *lang, margin: 0.0, alts: vec![], ev: Ev::default() }); }
         let (raw, lock): (Vec<&str>, Vec<&str>) = toks.iter().copied().unzip();
         e.decode(&raw, &lock, cx)
@@ -215,8 +219,9 @@ impl Typer {
         let all = c.keys(); let mut show = all.clone(); c.guess = all.clone();
         if c.code {}
         else if self.kind != Kind::Vilex { show = self.classic(e, &all, false); c.guess = show.clone(); }
-        else if let Some(t) = Self::decode(e, &self.context(), &[(&all, "")]).pop() {
-            if !(t.lang == Lang::Vi && t.ev.letters + t.ev.digits == 0 && all.is_ascii()) { show = t.text.clone(); }
+        else if let Some(t) = Self::decode(e, self.english, &self.context(), &[(&all, "")]).pop() {
+            // giữa đoạn tiếng Anh thì chờ hết từ mới thêm dấu, để ther không nhảy thành thẻ rồi lại thành there
+            if self.english < CALM && !(t.lang == Lang::Vi && t.ev.letters + t.ev.digits == 0 && all.is_ascii()) { show = t.text.clone(); }
             c.guess = t.text;
         }
         self.put(&mut c, &show);
@@ -244,10 +249,10 @@ impl Typer {
                 let lock = if c.locked { c.text() } else { String::new() };
                 let mut done = if let Some(mut l) = joined {
                     let (free, old) = (!l.locked && !l.code, l.text());
-                    let d = Self::decode(e, &self.ctx, &[(&l.raw, if free { "" } else { &old }), (&all, &lock)]);
+                    let d = Self::decode(e, self.english, &self.ctx, &[(&l.raw, if free { "" } else { &old }), (&all, &lock)]);
                     if free && d[0].text != old { let n = l.out.len(); self.put(&mut l, &d[0].text); c.start = c.start + l.out.len() - n; }
                     e.learn(&d[0]); self.ctx.push((l.text(), d[0].lang)); d
-                } else { Self::decode(e, &[], &[(&all, &lock)]) };
+                } else { Self::decode(e, self.english, &[], &[(&all, &lock)]) };
                 if let Some(t) = done.pop() {
                     c.lang = t.lang; let mut out = t.text;
                     let common = e.m.en.get(all.to_lowercase().as_str()).map_or(false, |c| *c < 13.0);
@@ -255,6 +260,7 @@ impl Typer {
                     self.put(&mut c, &out);
                 }
             }
+            self.english = if c.code { self.english } else { e.english(self.english, &c.text(), c.lang) };
             self.pos = c.end(); c.raw = all; c.rest.clear(); c.choices.clear(); self.last = Some(c);
             let n = self.ctx.len().saturating_sub(2); self.ctx.drain(..n);
         }
@@ -294,7 +300,7 @@ impl Typer {
         if !w.choices.is_empty() { return; }
         let raw = w.keys(); let first = if p == Place::Old { bare(&w.text()) } else { raw.clone() };
         let cx = match p { Place::Current => self.context(), Place::Last => self.ctx.clone(), Place::Old => self.neighbours(w.start) };
-        let alts = |k: &str| Self::decode(e, &cx, &[(k, "")]).pop().map(|t| t.alts).unwrap_or_default();
+        let alts = |k: &str| Self::decode(e, self.english, &cx, &[(k, "")]).pop().map(|t| t.alts).unwrap_or_default();
         let mut found = alts(&first); if raw != first { found.extend(alts(&raw).into_iter().filter(|x| x.0 != raw)); }
         let mut v = vec![w.text()];
         let more = if w.ja.is_empty() { ja } else { vec![] };

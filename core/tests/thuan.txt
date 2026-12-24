@@ -1,0 +1,114 @@
+# Đề cho tests/many.rs: câu toàn tiếng Việt và câu toàn tiếng Anh, tự soạn. "tên = ..." là nhóm từ, {tên} trong mẫu câu được thay bằng một từ trong nhóm.
+# Nhóm từ Anh cố ý chọn nhiều từ mà gõ Telex sẽ thành chữ Việt: car, cats, beer, hair, door, box, mix, test, queue
+n1 = car, box, test, door, book, room, cow, beer, roof, tax, fox, boss, bus, class, glass, moon, food, tree, street, coffee, queue, hair, nose, rose, horse, house, mouse, wheel, seed, week, server, browser, password, keyboard, mirror, letter, paper, ladder, window, tower, flower, shower, river, tiger, finger, summer, winter, dinner, buffer, folder, router, sensor, engine, camera, wallet, jacket, basket, ticket, rocket, pocket
+n2 = cars, cats, dogs, boxes, tests, doors, books, rooms, cows, beers, taxes, glasses, trees, streets, queues, roses, horses, houses, wheels, seeds, weeks, servers, letters, papers, flowers, tigers, fingers, tickets, sensors, files, errors, users, orders, numbers, teachers, farmers, drivers, answers, offers, photos, videos, shoes, eggs, maps, keys, songs, rules, tools, cookies, screws
+j = new, old, red, blue, green, yellow, small, large, cheap, expensive, broken, clean, dirty, empty, full, heavy, light, dark, quiet, loud, simple, complex, strange, familiar, wooden, plastic, modern, ancient, soft, hard, sweet, sour, wet, dry, fresh, frozen, narrow, wide, deep, low
+v1 = see, use, buy, sell, fix, mix, open, close, move, check, test, clean, order, carry, offer, need, remove, replace, choose, ignore, enter, share, borrow, return, repair, measure, compare, discuss, prefer, keep
+v2 = saw, used, bought, sold, fixed, mixed, opened, closed, moved, checked, tested, cleaned, ordered, carried, offered, needed, removed, replaced, chose, ignored, entered, shared, borrowed, returned, repaired, measured, compared, discussed, preferred, kept
+p1 = Anna, Peter, James, Lisa, Robert, Susan, Oliver, Emma, Jessica, Max, Roger, Sarah, Thomas, Alex, Grace, Harry, Laura, Oscar, Ross, Tess
+p2 = London, Paris, Texas, Boston, Toronto, Sydney, Dallas, Seattle, Madrid, Berlin, Oxford, Houston, Singapore, New York, San Francisco, Los Angeles
+t1 = today, yesterday, tomorrow, now, soon, later, tonight, last week, next year, every day, on Monday, in June, after work, before noon, at first, once more, for free, by mistake, on purpose, right away
+c1 = because, although, while, unless, before, after, since, until, whenever, as soon as
+s1 = I, we, they, you, she, he, my sister, his father, her cousin, our boss, the nurse, the chef, both of us, some users, nobody, someone
+
+nv = tôi, cậu, bà, ông, cô, chú, dì, bác, mẹ, bố, anh trai, chị gái, em út, cả lớp, thằng bé, con bé, ông chủ, bà cụ, thợ mộc, tài xế, y tá, ca sĩ, nhà báo, lính cứu hỏa, bảo vệ, thủ quỹ, kế toán, trưởng phòng, người bán hàng, bạn cùng phòng
+dt = bể cá, cơ hội, mã số, sách cũ, bó rau, quả dưa hấu, rổ xoài, tờ báo, thẻ xe, vé số, hộp sữa, chùm nho, bình gốm, sợi dây, cửa sắt, mái tôn, bức tường, lá thư, bộ ấm chén, cái cuốc, khẩu trang, bếp lửa, cành đào, chậu mai, giỏ trứng, cặp lồng, xấp vải, vòng cổ, chổi quét, nồi đất, cuộn chỉ, tấm ảnh, tủ gỗ, đèn dầu, mớ tép, bánh xèo, bún chả, cá kho, nước mắm, xôi gấc
+tt = mới, cũ, rộng, hẹp, sâu, cạn, dễ vỡ, khó sửa, đắt đỏ, rẻ tiền, ướt sũng, khô khốc, lấp lánh, xù xì, nhẵn nhụi, méo mó, thẳng tắp, cong queo, đen sì, trắng muốt, thơm phức, nguội ngắt, nóng hổi, giòn rụm, mềm mại, cứng đờ, đầy ắp, trống rỗng, lem luốc, gọn ghẽ
+dv = mua, bán, sửa, giữ, tìm, vứt, cất, mượn, trả, đổi, lau, rửa, gói, xếp, khiêng, chở, đếm, vẽ, khoe, tặng, giấu, quên, nhặt, bọc, treo, nhắc tới, hỏi về, nghĩ về, chăm sóc, để dành
+tg = bây giờ, hồi nãy, sớm mai, chập tối, giữa trưa, đầu tháng, cuối năm, mấy bữa nay, từ hồi Tết, mỗi sáng, lâu lâu, thỉnh thoảng, suốt đêm, ngay lập tức, vào thứ bảy, dịp lễ, hồi còn nhỏ, sau bữa cơm, trước khi ngủ, lúc trời mưa
+nr = Nguyễn Thị Hoa, Trần Quốc Tuấn, Lê Đức Thọ, Phạm Ngọc Thạch, Huỳnh Thúc Kháng, Võ Thị Sáu, Đặng Thùy Trâm, Bùi Xuân Phái, Đỗ Nhuận, Hồ Xuân Hương, Ngô Tất Tố, Dương Khuê, Phan Đình Phùng, Vũ Trọng Phụng, Lý Thường Kiệt, Trịnh Công Sơn
+dd = Hà Nội, Hải Phòng, Nghệ An, Quảng Trị, Bình Định, Khánh Hòa, Lâm Đồng, Đồng Tháp, Sóc Trăng, Cà Mau, Buôn Ma Thuột, Tuyên Quang, Lạng Sơn, Phú Quốc, Vũng Tàu, Thừa Thiên Huế
+nx = vì, bởi vì, mặc dù, trong khi, trừ khi, trước khi, sau khi, kể từ khi, cho đến khi, mỗi khi, ngay khi
+
+[anh 1]
+{j} {n1}
+{j} {n2}
+the {j} {n1}
+{v1} the {n1}
+{v1} these {n2}
+{n1} and {n2}
+no more {n2}
+too many {n2}
+{p1} and {p1}
+{t1} in {p2}
+[anh 2]
+{s1} {v2} the {n1} {t1}
+{s1} {v2} some {j} {n2}
+did you {v1} the {n1}
+these {n2} are {j}
+this {n1} is {j}
+there are {j} {n2} here
+does the {n1} look {j}
+{p1} {v2} a {j} {n1} in {p2}
+do not {v1} my {n2}
+was it a {j} {n1}
+how many {n2} do we {v1}
+please {v1} the {n2} {t1}
+[anh 3]
+{n2} are {j} and so is the {n1}
+{n1} or {n1}, which one is {j}
+{v1} it, {v1} it, then {v1} it again
+as far as I see, the {n1} was {j}
+for {p1}, the {n1} is too {j}
+is there a {j} {n1} near our {n1}
+her {n1} has {j} {n2} on top
+if so, {v1} six {n2} or more
+{p1} is cooler than {p1}, or is she
+our {n1} costs less than his {n2}
+who else has four {n2} for us
+it's her {n1}, isn't it
+[anh 4]
+{s1} {v2} the {n1} {c1} {s1} {v2} all the {n2} {t1}
+{p1} said, "{v1} the {j} {n2} first," {c1} the {n1} was {j}
+at 10:30, {p1} and {p1} {v2} 25 {n2}, 3 {n2} (all {j}) and a {n1}
+I don't think you'll {v1} it, but we've {v2} the {n1} twice; that's enough
+what if {s1} {v2} the {n1}, {v2} the {n2} and never {v2} the {j} one
+in {p2}, {n2} cost $15, or about 20% less than {n2} in {p2}
+the {n1}'s {n1} isn't as {j} as {p1}'s, however {j} it looks
+not only {n2} but also {n2} were {v2} {c1} the {n1} was {j}
+{c1} {s1} {v2} it, the {n1}, which {p1} {v2} {t1}, was still {j}
+
+[việt 1]
+{dt} {tt}
+{dv} {dt}
+{nv} {dv}
+{dt} và {dt}
+{tg} ở {dd}
+{nv} với {nv}
+không {dv} nữa
+chưa {dv} {dt}
+mấy {dt} {tt}
+{nr}
+[việt 2]
+{nv} {dv} {dt} {tg}
+{tg} {nv} đã {dv} {dt}
+{dt} này {tt} quá
+sao {nv} lại {dv} {dt}
+{nv} sẽ {dv} {dt} {tt}
+có ai {dv} {dt} giúp {nv} không
+{nv} đang ở {dd}
+đừng {dv} {dt} của {nv}
+để {nv} {dv} {dt} cho
+{nv} bảo {dt} {tt} lắm
+cả {dt} lẫn {dt} đều {tt}
+[việt 3]
+mã của {nv} là mã {tt}, còn {dt} thì {tt}
+cơ mà {nv} có {dv} {dt} đâu
+bể rồi, {nv} sẽ {dv} {dt} khác
+té ra {nv} cũng {dv} {dt} ở {dd}
+ơn trời, {dt} của {nv} vẫn còn {tt}
+{nv} bỏ {dt} vào tủ, xếp {dt} ra hè
+chỉ có {nv} ở nhà, ai cũng đi {dd} cả
+sếp của {nv} mê {dt} từ hồi ở {dd}
+hễ {nv} về là {nv} lại {dv} {dt}
+nhà {nv} ở phố {nr}, gần chỗ bán {dt}
+quý vị nào {dv} {dt} thì giơ tay lên
+[việt 4]
+{nx} {nv} {dv} {dt} {tt}, {nv} đành {dv} {dt} {tg}
+{nv} nói: "{tg} đừng {dv} {dt} nữa", rồi {nv} {dv} {dt}
+lúc 10:30, {nv} và {nv} {dv} 25 {dt}, 3 {dt} (đều {tt}) ở {dd}
+theo ông {nr}, giá {dt} ở {dd} tăng 20% so với {dd}
+không những {dt} mà cả {dt} cũng {tt} {nx} {nv} {dv} {dt}
+{nv} khuyên {nv} nên {dv} {dt}; nếu {tt} quá thì {dv} {dt} {tg}
+đường {nr} ở {dd} vừa {tt} vừa {tt}, khiến {nv} chẳng muốn {dv} {dt}
+{nv}, người đã {dv} {dt} {tg}, vẫn chưa {dv} {dt} cho {nv}

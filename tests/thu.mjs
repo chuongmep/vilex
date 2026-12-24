@@ -10,7 +10,7 @@ vietj nam laf dats nuocs toi yeu
 viet65 nam la2 dat91 nuoc75 toi6 yeu6
 toi dang hoc cach go tieng viet
 hom nay minh co meeting voi team luc 9h
-hom nay minhf cos meeting vois team luc 9h
+hom nay minhf cos meeting voiws team luc 9h
 mix ddoof uoongs
 box nayf ddeepj quas
 six pack cuar anh aays

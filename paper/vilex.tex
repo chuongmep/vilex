@@ -17,7 +17,7 @@
 \begin{document}
 \maketitle
 \begin{abstract}
-\noindent Vietnamese is usually typed on a Latin keyboard with one of two decades-old conventions: Telex, which reuses letters as diacritic keys, and VNI, which reuses digits. Both apply fixed rules to each keystroke, so a key has two meanings and typists who mix Vietnamese with English must switch modes or repair mangled words. We present Vilex, an input method that keeps the familiar keys of both conventions but treats the raw key sequence as a noisy observation of the intended text. A decoder enumerates every reading of a word, including the literal English one, and ranks the readings with a syllable language model, a keystroke channel model that adapts to five typing habits, and a language-switch cost. One key, a tap on Shift, replaces the last word with its next reading. The complete model occupies 4\,MB and a keystroke is decoded in a median of 10\,\textmu s on one CPU core. In simulation on held-out text, Vilex leaves 99.75\% of words in English sentences intact, against 86.56\% for Telex with a syllable check, and reaches 99.47\% word accuracy on mixed sentences (Telex: 95.11\%). VNI remains the most accurate method when every mark is typed. Typists may also omit vowel-quality marks, which saves 12\% of keystrokes at a word accuracy of 95\% on social media text. Ablations show that habit adaptation and one-word retroactive revision matter most when marks are omitted, and reveal a negative result: the trigram table, 55\% of the model, slightly reduces accuracy on chat text. All results are simulated. No user study has been conducted yet.
+\noindent Vietnamese is usually typed on a Latin keyboard with one of two decades-old conventions: Telex, which reuses letters as diacritic keys, and VNI, which reuses digits. Both apply fixed rules to each keystroke, so a key has two meanings and typists who mix Vietnamese with English must switch modes or repair mangled words. We present Vilex, an input method that keeps the familiar keys of both conventions but treats the raw key sequence as a noisy observation of the intended text. A decoder enumerates every reading of a word, including the literal English one, and ranks the readings with a syllable language model, a keystroke channel model that adapts to five typing habits, and a language-switch cost that grows with the length of the English passage. One key, a tap on Shift, replaces the last word with its next reading. The complete model occupies 4\,MB and a keystroke is decoded in a median of 10\,\textmu s on one CPU core. In simulation on 171{,}530 words of English web text that were not used for development, Vilex leaves 99.95\% of the words intact, against 87.56\% for Telex with a syllable check, and the word on screen differs from the keys typed after 0.21\% of keystrokes (Telex: 26.73\%). On fully marked social media text it reaches 99.82\%, equal to Telex; VNI remains the most accurate method. An optional setting restores omitted vowel-quality marks, which saves 12\% of keystrokes at a word accuracy of 95\%. It is off by default, because it roughly doubles the errors in English. Ablations show that habit adaptation and one-word retroactive revision matter most when marks are omitted, and that the trigram table, 55\% of the model, brings no measurable benefit to consistent typists on chat text. All results are simulated. No user study has been conducted yet.
 \end{abstract}
 
 \section{Introduction}
@@ -30,7 +30,7 @@ We ask whether these conventions can be kept, so that nobody has to relearn a la
 \item A formulation of Vietnamese typing as noisy-channel decoding in which Telex, VNI, any mixture of the two, omitted marks and plain English are competing readings of one key sequence (Section~\ref{sec:model}).
 \item An information analysis showing that tones carry most of what the bare letters leave out, which motivates typing tones and letting the decoder restore vowel quality (Section~\ref{sec:info}).
 \item A 4\,MB open-source implementation shared by a web page and by Windows, macOS and Linux applications (Section~\ref{sec:impl}).
-\item A simulated evaluation against Telex and VNI, with ablations, confidence intervals and negative results (Section~\ref{sec:eval}).
+\item A simulated evaluation against Telex and VNI, with ablations, confidence intervals, generated stress tests and negative results (Section~\ref{sec:eval}).
 \end{enumerate}
 
 \section{Related Work}
@@ -84,14 +84,16 @@ where all terms are costs in nats: a habit prior $\pi_s$ and history $h_s$, a st
 \subsection{Candidate generation}
 Each key can be read as a letter or as a mark. A recursive procedure enumerates all consistent readings of words of up to 14 keys, under the marks of Telex \emph{and} VNI at once. The remaining letters are looked up in an index of 6{,}895 known syllables keyed by their unaccented spelling, and a candidate is kept if its marks are compatible with the typed ones. Marks that were typed can never be contradicted; marks that were not typed may be missing. Hence \key{duocj}, \key{dduwowcj} and \key{d9u7o7c5} all yield \vn{được}. Unusual orders receive a structural cost $\kappa$, for instance when a tone key precedes the vowel.
 
-Three further sources complete the set. Fully marked syllables outside the lexicon are accepted if they satisfy the phonotactic rules, which consist of 27 standard onsets, 163 rhymes and the constraint that stop codas take only two tones. A second list of onsets covers place names and slang. Finally, the literal key string is always a candidate. Its cost is the unigram cost in a 40{,}000-word English lexicon or, for unknown words, a letter-trigram cost plus a penalty. Words that contain digits or internal capitals, URLs and paths are biased toward the literal reading. A short hand-written list of English loanwords that collide with syllables (\key{test}, \key{box}) receives a Vietnamese-context reading as well; removing it changed accuracy by at most 0.03 points in our ablations. The pair \key{max} and \vn{mã} (code), which share one Telex key sequence, is frequent enough in informal writing to have its own hand-written list of neighbouring words. It does not change any result in Section~\ref{sec:eval}.
+Three further sources complete the set. Fully marked syllables outside the lexicon are accepted if they satisfy the phonotactic rules, which consist of 27 standard onsets, 163 rhymes and the constraint that stop codas take only two tones. A second list of onsets covers place names and slang. Finally, the literal key string is always a candidate. Its cost is the unigram cost in a 40{,}000-word English lexicon or, for unknown words, a letter-trigram cost plus a penalty. Words that contain digits or internal capitals, URLs and paths are biased toward the literal reading. A short hand-written list of English loanwords that collide with syllables (\key{test}, \key{box}) receives a Vietnamese-context reading as well; removing it changed accuracy by at most 0.07 points in our ablations. The pair \key{max} and \vn{mã} (code), which share one Telex key sequence, is frequent enough in informal writing to have its own hand-written list of neighbouring words. It does not change any result in Section~\ref{sec:eval}.
 
 \subsection{Channel model and typing habits}
 People are consistent in how they type: a VNI user rarely switches to Telex letters. We model five habits: all marks with letters, tones only with letters, the same two with digits, and no marks. Let $q^{\text{h}}_s$ and $q^{\text{t}}_s$ be the probabilities that habit $s$ omits a required quality mark or tone. For evidence with $g_h,g_t$ typed and $m_h,m_t$ missing marks,
 \begin{equation}
 \varepsilon_s(e)=-m_h\ln q^{\text h}_s-g_h\ln(1-q^{\text h}_s)-m_t\ln q^{\text t}_s-g_t\ln(1-q^{\text t}_s)+\chi\,n_{\text{off}}(e,s)+\beta_s(e),
 \end{equation}
-where $n_{\text{off}}$ counts marks typed through the channel (letters or digits) that habit $s$ does not use, $\chi=3.2$, and $\beta_s$ is a penalty for half-marked words under the no-marks habit. Tuned omission probabilities are 0.003 for habits that type a mark and 0.56 for quality marks under tones only.
+where $n_{\text{off}}$ counts marks typed through the channel (letters or digits) that habit $s$ does not use, $\chi=3.2$, and $\beta_s$ is a penalty for half-marked words under the no-marks habit. Omission probabilities are 0.0003 for quality marks and 0.0001 for tones under the two habits that type every mark, and 0.56 for quality marks under tones only.
+
+\paragraph{Guessing is optional.} Restoring marks that were not typed is a setting, \emph{guess missing marks}. When it is off, which is the default since version 0.1.0-alpha.3, every untyped mark costs a further 12 nats, so the output contains only marks for which a key was pressed. The reasons are given in Section~\ref{sec:english}.
 
 After a word is final, the history is updated by exponential forgetting,
 \begin{equation}
@@ -106,10 +108,12 @@ The Vietnamese model is a syllable trigram model with fixed back-off costs in th
 \end{equation}
 with $\lambda=0.85$, $a_2=0.96$ and $a_3=0.576$. If the user typed every mark of a syllable, the weighted cost is capped at 11 nats, so that explicit marks are not overruled merely because a word is rare in context. English words pay their lexicon cost instead of $\ell$. The switch cost is asymmetric: entering English from Vietnamese costs 4.5 nats, returning costs 2.1, and staying costs 0.045.
 
+English words that are also complete Telex spellings of Vietnamese syllables (\key{these}, \key{cats}, \key{door}) need more evidence than one neighbour. Let $r$ be the number of consecutive English words so far, where a very frequent word such as \key{the} counts as three. Returning to Vietnamese then costs $2.1+\min(\max(r-1,0),3)$ nats. The count survives punctuation, so a new sentence in an English paragraph starts with a preference for English. Short words that both languages use without marks (\key{an}, \key{in}, \key{than}) neither extend nor break a passage. Conversely, an unmodified English reading pays 4 nats if its keys spell a very frequent Vietnamese word exactly, unless English context is present.
+
 One additional rule, the \emph{tone-literal rule}, was introduced after observing that an isolated \key{tes} produced \vn{tế} instead of \vn{té}. If a typed tone already completes a known syllable, candidates that add an untyped quality mark pay 1 nat, or 2 nats without left context. The rule is disabled once the history shows a tones-only habit.
 
 \subsection{Search, revision and repair}
-Equation~\eqref{eq:obj} is minimized separately for each habit by beam search, with a width of 120 for up to four words and 40 beyond. In interactive use the window holds two words. A word is shown when its separator is typed, and may be revised \emph{once}, when the next word is complete. Earlier words are frozen, which bounds the distance at which text can change behind the user's eyes. While a word is being typed, only marks that were actually typed are displayed; guessed marks wait until the word ends.
+Equation~\eqref{eq:obj} is minimized separately for each habit by beam search, with a width of 120 for up to four words and 40 beyond. In interactive use the window holds two words. A word is shown when its separator is typed, and may be revised \emph{once}, when the next word is complete. Earlier words are frozen, which bounds the distance at which text can change behind the user's eyes. While a word is being typed, only marks that were actually typed are displayed; guessed marks wait until the word ends. Inside an English passage ($r\ge 3$) the raw letters are shown until the separator, so that \key{there} does not pass through \vn{thẻ}.
 
 Tapping Shift alone cycles the last word through its ranked readings. The literal key string is always among the first three. A choice is stored on the device and favours the same reading later by 5 nats.
 
@@ -123,7 +127,7 @@ where $h'$ drops the oldest word. This is related to weighted-difference and ent
 \section{Implementation}\label{sec:impl}
 The decoder, the editing layer and the simulator are written in Rust without third-party crates. The same core is compiled to WebAssembly for a web demonstration and linked into desktop applications (Figure~\ref{fig:ui}). The Windows version uses a low-level keyboard hook, the macOS version an event tap, and the Linux version an IBus engine. Each application is a single executable of about 4.6\,MB that contains the model and the interface. No text leaves the device.
 
-On an Intel Xeon core at 2.3\,GHz, loading the model took 8.6\,ms. Decoding the current and previous word took a median of 10\,\textmu s per keystroke, with a 99th percentile of 112\,\textmu s and a maximum of 342\,\textmu s over 12{,}944 keystrokes. The resident memory of the Linux engine was about 15\,MB.
+On an Intel Xeon core at 2.3\,GHz, loading the model took 8.9\,ms. Decoding the current and previous word took a median of 10\,\textmu s per keystroke, with a 99th percentile of 105\,\textmu s and a maximum of 282\,\textmu s over 12{,}944 keystrokes. The resident memory of the Linux engine was about 15\,MB.
 
 \begin{figure}[t]\centering\includegraphics[width=.8\linewidth]{window.png}
 \caption{The desktop application, compact (left) and expanded (right). Users can inspect and delete learned words.}\label{fig:ui}\end{figure}
@@ -134,91 +138,127 @@ On an Intel Xeon core at 2.3\,GHz, loading the model took 8.6\,ms. Decoding the 
 
 \paragraph{Baselines.} We reimplemented the classic rules: \emph{plain Telex}, \emph{Telex with syllable check}, which returns the raw keys if the result is not a possible syllable, and \emph{VNI}. These are not measurements of UniKey or any other product.
 
-\paragraph{Data.} \emph{Everyday} and \emph{English} are sentences from Tatoeba \cite{tatoeba}; \emph{mixed} contains Vietnamese and English; \emph{chat} is the normalized side of the ViLexNorm test split \cite{nguyen2024vilexnorm}. None was used to train the model according to the project's records. The main comparison (Table~\ref{tab:main}) was made with a frozen version of the decoder that preceded the rule for \key{tes}. For the ablations we ran the released version on a new segmentation of ViLexNorm at punctuation marks: the test split has 1{,}405 segments and 13{,}035 words, 319 of them not Vietnamese syllables. We give 95\% percentile bootstrap intervals over segments, with 2{,}000 resamples for accuracies and 4{,}000 for paired differences.
+\paragraph{Data.} \emph{Chat} is the normalized side of the ViLexNorm test split \cite{nguyen2024vilexnorm}, segmented at punctuation marks into 1{,}405 segments with 13{,}035 words, 319 of them not Vietnamese syllables. \emph{English} is web text from the English Web Treebank in Universal Dependencies \cite{ewt}, keeping sentences with at least four tokens and only ASCII characters. We inspected errors on its test and development parts while revising the decoder. The reported figures therefore come from the training part, 10{,}426 sentences with 171{,}530 words, which was measured only after the rules were fixed. According to the project's records, neither corpus was used to train the model. All results are for version 0.1.0-alpha.3. During earlier revisions, regressions were checked on the ViLexNorm test split as well as on its development split, so the chat figures may be slightly optimistic. We give 95\% percentile bootstrap intervals over segments, with 2{,}000 resamples for accuracies and 4{,}000 for paired differences.
 
 \subsection{Comparison with Telex and VNI}
 \begin{table}[ht]\centering\small
-\caption{Word accuracy (\%) in simulation, before any manual repair. Keys per syllable are measured on chat text, without spaces. The best value in each column is bold.}\label{tab:main}
-\begin{tabular}{lrrrrr}\toprule
-Method & Everyday & English & Mixed & Chat & Keys/syllable\\\midrule
-Plain Telex & 98.73 & 54.94 & 81.89 & 99.27 & 4.46\\
-Telex with syllable check & 99.56 & 86.56 & 95.11 & 99.82 & 4.46\\
-VNI & \textbf{99.99} & \textbf{100.00} & \textbf{100.00} & \textbf{99.98} & 4.46\\\midrule
-Vilex, all marks, Telex keys & 99.89 & 99.75 & 99.47 & 99.72 & 4.46\\
-Vilex, all marks, VNI keys & 99.87 & 99.75 & 99.76 & 99.68 & 4.46\\
-Vilex, tones only & 98.04 & 99.75 & 98.16 & 95.08 & 3.91\\
-Vilex, no marks & 88.48 & 99.75 & 91.80 & 77.05 & \textbf{3.22}\\\bottomrule
+\caption{Word accuracy (\%) in simulation, before any manual repair, with 95\% intervals. Keys per syllable are measured on chat text, without spaces. The best value in each column is bold.}\label{tab:main}
+\begin{tabular}{lrrr}\toprule
+Method & English & Chat & Keys/syllable\\\midrule
+Plain Telex & 51.80 & 99.30 {\scriptsize[99.14, 99.46]} & 4.46\\
+Telex with syllable check & 87.56 {\scriptsize[87.41, 87.72]} & 99.82 {\scriptsize[99.75, 99.89]} & 4.46\\
+VNI & \textbf{100.00} {\scriptsize[100.00, 100.00]} & \textbf{99.99} {\scriptsize[99.98, 100.00]} & 4.46\\\midrule
+Vilex, default, Telex keys & 99.95 {\scriptsize[99.94, 99.96]} & 99.82 {\scriptsize[99.73, 99.90]} & 4.46\\
+Vilex, default, VNI keys & 99.95 {\scriptsize[99.94, 99.96]} & 99.88 {\scriptsize[99.80, 99.95]} & 4.46\\\midrule
+Vilex, guessing on, all marks, Telex keys & 99.91 {\scriptsize[99.89, 99.93]} & 99.79 {\scriptsize[99.70, 99.88]} & 4.46\\
+Vilex, guessing on, tones only & 99.91 {\scriptsize[99.89, 99.93]} & 95.06 {\scriptsize[94.66, 95.48]} & 3.91\\
+Vilex, guessing on, no marks & 99.91 {\scriptsize[99.89, 99.93]} & 77.68 {\scriptsize[76.84, 78.59]} & \textbf{3.22}\\\bottomrule
 \end{tabular}\end{table}
 
-\paragraph{English.} The syllable check leaves 13.4\% of the words in English sentences damaged. Vilex damages 0.25\%, a reduction by a factor of 54, without a mode switch. In mixed sentences the error rate falls from 4.89\% to 0.53\%.
+\paragraph{VNI is the most accurate method.} When every mark is typed, digits rarely collide with words and there is little left to infer. A probabilistic decoder can only add errors here, and it does: 0.12\% of chat words with VNI keys. Vilex offers VNI users the option to use letters or to type fewer marks, not higher accuracy.
 
-\paragraph{VNI is the most accurate method.} When every mark is typed, digits rarely collide with words and there is little left to infer. A probabilistic decoder can only add errors here, and it does: 0.3\% of chat words with VNI keys. Vilex offers VNI users the option to type fewer marks or to use letters, not higher accuracy.
+\paragraph{Chat text.} On chat messages with few English words, Vilex and Telex with a syllable check have the same accuracy (99.82\%). The advantage of Vilex depends on how much English the text contains.
 
-\paragraph{Chat text.} On chat messages with few English words, Telex with a syllable check is slightly better than Vilex (99.82\% and 99.72\%). The advantage of Vilex depends on how much English the text contains.
+\paragraph{Omitting marks.} With guessing on, tones only saves 12\% of the keys within words and costs 4.7 points of accuracy on chat text relative to typing all marks. Omitting all marks saves 28\%, but more than one word in five is then wrong.
 
-\paragraph{Omitting marks.} Tones only saves 12\% of the keys within words and costs 4.6 points of accuracy on chat text relative to typing all marks. Omitting all marks saves 28\%, but almost one word in four is then wrong.
+\paragraph{Repair.} On chat text, one tap on Shift fixes 92\% of the remaining errors with the default settings and Telex keys, 80\% with tones only and 55\% without marks.
 
-\paragraph{Repair.} On chat text, one tap on Shift fixes 83\% of the remaining errors with all marks (Telex keys), 81\% with tones only and 57\% without marks.
+\paragraph{Earlier measurement on mixed sentences.} A frozen earlier version reached 99.47\% on a set of sentences that mix Vietnamese and English, against 95.11\% for Telex with a syllable check and 100.00\% for VNI. That set was not archived, so these figures cannot be reproduced; Section~\ref{sec:suites} reports generated mixed sentences instead.
+
+\subsection{Writing only English}\label{sec:english}
+Final accuracy hides a second problem: marks that appear for a moment and are then taken back. We typed the English text through the complete editing layer and compared the last word on screen with the keys after every keystroke.
+
+\begin{table}[ht]\centering\small
+\caption{English web text, 171{,}530 words (\%). \emph{At space} is the accuracy of a word when its separator is typed, before the next word can revise it. \emph{Flicker} is the share of keystrokes after which the current word on screen differs from the keys typed; lower is better.}\label{tab:english}
+\begin{tabular}{lrrr}\toprule
+Method & Final & At space & Flicker\\\midrule
+Telex with syllable check & 87.56 & 87.56 & 26.73\\
+VNI & 100.00 & 100.00 & 0.01\\\midrule
+Vilex 0.1.0-alpha.2, guessing on (former default) & 99.78 & 99.53 & 1.84\\
+Vilex 0.1.0-alpha.3, guessing on & 99.91 & 99.83 & 0.21\\
+Vilex 0.1.0-alpha.3, guessing on, after unmarked Vietnamese & 99.90 & 99.71 & 0.15\\
+Vilex 0.1.0-alpha.3, guessing off (default) & 99.95 & 99.91 & 0.21\\\bottomrule
+\end{tabular}\end{table}
+
+The former default damaged one word in about 450 and changed the visible word after one keystroke in 54. The passage count and the calmer display reduce flicker by a factor of nine with either setting (Table~\ref{tab:english}). Turning guessing off removes about 40\% of the final errors, and it does not hurt typists who type every mark ($+0.02$ points on chat text, Table~\ref{tab:abl}). Without it, however, omitted marks simply stay omitted: accuracy falls to 59.23\% for tones only and 20.31\% for no marks. We therefore made guessing an explicit choice. The remaining default errors are mostly names and words without context, such as \key{Sachs} read as \vn{Sách} and an initial \key{Did} read as \vn{Đi}.
 
 \begin{figure}[t]\centering
 \begin{tikzpicture}\begin{axis}[width=.72\linewidth,height=6cm,xlabel={Keys per syllable (chat text)},ylabel={Word accuracy (\%)},xmin=3.05,xmax=4.75,ymin=70,ymax=102,grid=major,grid style={black!10},tick label style={font=\footnotesize},label style={font=\small},nodes near coords,point meta=explicit symbolic,every node near coord/.append style={font=\footnotesize,anchor=north west,xshift=1pt,black}]
 \addplot+[only marks,mark=*,mark options={fill=brick,draw=brick},error bars/.cd,y dir=both,y explicit,error bar style={brick}] coordinates {
-(3.216,76.27) +- (0,0.92) [no marks]
-(3.905,94.97) +- (0,0.41) [tones only]
-(4.146,89.52) +- (0,0.59) [random habit per word]
-(4.455,99.72) +- (0,0.09) [all marks]};
+(3.216,77.68) +- (0,0.88) [no marks]
+(3.905,95.06) +- (0,0.41) [tones only]
+(4.146,90.24) +- (0,0.54) [random habit per word]
+(4.455,99.79) +- (0,0.09) [all marks]};
 \end{axis}\end{tikzpicture}
-\caption{Effort and accuracy of the released version on ViLexNorm (test) for different typing habits, with 95\% intervals.}\label{fig:trade}\end{figure}
+\caption{Effort and accuracy with guessing on, on ViLexNorm (test), for different typing habits, with 95\% intervals.}\label{fig:trade}\end{figure}
 
 \subsection{When is it worth omitting marks?}
 Suppose a typist presses $\rho$ keys per second, and each additional error costs $\tau$ seconds to notice and repair. Omitting marks saves time if $\Delta k/\rho>\tau\,\Delta e$, that is, if
 \begin{equation}
 \tau<\tau^\ast=\frac{\Delta k}{\rho\,\Delta e},
 \end{equation}
-where $\Delta k$ is the number of keys saved per syllable and $\Delta e$ the additional error rate. With the values of the released version (Figure~\ref{fig:trade}) and an assumed $\rho=5$ keys per second, $\tau^\ast\approx 2.3$\,s for tones only and $1.1$\,s for no marks. The 5.5\,s measured for repairing mobile autocorrections \cite{alharbi2020} would exceed both. Omitting marks therefore pays off only if single-tap repair is much faster than conventional repair, which must be tested with people. The estimate ignores planning time and undetected errors.
+where $\Delta k$ is the number of keys saved per syllable and $\Delta e$ the additional error rate. With the measured values (Figure~\ref{fig:trade}) and an assumed $\rho=5$ keys per second, $\tau^\ast\approx 2.3$\,s for tones only and $1.1$\,s for no marks. The 5.5\,s measured for repairing mobile autocorrections \cite{alharbi2020} would exceed both. Omitting marks therefore pays off only if single-tap repair is much faster than conventional repair, which must be tested with people. The estimate ignores planning time and undetected errors.
 
 \subsection{Ablation study}
 \begin{table}[ht]\centering\small
-\caption{Change in word accuracy (percentage points) when one component is removed, on the ViLexNorm test split with the released version. Brackets give 95\% paired bootstrap intervals. The first row shows absolute accuracy.}\label{tab:abl}
-\setlength{\tabcolsep}{4pt}
+\caption{Change in word accuracy (percentage points) when one component is removed, on the ViLexNorm test split with guessing on. Brackets give 95\% paired bootstrap intervals. The first row shows absolute accuracy.}\label{tab:abl}
+\setlength{\tabcolsep}{2.5pt}
 \begin{tabular}{lcccc}\toprule
  & All marks (Telex) & Tones only & No marks & Random per word\\\midrule
-Full system & 99.72 & 94.97 & 76.27 & 89.52\\\midrule
-No trigrams & $+0.05$ {\scriptsize[$+0.02,+0.10$]} & $+0.30$ {\scriptsize[$+0.19,+0.43$]} & $+1.70$ {\scriptsize[$+1.32,+2.09$]} & $-0.40$ {\scriptsize[$-0.58,-0.23$]}\\
-Unigrams only & $+0.08$ {\scriptsize[$+0.02,+0.15$]} & $-2.96$ {\scriptsize[$-3.36,-2.56$]} & $-4.88$ {\scriptsize[$-5.81,-3.94$]} & $-4.14$ {\scriptsize[$-4.57,-3.72$]}\\
-No habit adaptation & $-0.82$ {\scriptsize[$-0.99,-0.66$]} & $-5.64$ {\scriptsize[$-6.12,-5.16$]} & $-0.09$ {\scriptsize[$-0.19,+0.00$]} & $+2.55$ {\scriptsize[$+2.06,+3.05$]}\\
-No revision & $+0.02$ {\scriptsize[$-0.02,+0.08$]} & $-1.76$ {\scriptsize[$-2.08,-1.42$]} & $-4.67$ {\scriptsize[$-5.47,-3.87$]} & $-2.33$ {\scriptsize[$-2.68,-1.99$]}\\
-No switch costs & $-0.27$ {\scriptsize[$-0.38,-0.16$]} & $-0.87$ {\scriptsize[$-1.07,-0.69$]} & $-1.33$ {\scriptsize[$-1.61,-1.06$]} & $-3.67$ {\scriptsize[$-4.05,-3.29$]}\\
-No tone-literal rule & $-0.02$ {\scriptsize[$-0.04,+0.00$]} & $0.00$ {\scriptsize[$0.00,0.00$]} & $0.00$ {\scriptsize[$0.00,0.00$]} & $+0.05$ {\scriptsize[$+0.01,+0.09$]}\\\bottomrule
+Full system & 99.79 & 95.06 & 77.68 & 90.24\\\midrule
+No guessing (default) & $+0.02$ {\scriptsize[$0.00,+0.05$]} & $-35.83$ {\scriptsize[$-36.72,-34.91$]} & $-57.37$ {\scriptsize[$-58.43,-56.21$]} & $-10.52$ {\scriptsize[$-11.14,-9.91$]}\\
+No trigrams & $+0.02$ {\scriptsize[$0.00,+0.05$]} & $+0.13$ {\scriptsize[$+0.05,+0.22$]} & $+0.33$ {\scriptsize[$+0.07,+0.61$]} & $-0.35$ {\scriptsize[$-0.50,-0.19$]}\\
+Unigrams only & $+0.02$ {\scriptsize[$-0.04,+0.07$]} & $-3.09$ {\scriptsize[$-3.49,-2.70$]} & $-6.40$ {\scriptsize[$-7.28,-5.51$]} & $-3.72$ {\scriptsize[$-4.13,-3.32$]}\\
+No habit adaptation & $-0.58$ {\scriptsize[$-0.71,-0.44$]} & $-4.89$ {\scriptsize[$-5.37,-4.41$]} & $-0.50$ {\scriptsize[$-0.69,-0.31$]} & $+1.84$ {\scriptsize[$+1.40,+2.28$]}\\
+No revision & $-0.02$ {\scriptsize[$-0.09,+0.04$]} & $-1.86$ {\scriptsize[$-2.18,-1.54$]} & $-5.75$ {\scriptsize[$-6.51,-4.99$]} & $-1.93$ {\scriptsize[$-2.25,-1.61$]}\\
+No switch costs & $-0.25$ {\scriptsize[$-0.34,-0.16$]} & $-0.55$ {\scriptsize[$-0.71,-0.40$]} & $-0.64$ {\scriptsize[$-0.87,-0.41$]} & $-0.96$ {\scriptsize[$-1.18,-0.75$]}\\
+No tone-literal rule & $0.00$ {\scriptsize[$0.00,0.00$]} & $0.00$ {\scriptsize[$0.00,0.00$]} & $0.00$ {\scriptsize[$0.00,0.00$]} & $+0.02$ {\scriptsize[$-0.02,+0.05$]}\\\bottomrule
 \end{tabular}\end{table}
 
-Table~\ref{tab:abl} removes one component at a time without retuning the others. The same runs on the development split, from which decisions may be drawn, agree in sign for every effect larger than 0.05 points.
+Table~\ref{tab:abl} removes one component at a time without retuning the others. The same runs on the development split agree in sign for every effect larger than 0.05 points.
 
-\paragraph{Habit adaptation} is the most valuable component for tones-only typing (5.6 points): without it the decoder keeps considering that a missing mark might be intentional. For a simulated typist who changes habit at random with every word, adaptation is harmful by 2.6 points. Real users probably lie between the two extremes, much closer to the consistent one, but this has not been measured.
+\paragraph{Habit adaptation} is the most valuable component for tones-only typing (4.9 points): without it the decoder keeps considering that a missing mark might be intentional. For a simulated typist who changes habit at random with every word, adaptation is harmful by 1.8 points. Real users probably lie between the two extremes, much closer to the consistent one, but this has not been measured.
 
-\paragraph{Context and revision} are nearly irrelevant when all marks are typed and essential when marks are missing. One word of revision recovers 4.7 points for unmarked text.
+\paragraph{Context and revision} are nearly irrelevant when all marks are typed and essential when marks are missing. One word of revision recovers 5.8 points for unmarked text.
 
-\paragraph{Trigrams do not help on chat.} Removing the trigram table \emph{improves} accuracy for all three consistent habits. Bigrams remain clearly useful. We see two likely causes: the trigram counts stem from Wikipedia, a register far from chat, and undiscounted relative frequencies assign overconfident probabilities to rare contexts. We did not test these explanations separately. Since the table takes 55\% of the file, a model of about 1.9\,MB might serve chat users at least as well. The released model still contains the table, because its effect on the other registers has not been measured.
+\paragraph{Trigrams do not help consistent typists on chat.} Removing the trigram table slightly \emph{improves} accuracy for tones only and no marks, and changes fully marked text by 0.02 points. In an earlier version the loss for unmarked text was 1.7 points; most of it disappeared after false hits of the 16-bit fingerprints in the hash table were filtered out and the prior of the no-marks habit was raised. Bigrams remain clearly useful when marks are missing. We see two likely causes for the rest: the trigram counts stem from Wikipedia, a register far from chat, and undiscounted relative frequencies assign overconfident probabilities to rare contexts. We did not test these explanations separately. Since the table takes 55\% of the file, a model of about 1.9\,MB might serve chat users at least as well. The released model still contains the table, because its effect on the other registers has not been measured.
 
-\paragraph{Switch costs} trade one language against the other. Without them, accuracy on the 319 non-Vietnamese words rises from 96.2\% to 98.4\%, but more Vietnamese words are lost than gained.
+\paragraph{Switch costs} trade one language against the other. Without them, accuracy on the 319 non-Vietnamese words rises from 97.8\% to 98.4\%, but more Vietnamese words are lost than gained.
 
-\subsection{Difficult cases}
-A hand-written suite of 81 cases covers names, code, slang, rare rhymes, overlapping keys and English words that look like Vietnamese syllables. The decoder solves 75. The failures are informative. English words that are also frequent Vietnamese key sequences remain wrong without helpful context: \key{own} yields \vn{ơn}, \key{car} yields \vn{cả}, and \key{queue} yields \vn{quêu}.
+\subsection{Generated stress tests}\label{sec:suites}
+Real text rarely contains the awkward inputs that annoy users, so the repository also generates cases with a known answer and runs them on every change (Table~\ref{tab:suites}). They cover six ways of ordering marks, capital letters, punctuation, corrections with Backspace, code, numbers, and paragraphs. The sentences come from templates written by the author, so the accuracies describe coverage of known difficulties and must not be read as estimates for natural text.
+
+\begin{table}[ht]\centering\small
+\caption{Generated suites with the default settings. \emph{Wrong} counts cases, each a word, a sentence or a paragraph. The last two suites have five levels, from phrases to edited paragraphs.}\label{tab:suites}
+\begin{tabular}{lrrr}\toprule
+Suite & Cases & Wrong & Words correct (\%)\\\midrule
+Words, orders of marks, code, numbers & 93{,}008 & 28 & \\
+Random keys, editing layer against text model & 12{,}000 & 0 & \\
+Mixed Vietnamese and English sentences & 18{,}058 & 78 & 99.95\\
+Seven levels, including the mixed sentences & 59{,}801 & 105 & 99.987\\
+Vietnamese only & 25{,}000 & 31 & 99.993\\
+English only & 25{,}000 & 75 & 99.976\\\bottomrule
+\end{tabular}\end{table}
+
+The last two suites were written after the English rules, from new sentences rich in collisions. Their first run is the more informative number: 99.803\% for Vietnamese and 99.921\% for English. It exposed \vn{mã} read as \key{max} after \vn{là}, VNI in capitals (\key{BA2} for \vn{BÀ}) and \key{These} at the start of a sentence. These causes were then fixed. A further 13{,}297 inputs that have more than one valid reading are counted separately.
+
+A hand-written suite of 81 cases covers names, code, slang, rare rhymes, overlapping keys and English words that look like Vietnamese syllables. With guessing on, the decoder solves 76. English words that are also frequent Vietnamese key sequences remain wrong without helpful context: \key{own} yields \vn{ơn}, \key{car} yields \vn{cả}, and \key{cow} yields \vn{cơ}.
 
 \section{Limitations}
 \begin{itemize}[nosep,leftmargin=*]
 \item \textbf{No human participants.} Simulated typists make no slips, never hesitate and do not react to the display. We make no claim about speed, learnability or preference.
-\item \textbf{Provenance gaps.} The construction of the mixed set and the sizes of the frozen test sets were not archived, so Table~\ref{tab:main} has no intervals and cannot be reproduced exactly from the repository. The training program can read an optional file of spoken-language text; the records do not state whether it was used for the released model.
+\item \textbf{Provenance gaps.} The training program can read an optional file of spoken-language text; the records do not state whether it was used for the released model.
 \item \textbf{Reimplemented baselines.} Commercial and open-source input methods contain heuristics that our baselines lack.
+\item \textbf{English test text.} The Web Treebank is one genre, and names written in capitals or without context are where Vilex still fails. We typed it without any Vietnamese in between, except for one fixed sentence in Table~\ref{tab:english}.
 \item \textbf{Normalized chat.} We use the normalized side of ViLexNorm. Raw messages with abbreviations and slang are harder.
 \item \textbf{Platform coverage.} The Windows version was tested under Wine and the Linux version with IBus and GTK~3 on X11. The macOS version has been compiled but not yet run on Apple hardware. On Windows and macOS, text is revised by deleting and retyping, which can conflict with autocompletion. For common browsers the application first types a narrow no-break space, which dismisses the inline suggestion; terminals and other autocompleting fields remain affected.
 \end{itemize}
 
 \section{Conclusion and Future Work}
-Keeping the keys and changing their interpretation is enough to remove most of the damage that Telex does to English, with a 4\,MB model and microseconds of computation. The decoder does not beat VNI on fully marked text, and its benefit for typists who omit marks depends on how quickly people notice and repair errors. The next step is a study with 16 to 24 participants, half of them Telex and half VNI users, over three sessions on separate days, measuring speed, corrected and uncorrected errors, and the time per single-tap repair. On the modelling side, the ablations call for conversational training data, proper discounting and a reconsideration of the trigram table.
+Keeping the keys and changing their interpretation is enough to remove almost all of the damage that Telex does to English, with a 4\,MB model and microseconds of computation. The decoder does not beat VNI on fully marked text. Guessing marks that were not typed conflicts with English writing, so it is better offered than imposed, and its benefit for typists who omit marks depends on how quickly people notice and repair errors. The next step is a study with 16 to 24 participants, half of them Telex and half VNI users, over three sessions on separate days, measuring speed, corrected and uncorrected errors, and the time per single-tap repair. On the modelling side, the ablations call for conversational training data, proper discounting and a reconsideration of the trigram table.
 
 \section*{Availability}
-Source code, model, experiment programs and raw results are in the project repository, \url{https://github.com/chuongmep/vilex}. The code is under the MIT license; the model is derived from CC BY-SA sources and keeps that license. The experiments of Tables~\ref{tab:info} and~\ref{tab:abl} are in \texttt{paper/experiments}. Evaluation texts are not redistributed; ViLexNorm is licensed for non-commercial use.
+Source code, model, experiment programs and raw results are in the project repository, \url{https://github.com/chuongmep/vilex}. The code is under the MIT license; the model is derived from CC BY-SA sources and keeps that license. The experiments of Tables~\ref{tab:info} to~\ref{tab:abl} are in \texttt{paper/experiments}, the suites of Table~\ref{tab:suites} in \texttt{core/tests}. Evaluation texts are not redistributed; ViLexNorm is licensed for non-commercial use.
 
 \section*{Acknowledgements}
 Generative AI (Claude, by Anthropic) assisted with programming, running the experiments and drafting this manuscript. The author is responsible for its content.
@@ -239,8 +279,8 @@ Generative AI (Claude, by Anthropic) assisted with programming, running the expe
 \bibitem{nguyen2024vilexnorm} T.-N.~Nguyen, T.-P.~Le, and K.~V.~Nguyen. ViLexNorm: A lexical normalization corpus for Vietnamese social media text. In \emph{Proc.\ EACL}, pages 1421--1437, 2024. \href{https://doi.org/10.18653/v1/2024.eacl-long.85}{doi:10.18653/v1/2024.eacl-long.85}.
 \bibitem{pham2017} T.-H.~Pham, X.-K.~Pham, and P.~Le-Hong. On the use of machine translation-based approaches for Vietnamese diacritic restoration. \emph{arXiv:1709.07104}, 2017.
 \bibitem{wordfreq} R.~Speer. wordfreq (software and data). \url{https://github.com/rspeer/wordfreq}.
+\bibitem{ewt} N.~Silveira, T.~Dozat, M.-C.~de Marneffe, S.~R.~Bowman, M.~Connor, J.~Bauer, and C.~D.~Manning. A gold standard dependency corpus for English. In \emph{Proc.\ LREC}, 2014. Data: \url{https://github.com/UniversalDependencies/UD_English-EWT}, CC BY-SA 4.0.
 \bibitem{stolcke1998} A.~Stolcke. Entropy-based pruning of backoff language models. In \emph{Proc.\ DARPA Broadcast News Transcription and Understanding Workshop}, pages 270--274, 1998. \emph{arXiv:cs/0006025}.
-\bibitem{tatoeba} Tatoeba: collection of sentences and translations. \url{https://tatoeba.org}.
 \bibitem{rfc1456} Vietnamese Standardization Working Group. Conventions for encoding the Vietnamese language: VISCII and VIQR. RFC~1456, 1993.
 \bibitem{viwik18} viwik18: Vietnamese Wikipedia corpus, 2018. \url{https://github.com/NTT123/viwik18}.
 \bibitem{zhang2021phraseflow} M.~R.~Zhang and S.~Zhai. PhraseFlow: Designs and empirical studies of phrase-level input. In \emph{Proc.\ CHI}, 2021. \href{https://doi.org/10.1145/3411764.3445166}{doi:10.1145/3411764.3445166}.

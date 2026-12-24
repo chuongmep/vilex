@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Vilex</title>
-<meta name="claude:search" content="Trang gõ thử một kiểu gõ tiếng Việt mới tên Vilex: gõ Telex, VNI hay trộn đều được, thiếu dấu mũ máy tự bù, tiếng Anh không cần chuyển, đoán sai thì chạm Shift. Có bàn phím ngay trên trang cho điện thoại, số đo so với Telex và VNI, bảng 30 vấn đề, và bài tự đo tốc độ. Nền đỏ gạch và trắng.">
+<meta name="claude:search" content="Trang gõ thử một kiểu gõ tiếng Việt mới tên Vilex: gõ Telex, VNI hay trộn đều được, bật lên thì máy bù dấu còn thiếu, tiếng Anh không cần chuyển, đoán sai thì chạm Shift. Có bàn phím ngay trên trang cho điện thoại, số đo so với Telex và VNI, bảng 30 vấn đề, và bài tự đo tốc độ. Nền đỏ gạch và trắng.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;800&display=swap">
 <style>
@@ -86,7 +86,7 @@ select{font:500 16px/1.2 "Be Vietnam Pro",system-ui,sans-serif;min-height:44px;b
 </div>
 <div id="kb" hidden></div>
 <div class="row"><button id="kbt" aria-pressed="false">Bàn phím trên trang</button><button id="clr">Xóa hết</button><button id="und">Hoàn tác</button><button id="cp">Chép chữ</button></div>
-<div class="row"><label><input type="checkbox" id="og" checked>Tự thêm dấu còn thiếu</label><label><input type="checkbox" id="on">Viết hoà, thuý thay cho hòa, thúy</label><label><input type="checkbox" id="oj">Có gõ cả tiếng Nhật</label></div>
+<div class="row"><label><input type="checkbox" id="og">Đoán dấu còn thiếu</label><label><input type="checkbox" id="on">Viết hoà, thuý thay cho hòa, thúy</label><label><input type="checkbox" id="oj">Có gõ cả tiếng Nhật</label></div>
 <p id="note" role="status" style="margin-top:6px;min-height:1.5em"></p>
 </header>
 
@@ -102,9 +102,9 @@ select{font:500 16px/1.2 "Be Vietnam Pro",system-ui,sans-serif;min-height:44px;b
 <p>Đo bằng máy trên văn bản giữ riêng, chưa có người thật nào gõ thử. Telex và VNI ở đây là bản viết lại theo luật cũ, không phải UniKey hay Gõ Nhanh.</p>
 <div class="bars" id="bars"></div>
 <h3 class="sub">Hiệu quả so với Telex và VNI</h3>
-<p class="note">Vilex hơn Telex rõ nhất khi có tiếng Anh: câu trộn sai 0,5% số từ, Telex sai 4,9%. VNI đúng nhiều nhất, đổi lại tay phải với lên hàng số. Bỏ dấu mũ thì ít phím nhất nhưng sai nhiều hơn.</p>
+<p class="note">Vilex hơn Telex rõ nhất khi có tiếng Anh: câu toàn tiếng Anh sai 0,05% số từ, Telex sai 12,4%. VNI đúng nhiều nhất, đổi lại tay phải với lên hàng số. Bỏ dấu mũ thì ít phím nhất nhưng sai nhiều hơn.</p>
 <table class="stack" id="tb4"><thead><tr><th>Tiêu chí</th><th>Telex</th><th>VNI</th><th>Vilex, đủ dấu</th><th>Vilex, bỏ dấu mũ</th></tr></thead><tbody></tbody></table>
-<p class="note">Chữ xanh là tốt nhất trong hàng. Telex ở bảng này là bản có kiểm tra âm tiết. Vilex gõ theo phím Telex, từ sai tính trước khi chạm Shift, dòng cuối đo trên tin nhắn.</p>
+<p class="note">Chữ xanh là tốt nhất trong hàng. Telex ở bảng này là bản có kiểm tra âm tiết. Vilex gõ theo phím Telex, từ sai tính trước khi chạm Shift, dòng cuối đo trên tin nhắn. Hai hàng câu đời thường và câu trộn đo ở bản đầu, các hàng khác ở bản 0.1.0-alpha.3.</p>
 <p class="note">VNI vẫn hơn ở hai chỗ: không đổi từ tiếng Anh nào, và ra đúng gần như 100% khi gõ đủ dấu. Cái giá của VNI là khoảng 28% số phím nằm trên hàng số.</p>
 </section>
 
@@ -112,7 +112,7 @@ select{font:500 16px/1.2 "Be Vietnam Pro",system-ui,sans-serif;min-height:44px;b
 <h2>Càng gõ thiếu dấu, máy càng dễ sai</h2>
 <p>Tỷ lệ chữ ra đúng, khi máy chỉ được nhìn các từ phía trước và sửa lùi đúng một từ. Muốn chắc thì cứ gõ đủ dấu như cũ.</p>
 <table class="stack" id="tb1"><thead><tr><th>Cách gõ</th><th>Câu đời thường</th><th>Trộn Việt và Anh</th><th>Tin nhắn mạng xã hội</th><th>Số phím mỗi chữ</th></tr></thead><tbody></tbody></table>
-<p class="note">Khi sai, một lần chạm Shift sửa được khoảng 83 tới 99% số từ nếu gõ đủ dấu, và 57 tới 70% nếu gõ không dấu.</p>
+<p class="note">Khi sai, một lần chạm Shift sửa được khoảng 92% số từ nếu gõ đủ dấu, và 55% nếu gõ không dấu.</p>
 </section>
 
 <section class="band soft" id="van-de">

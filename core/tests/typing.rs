@@ -1,7 +1,9 @@
 //! Kiểm tra lớp gõ bằng đúng mô hình đi kèm. Trong chuỗi phím, < là xoá lùi và ^ là chạm Shift.
 use vilex_core::{engine::Engine, model::Model, typer::*};
 
-fn engine() -> Engine { Engine::new(Model::load_static(include_bytes!("../../model/ship.bin")).unwrap()) }
+/// Bật tự thêm dấu, để thử được cả phần đoán. Mặc định của bộ gõ là tắt, xem plain()
+fn engine() -> Engine { let mut e = plain(); e.guess = true; e }
+fn plain() -> Engine { Engine::new(Model::load_static(include_bytes!("../../model/ship.bin")).unwrap()) }
 
 #[test]
 fn everyday_typing() {
@@ -34,6 +36,33 @@ fn everyday_typing() {
         ("toi6 di9 hoc5 ", "tôi đi học "),
         ("don't worry ", "don't worry "),
     ] { assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "{keys}"); }
+}
+
+/// Mặc định: chỉ ra những dấu đã gõ, không đoán thêm
+#[test]
+fn only_typed_marks_by_default() {
+    let mut e = plain();
+    for (keys, want) in [
+        ("hom nay toi di hoc ", "hom nay toi di hoc "), ("tooi ddi hocj ", "tôi đi học "), ("to6i ye6u tie6ng1 vie6t5 ", "tôi yêu tiếng việt "), ("tooi vuwaf push code leen server ", "tôi vừa push code lên server "),
+        ("truongwf ", "trường "), ("nguowif ", "người "), ("MA4 CUA3 TO6I ", "MÃ CỦA TÔI "), ("CO2 ", "CO2 "), ("ddaay laf max giamr gias ", "đây là mã giảm giá "),
+    ] { assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "gõ {keys:?}"); e.reset(); }
+}
+
+/// Câu toàn tiếng Anh phải giữ nguyên, kể cả khi bật đoán dấu và vừa gõ tiếng Việt không dấu xong
+#[test]
+fn whole_english_is_left_alone() {
+    const TEXT: [&str; 12] = ["These are the best results so far. ", "These songs were better than those. ", "Did you see the car? It was near the door. ", "There is no water in the box, is there? ", "We have more cats than dogs. ",
+        "The cow and the horse were there first. ", "I am sure this is not an error. Can you fix it? ", "Her hair is too short for this. ", "Our house has six rooms and a new roof. ", "Is it ok if we meet on Sat, not Fri? ", "Where were you? We waited for an hour. ", "Faz and Tuz are names. "];
+    for guess in [false, true] { for before in ["", "hom nay toi di hoc ve nha an com cung gia dinh. "] { let mut e = plain(); e.guess = guess;
+        for t in TEXT { let got = simulate(&mut e, Kind::Vilex, &format!("{before}{t}")); assert!(got.ends_with(t), "đoán {guess}, {t:?} ra {got:?}"); e.reset(); }
+    } }
+}
+
+/// Giữa câu tiếng Anh, chữ đang gõ dở không nhảy thành chữ Việt
+#[test]
+fn english_does_not_flicker() {
+    let mut e = plain(); let (text, mut app, mut typed) = ("we would like to know whether there are better answers for this issue ", Vec::<char>::new(), String::new()); let mut t = Typer::tail();
+    for c in text.chars() { let r = t.edit_key(&mut e, c); app.truncate(app.len() - r.delete); app.extend(r.insert.chars()); typed.push(c); if typed.len() > 14 { assert_eq!(app.iter().collect::<String>(), typed); } }
 }
 
 /// Đã gõ thanh và ra một từ có nghĩa thì giữ đúng như phím. Chỉ thêm dấu mũ khi từ phía trước cho biết rõ

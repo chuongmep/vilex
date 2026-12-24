@@ -19,13 +19,26 @@
 
 </div>
 
-Thiếu dấu mũ thì máy tự bù theo câu. Đoán sai thì chạm Shift để đổi từ đó. Mọi thứ chạy trên máy bạn, không gửi gì ra ngoài.
+Gõ đủ dấu thì ra tiếng Việt, câu tiếng Anh thì giữ nguyên. Đoán sai thì chạm Shift để đổi từ đó. Mọi thứ chạy trên máy bạn, không gửi gì ra ngoài.
 
 | Bạn gõ | Vilex ra |
 | --- | --- |
 | `tooi vuwaf push code leen server` | tôi vừa push code lên server |
 | `to6i ye6u tie6ng1 vie6t5` | tôi yêu tiếng việt |
-| `toi dang hocj cachs gox nhanh` | tôi đang học cách gõ nhanh |
+| `These cats are better than those` | These cats are better than those |
+
+Hay gõ thiếu dấu thì bật Đoán dấu còn thiếu trong cửa sổ Vilex: `toi dang hocj cachs gox nhanh` ra tôi đang học cách gõ nhanh. Mục này mặc định tắt, vì khi bật thì tiếng Anh dễ sai hơn.
+
+## Độ chính xác
+
+Tỷ lệ từ ra đúng trước khi chạm Shift, đo bằng máy, chưa có người thật gõ thử:
+
+| Văn bản thật | Telex có kiểm tra âm tiết | VNI | Vilex |
+| --- | --- | --- | --- |
+| Tiếng Anh trên web, 171.530 từ | 87,56% | 100% | 99,95% |
+| Tin nhắn tiếng Việt, 13.035 từ | 99,82% | 99,99% | 99,82% với phím Telex, 99,88% với phím VNI |
+
+Mỗi lần sửa mã còn chạy hơn 200.000 ca tự sinh, từ một chữ tới cả đoạn văn. Cách đo và các ca còn sai nằm trong [bài nghiên cứu](paper/vilex.pdf).
 
 ## Cài đặt
 

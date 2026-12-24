@@ -1,0 +1,24 @@
+UD English EWT, test
+1529 sentences
+telex, plain | words 20469 | final 51.89
+telex, syllable check | words 20469 | final 87.47 [87.01,87.93] | at separator 87.47 | keys showing another word 26.45
+vni | words 20469 | final 99.99 [99.97,100.00] | at separator 99.99 | keys showing another word 0.08
+vilex, guess off | words 20469 | final 99.94 [99.90,99.97] | at separator 99.88 | keys showing another word 0.34
+vilex, guess on | words 20469 | final 99.90 [99.86,99.95] | at separator 99.80 | keys showing another word 0.34
+vilex, guess on, after unmarked Vietnamese | words 20469 | final 99.89 [99.83,99.94] | at separator 99.67 | keys showing another word 0.24
+UD English EWT, dev
+1525 sentences
+telex, plain | words 20584 | final 51.62
+telex, syllable check | words 20584 | final 87.21 [86.75,87.64] | at separator 87.21 | keys showing another word 26.55
+vni | words 20584 | final 100.00 [100.00,100.00] | at separator 100.00 | keys showing another word 0.01
+vilex, guess off | words 20584 | final 99.93 [99.89,99.97] | at separator 99.85 | keys showing another word 0.29
+vilex, guess on | words 20584 | final 99.90 [99.85,99.94] | at separator 99.75 | keys showing another word 0.30
+vilex, guess on, after unmarked Vietnamese | words 20584 | final 99.88 [99.83,99.93] | at separator 99.68 | keys showing another word 0.20
+UD English EWT, train
+10426 sentences
+telex, plain | words 171530 | final 51.80
+telex, syllable check | words 171530 | final 87.56 [87.41,87.72] | at separator 87.56 | keys showing another word 26.73
+vni | words 171530 | final 100.00 [100.00,100.00] | at separator 100.00 | keys showing another word 0.01
+vilex, guess off | words 171530 | final 99.95 [99.94,99.96] | at separator 99.91 | keys showing another word 0.21
+vilex, guess on | words 171530 | final 99.91 [99.89,99.93] | at separator 99.83 | keys showing another word 0.21
+vilex, guess on, after unmarked Vietnamese | words 171530 | final 99.90 [99.88,99.92] | at separator 99.71 | keys showing another word 0.15

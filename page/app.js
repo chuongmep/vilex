@@ -16,7 +16,7 @@ const dichTrang = () => {
 };
 
 // ---- bảng và chữ
-$('three').append(...VI_DU.map(v => el('div', {}, el('h3', { textContent: v.h }), el('p', { textContent: v.p }), el('div', { className: 'ex' }, ...v.e.map(([k, r]) => { const b = el('button', {}, el('kbd', { textContent: k.trim().replace('^', '[Shift] ') }), el('i', { textContent: r })); b.onclick = () => mau(k); return b; })))));
+$('three').append(...VI_DU.map(v => el('div', {}, el('h3', { textContent: v.h }), el('p', { textContent: v.p }), el('div', { className: 'ex' }, ...v.e.map(([k, r]) => { const b = el('button', {}, el('kbd', { textContent: k.trim().replace('^', '[Shift] ') }), el('i', { textContent: r })); b.onclick = () => { if (!!v.doan !== $('og').checked) { $('og').checked = !!v.doan; chon(); } mau(k); }; return b; })))));
 $('bars').append(...COT.map(c => el('div', {}, el('h3', { textContent: c.h }), ...c.r.map(([n, v, t, me]) => { const d = el('div', { className: 'b' + (me ? ' me' : '') }, el('span', { textContent: n }), el('strong', { textContent: t }), el('i')); d.lastChild.style.setProperty('--w', 100 * v / c.max + '%'); return d; }))));
 const hang = (id, rows, fx) => $(id).tBodies[0].replaceChildren(...rows.map(r => { const t = el('tr'), h = [...$(id).tHead.rows[0].cells].map(c => c.textContent); r.forEach((x, i) => { const d = el('td', { textContent: x }); d.dataset.l = h[i]; if (!i) d.className = 'n'; t.append(d); }); fx?.(t, r); return t; }));
 hang('tb1', DOAN); hang('tb4', HIEU_QUA.map(r => r.slice(0, 5))); HIEU_QUA.forEach((r, i) => r[5].forEach(c => $('tb4').tBodies[0].rows[i].cells[c].className = 'st x')); hang('tb3', PHUONG_AN, (t, r) => { if (r[0] === 'Vilex') t.lastChild.className = 'st x'; });
@@ -86,7 +86,7 @@ $('og').onchange = $('on').onchange = chon;
 const tai = async (ten, xem) => { const r = await fetch(ten); if (!r.ok) throw new Error(ten); const len = +r.headers.get('content-length') || 0; if (!r.body?.getReader) return await r.text(); const d = r.body.getReader(), v = []; let n = 0; for (;;) { const { done, value } = await d.read(); if (done) break; v.push(value); n += value.length; xem?.(n, len); } return new TextDecoder().decode(await new Blob(v).arrayBuffer()); };
 const b64 = s => { const t = atob(s.trim()), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; };
 const mb = n => tp((n / 1048576).toFixed(1)) + ' MB';
-$('oj').onchange = async e => { if (!e.target.checked) { tieng = false; g.nhat = null; return; } e.target.disabled = true; try { if (!nhat) { note.textContent = T('Đang nạp từ điển Nhật'); const [w, m] = await Promise.all([tai('nhat-loi.txt'), tai('nhat-tu-dien.txt', n => { note.textContent = T('Đang nạp từ điển Nhật, {0}', mb(n)); })]); nhat = LoiNhat((await WebAssembly.instantiate(b64(w), {})).instance.exports); if (!nhat.load(b64(m))) throw 0; } tieng = true; g.nhat = x => nhat.doi(x); note.textContent = T('Đã bật tiếng Nhật. Thử gõ: hocj nihongo vois sensei'); } catch { e.target.checked = false; note.textContent = T('Chưa nạp được từ điển Nhật. Tiếng Việt và tiếng Anh vẫn gõ được.'); } e.target.disabled = false; };
+$('oj').onchange = async e => { if (!e.target.checked) { tieng = false; g.nhat = null; return; } e.target.disabled = true; try { if (!nhat) { note.textContent = T('Đang nạp từ điển Nhật'); const [w, m] = await Promise.all([tai('nhat-loi.txt'), tai('nhat-tu-dien.txt', n => { note.textContent = T('Đang nạp từ điển Nhật, {0}', mb(n)); })]); nhat = LoiNhat((await WebAssembly.instantiate(b64(w), {})).instance.exports); if (!nhat.load(b64(m))) throw 0; } tieng = true; g.nhat = x => nhat.doi(x); note.textContent = T('Đã bật tiếng Nhật. Thử gõ: hocj nihongo voiws sensei'); } catch { e.target.checked = false; note.textContent = T('Chưa nạp được từ điển Nhật. Tiếng Việt và tiếng Anh vẫn gõ được.'); } e.target.disabled = false; };
 
 // ---- tự đo
 const td = $('td'); let bai = null; const KQ = [];
@@ -129,7 +129,7 @@ if (luu === 'en') doiTieng(true);
   } catch (e) { datGoiY('Khung gõ chưa chạy được'); tell.textContent = T('Không nạp được bộ gõ trên trình duyệt này. Phần còn lại của trang vẫn xem được.'); return; }
   try { nho.push(...JSON.parse(localStorage.getItem(HOC) || '[]')); } catch {} napNho();
   g = new BoGo(loi); chon(); ta.readOnly = false; datGoiY('Gõ ở đây'); veTd();
-  const cu = window.claude?.hot, bat = d => { if (d?.t) { g.dat(d.t, d.t.length); ve(); } else { for (const c of 'Tooi vuwaf push code leen server, hom nay minhf cos meeting vois team ') { g.phim(c); tho += c; } vuaMau = true; ve(); } };
+  const cu = window.claude?.hot, bat = d => { if (d?.t) { g.dat(d.t, d.t.length); ve(); } else { for (const c of 'Tooi vuwaf push code leen server, hoom nay minhf cos meeting voiws team ') { g.phim(c); tho += c; } vuaMau = true; ve(); } };
   cu?.snapshot?.(() => ({ t: ta.value })); cu?.ready ? cu.ready(bat) : bat(cu?.data);
 })();
 }

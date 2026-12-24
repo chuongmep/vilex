@@ -14,10 +14,12 @@ impl Default for P { fn default() -> Self { P { lam: 0.85, a2: 0.96, a3: 0.576, 
 struct Hint { raw: &'static str, /** đứng trước từ mượn */ before: &'static str, /** đứng sau từ mượn */ after: &'static str, /** đứng sau từ Việt */ vi_after: &'static str }
 const HINTS: [Hint; 1] = [Hint {
     raw: "max", // max hay mã
-    before: " giá độ mức chơi lên bật lượng loa hình ngon đẹp rẻ vui gắng điểm trị nâng đạt ưu lương giảm đến tới min pro full size cày đánh hay nhanh mạnh to cao sáng nóng lạnh chậm khỏe khoẻ tầm khoảng là phê xinh đỉnh đắt chất đông volume ",
+    before: " giá độ mức chơi lên bật lượng loa hình ngon đẹp rẻ vui gắng điểm trị nâng đạt ưu lương giảm đến tới min pro full size cày đánh hay nhanh mạnh to cao sáng nóng lạnh chậm khỏe khoẻ tầm khoảng phê xinh đỉnh đắt chất đông volume ",
     after: " điểm giá tốc level ping size speed cấp lương min pro lực công damage dame hp ",
     vi_after: " số vạch nguồn hóa hoá giảm xác này đó kia đây của là lỗi code otp qr pin zip khách nhân hàng sản đơn bưu độc gì nào mới cũ đúng sai bảo truy đăng khuyến ưu vùng tỉnh máy lớp học lệnh chứng cổ thẻ tài giao và có không bị ",
 }];
+/// Công thức, mã hay viết hoa mà trùng cách gõ VNI của một chữ
+const CODES: &str = " co2 so2 no2 ";
 const OO: f32 = 3.0;
 const NO_BAR: f32 = 3.0;
 const NO_BAR_TONE: f32 = 2.0;
@@ -28,7 +30,13 @@ const FULL_RARE: f32 = 9.0;
 const TWIN: f32 = 4.0;
 /// Đã viết từ hai từ Anh liền nhau thì mỗi từ thêm chừng này khó quay về tiếng Việt
 const LONG_EN: f32 = 1.0;
+const LONG_MAX: u8 = 3;
+const ENGLISH_MAX: u8 = 6;
 const BASIC: f32 = 6.3;
+/// Từ không dấu mà cả hai thứ tiếng đều hay dùng (an, in, me, than, do): đứng giữa câu tiếng Anh thì không ngắt câu tiếng Anh
+const BOTH: f32 = 8.0;
+/// Từ Anh như these, there, where: chỉ ra chữ Việt nếu gõ thanh trước rồi mới gõ mũ, ít ai gõ vậy
+const LATE: f32 = 4.0;
 const TWIN_NAME: f32 = 5.0;
 /// Âm tiết hiếm hơn mức này thì không dùng cặp với từ lạ: são hay đi với từ lạ chỉ vì São Paulo, làm sao review thành são review
 const ODD: f32 = 10.0;
@@ -41,7 +49,7 @@ fn digits(w: &str) -> bool { w.bytes().all(|c| c.is_ascii_digit()) }
 fn listed(list: &str, w: &str) -> bool { list.contains(&format!(" {} ", w.to_lowercase())) }
 
 /// Từ mượn tiếng Anh hay chen vào câu tiếng Việt và trùng phím với một âm tiết. Danh sách tự soạn.
-const LOAN: &str = " app asap bar bias boom boost boot boots bot box bug burn bus case cast charm chat check cheers chef chip chips class clip code combo cool cost course cron cup cups deal demo design dev disk door dress drums error ex farm file fit fix flex food form free game gas gif gift gifts gym host hosts how hub inbox jeans jet job laser last lazy lens less like link list live look loop loops loot mail mask max meet meme menu mess message mix mobile mood most nerf next norm now offer order out owner page paper park part party pass past pasta paste per pet pets plus pose post poster power pro push queen quest queue report reset resort rest review roast robot room root rose router sale scan server set setup sex sexy ship shop show sir six size slow smart snack sofa software sort source spa staff star start status step stock store story stress style super support surf task tasks tax taxi team test text theme themes there tips toast tool top topic tour toxic trap trend trip type update user vest video view virus visa vs wax web week wow zoom ";
+const LOAN: &str = " app asap bar bias boom boost boot boots bot box bug burn bus case cast charm chat check cheers chef chip chips class clip code combo cool cost course cron cup cups deal demo design dev disk door dress drums error ex farm file fit fix flex food form free game gas gif gift gifts gym host hosts how hub inbox jeans jet job laser last lazy lens less like link list live look loop loops loot mail mask max meet meme menu mess message mix mobile mood most nerf next norm now offer order out owner page paper park part party pass past pasta paste per pet pets plus pose post poster power pro push queen quest queue report reset resort rest review roast robot room root rose router sale scan server set setup sex sexy ship shop show sir six size slow smart snack sofa software sort source spa staff star start status step stock store story stress style super support surf task tasks tax taxi team test text theme themes there these tips toast tool top topic tour toxic trap trend trip type update user vest video view virus visa vs wax web week wow zoom ";
 
 /// Dấu đã gõ, dấu còn thiếu, và kênh phím dùng để gõ dấu
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
@@ -78,7 +86,7 @@ pub fn to_keys(s: &str) -> String {
 }
 
 impl Engine {
-    pub fn new(m: Model) -> Engine { Engine { m, p: P::default(), rules: Rules::new(), new_style: false, guess: true, hist: [0.0; STYLES], fixed: vec![] } }
+    pub fn new(m: Model) -> Engine { Engine { m, p: P::default(), rules: Rules::new(), new_style: false, guess: false, hist: [0.0; STYLES], fixed: vec![] } }
 
     fn removals(&self, l: &[char]) -> Vec<Rem> {
         fn go(p: &P, l: &[char], i: usize, r: &mut Rem, last: Option<char>, out: &mut Vec<Rem>) {
@@ -92,7 +100,8 @@ impl Engine {
                 's' | 'f' | 'r' | 'x' | 'j' | 'z' if r.tone.is_none() || (vow && last.map_or(true, |l| l != c)) => {
                     let t = match c { 's' => 1, 'f' => 2, 'r' => 3, 'x' => 4, 'j' => 5, _ => 0 };
                     let nextv = l.get(i + 1).map_or(false, |c| is_vowel(*c));
-                    if vow { hit = r.tone != Some(t); if r.tone.is_some() { r.cost += p.over; } if nextv && l.get(i + 1) != r.keep.last() { r.cost += p.mid; } } else if nextv && i > 0 { hit = true; r.cost += p.pre; }
+                    // z chỉ để bỏ dấu đã gõ. Chưa có dấu thì nó là chữ z: Faz, Tuzla
+                    if c == 'z' && r.tone.is_none() {} else if vow { hit = r.tone != Some(t); if r.tone.is_some() { r.cost += p.over; } if nextv && l.get(i + 1) != r.keep.last() { r.cost += p.mid; } } else if nextv && i > 0 { hit = true; r.cost += p.pre; }
                     if hit { if r.tone.is_none() { r.let_ += 1; } r.tone = Some(t); }
                 }
                 'a' | 'e' | 'o' => { let k = match c { 'a' => 0, 'e' => 1, _ => 2 }; if r.circ[k] == 0 && r.keep.contains(&c) { hit = true; r.circ[k] = 1; r.let_ += 1; if !adj(r, c) { r.cost += p.free; } } }
@@ -192,12 +201,13 @@ impl Engine {
         // từ hai chữ số trở lên mà khớp trọn một âm tiết thì là VNI: d9u7a1, VIE65T. Mã như A4, H264, U23 không khớp hoặc chỉ có một số
         let letters = l.iter().filter(|c| c.is_ascii_alphabetic()).count();
         let whole = |o: &[Cand], n: u8| o.iter().any(|c| c.lang == Lang::Vi && c.id != F && c.ev.digits >= n && c.ev.sh + c.ev.st == 0 && c.cost < 1.0);
-        if digit && letters > 1 && whole(&o, 2) { o[0].cost = 24.0; } else if digit && allup && letters > 2 && whole(&o, 1) { o[0].cost = 13.0; }
+        if digit && letters > 1 && whole(&o, 2) { o[0].cost = 24.0; } else if digit && allup && (letters > 2 || letters == 2 && !listed(CODES, &low)) && whole(&o, 1) || digit && allup && letters == 1 && l.len() == 3 && listed(" o73 u73 ", &low) { o[0].cost = 13.0; }
         // một chữ số mà ra đúng một từ Việt hay gặp thì cũng là VNI, kể cả khi đứng giữa hai từ Anh: le6n, giup1, nay2
-        else if digit && !allup && letters > 1 && o.iter().any(|c| c.lang == Lang::Vi && c.id != F && c.ev.digits > 0 && c.ev.sh + c.ev.st == 0 && c.cost < 1.0 && self.m.uni(c.id) < 9.0) { o[0].cost = o[0].cost.max(18.0); }
+        else if digit && !allup && letters > 1 && o.iter().any(|c| c.lang == Lang::Vi && c.id != F && c.ev.digits > 0 && c.ev.sh + c.ev.st == 0 && c.cost < 1.0 && self.m.uni(c.id) < 10.0) { o[0].cost = o[0].cost.max(18.0); }
         // phím ra trọn một từ Việt hay gặp mà cũng là tên nước ngoài: maxi là mãi
         let tone = o.iter().any(|c| c.lang == Lang::Vi && c.id != F && c.text != raw && c.ev.gt > 0 && c.ev.gh + c.ev.sh + c.ev.st == 0 && self.m.uni(c.id) < 9.0);
         if l.len() > 3 && tone { for c in o.iter_mut().filter(|c| c.lang == Lang::Vi && c.text == raw && c.id != F && self.m.uni(c.id) > 11.0) { c.cost += TWIN_NAME; } }
+        let k = l.len(); if k > 3 && is_vowel(l[k - 1]) && l[k - 1] == l[k - 3] && matches!(l[k - 2], 's' | 'f' | 'r' | 'x' | 'j') && self.m.en.get(low.as_str()).is_some_and(|c| *c < COMMON) { for c in o.iter_mut().filter(|c| c.lang == Lang::Vi && c.text != raw) { c.cost += LATE; } }
         if !self.guess { for c in o.iter_mut() { c.cost += 12.0 * (c.ev.sh + c.ev.st) as f32; } }
         for c in o.iter_mut() { for f in &self.fixed { if f.0 == low { if f.1 == c.text.to_lowercase() { c.cost -= f.2; } } } }
         o
@@ -230,9 +240,12 @@ impl Engine {
             c.iter().map(|x| if en.is_some_and(|e| x.lang == Lang::Vi && x.text != *t && (x.cost > 0.0 || self.m.uni(x.id) > e + 1.0)) { RARE } else { 0.0 }).collect() }).collect();
         // từ Anh hay gặp mà cũng có trong kho tên nước ngoài (the, been, there): sau nó vẫn là câu tiếng Anh
         let name: Vec<Vec<bool>> = toks.iter().zip(&cs).map(|(t, c)| { let low = t.to_ascii_lowercase(); let id = self.name(&low); c.iter().map(|c| c.lang == Lang::Vi && c.text == *t && id == Some(c.id)).collect() }).collect();
+        let both: Vec<Vec<bool>> = toks.iter().zip(&cs).map(|(t, c)| { let b = self.both(t); c.iter().map(|c| b && c.lang == Lang::Vi && c.text == *t).collect() }).collect();
         let basic: Vec<bool> = toks.iter().map(|t| self.basic(t)).collect();
         // Phím ra trọn một từ Việt rất hay gặp mà cũng là từ Anh: car là cả, been là bên. Trừ khi đang ở giữa câu tiếng Anh
-        let twin: Vec<f32> = toks.iter().zip(&cs).map(|(t, c)| if !self.is_loan(&t.to_ascii_lowercase()) && c.iter().any(|c| c.lang == Lang::Vi && c.id != F && c.cost < 1.0 && c.text != *t && c.ev.gh + c.ev.gt > 0 && c.ev.sh + c.ev.st == 0 && self.m.uni(c.id) < 7.5) { TWIN } else { 0.0 }).collect();
+        // và trừ khi từ ngay sau là một từ Anh rất hay gặp: cow and, car or
+        let next: Vec<bool> = (0..n).map(|i| i + 1 < n && basic[i + 1] && !cs[i + 1].iter().any(|c| c.lang == Lang::Vi && c.id != F && c.text == *toks[i + 1])).collect();
+        let twin: Vec<f32> = toks.iter().zip(&cs).zip(&next).map(|((t, c), next)| if !next && !self.is_loan(&t.to_ascii_lowercase()) && c.iter().any(|c| c.lang == Lang::Vi && c.id != F && c.cost < 1.0 && c.text != *t && c.ev.gh + c.ev.gt > 0 && c.ev.sh + c.ev.st == 0 && self.m.uni(c.id) < 7.5) { TWIN } else { 0.0 }).collect();
         // điểm cộng cho từng cặp (từ trước, từ này), chỉ tính khi có một chữ trong HINTS
         let hints: Vec<Vec<f32>> = (0..n).map(|i| {
             let find = |k: usize| HINTS.iter().find(|h| h.raw.eq_ignore_ascii_case(toks[k]));
@@ -257,7 +270,7 @@ impl Engine {
                 for (hi, h) in prev.iter().enumerate() { for (ci, x) in c.iter().enumerate() {
                     let (t, u, v, lang) = match x.lang {
                         Lang::Neutral => (0.0, NO, NO, h.lang),
-                        Lang::Vi => ({ let l = p.lam * if x.id == F && h.v > S && h.v != NO && self.m.uni(h.v) > ODD { self.m.uni(F) + p.a2 } else { self.m.lm(h.u, h.v, x.id, (p.a2, p.a3)) }; if x.ev.letters + x.ev.digits > 0 && x.ev.sh + x.ev.st == 0 { l.min(p.cap) } else { l } } + match h.lang { Lang::Vi => p.stay, Lang::En => p.hop_ev + LONG_EN * h.run.saturating_sub(1).min(3) as f32, _ => 0.35 } + if name[step][ci] && h.run < 2 { twin[step] } else { 0.0 }, h.v, x.id, if name[step][ci] { Lang::En } else { Lang::Vi }),
+                        Lang::Vi => ({ let l = p.lam * if x.id == F && h.v > S && h.v != NO && self.m.uni(h.v) > ODD { self.m.uni(F) + p.a2 } else { self.m.lm(h.u, h.v, x.id, (p.a2, p.a3)) }; if x.ev.letters + x.ev.digits > 0 && x.ev.sh + x.ev.st == 0 { l.min(p.cap) } else { l } } + match h.lang { Lang::Vi => p.stay, Lang::En => p.hop_ev + LONG_EN * h.run.saturating_sub(1).min(LONG_MAX) as f32, _ => 0.35 } + if name[step][ci] && h.run < 2 { twin[step] } else { 0.0 }, h.v, x.id, if name[step][ci] || h.lang == Lang::En && both[step][ci] { Lang::En } else { Lang::Vi }),
                         Lang::En => (match h.lang { Lang::En => p.stay + if h.run < 2 { twin[step] } else { 0.0 }, Lang::Vi => p.hop_ve + twin[step], _ => p.start_en + twin[step] }, h.v, x.id, Lang::En),
                     };
                     let c = h.c + em[ci] + t + if h.lang == Lang::Vi && x.cost < p.free { 0.0 } else { rare[step][ci] } - if bonus.is_empty() { 0.0 } else { bonus[h.cand * c.len() + ci] }; if let Some(y) = if n <= 4 { None } else { nx.iter_mut().find(|y| y.u == u && y.v == v && y.lang == lang && y.cand == ci) } { if c < y.c { y.c = c; y.from = hi; } } else { nx.push(Hyp { c, u, v, lang, run: run(h.run, lang, x.lang, basic[step]), from: hi, cand: ci }); }
@@ -277,7 +290,14 @@ impl Engine {
         }).collect()
     }
     pub fn push(&self, cx: Ctx, t: &Tok) -> Ctx { if t.lang == Lang::Neutral { return Ctx { u: NO, v: NO, lang: cx.lang, run: cx.run }; } let id = self.m.word_id(&t.text);
-        let lang = if id != F && self.name(&t.text.to_lowercase()) == Some(id) && t.ev.gh + t.ev.gt == 0 { Lang::En } else { t.lang }; Ctx { u: cx.v, v: if t.lang == Lang::En { self.m.foreign.get(t.text.to_lowercase().as_str()).copied().unwrap_or(F) } else { id }, lang, run: run(cx.run, lang, t.lang, self.basic(&t.raw)) } }
+        let lang = if id != F && self.name(&t.text.to_lowercase()) == Some(id) && t.ev.gh + t.ev.gt == 0 || cx.lang == Lang::En && self.both(&t.text) { Lang::En } else { t.lang }; Ctx { u: cx.v, v: if t.lang == Lang::En { self.m.foreign.get(t.text.to_lowercase().as_str()).copied().unwrap_or(F) } else { id }, lang, run: run(cx.run, lang, t.lang, self.basic(&t.text)) } }
+    /// Sau từ này còn đang viết tiếng Anh không: 0 là không, càng lớn càng chắc. Dùng để nhớ qua dấu câu
+    pub fn english(&self, n: u8, text: &str, lang: Lang) -> u8 {
+        let low = text.to_lowercase(); let known = self.m.en.get(low.as_str()).is_some_and(|c| *c < COMMON);
+        if lang == Lang::Neutral { n } else if lang == Lang::En || known && self.name(&low).is_some() { (n + 1 + 2 * self.basic(&low) as u8).min(ENGLISH_MAX) }
+        else if known && low.is_ascii() { n } else { 0 } // an, in, me: chữ của cả hai thứ tiếng
+    }
+    fn both(&self, w: &str) -> bool { self.m.en.get(w.to_ascii_lowercase().as_str()).is_some_and(|c| *c < BOTH) }
     fn basic(&self, w: &str) -> bool { self.m.en.get(w.to_ascii_lowercase().as_str()).is_some_and(|c| *c < BASIC) }
     /// Từ Anh hay gặp mà mô hình cũng biết: tên nước ngoài (been, there), và the, vốn là một thứ vải hiếm ai nhắc tới
     fn name(&self, low: &str) -> Option<u16> {

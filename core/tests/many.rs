@@ -188,7 +188,10 @@ fn mixed_english_vietnamese() {
     for ((p, h), [a, b, c, d]) in &sum { println!("Anh Việt, mẫu {}, {h}: câu sai {a} trên {b}, từ sai {c} trên {d}", if *p { "giữ kín" } else { "để sửa" }); }
     let mut w: Vec<_> = wrong.into_iter().filter(|x| !x.0.0).collect(); w.sort_by_key(|x| std::cmp::Reverse(x.1)); for ((_, x), n) in w.iter().take(90) { println!("  {n} lần: {x}"); }
     println!("Anh Việt: tổng câu sai {} trên {}", bad.len(), all.len());
-    assert!(bad.len() <= 100, "nhiều câu sai hơn trước");
+    // bật đoán dấu thì sai nhiều hơn một chút: son ra sơn, nha ra nhà
+    let on: usize = std::thread::scope(|s| { let hs: Vec<_> = (0..n).map(|k| { let all = &all; s.spawn(move || { let mut e = engine(); e.guess = true; (k..all.len()).step_by(n).filter(|i| typed(&mut e, &all[*i].3) != all[*i].2).count() }) }).collect(); hs.into_iter().map(|h| h.join().unwrap()).sum() });
+    println!("Anh Việt, bật đoán dấu: câu sai {on} trên {}", all.len());
+    assert!(bad.len() <= 80 && on <= 110, "nhiều câu sai hơn trước");
 }
 
 const LEVELS: [&str; 7] = ["Cấp 1, cụm từ", "Cấp 2, câu tiếng Việt", "Cấp 3, câu tiếng Việt ghép", "Cấp 4, câu tiếng Anh", "Cấp 5, câu trộn Anh Việt", "Cấp 6, đoạn văn hai thứ tiếng", "Cấp 7, gõ nhầm rồi sửa giữa đoạn"];
@@ -249,6 +252,45 @@ fn fifty_thousand_by_level() {
     for (l, [a, b, c, d]) in LEVELS.iter().zip(sum) { println!("{l}: câu sai {a} trên {b}, từ sai {c} trên {d}, đúng {:.2}%", 100.0 - 100.0 * c as f32 / d as f32); }
     let (c, d) = sum.iter().fold((0, 0), |a, s| (a.0 + s[2], a.1 + s[3])); println!("Theo cấp: {} ca, câu sai {}, từ đúng {:.3}%", all.len(), bad.len(), 100.0 - 100.0 * c as f64 / d as f64);
     assert!(all.len() > 50000 && c * 1000 < d, "phải đúng từ 99,9% số từ trở lên");
+}
+
+/// Câu toàn tiếng Việt và câu toàn tiếng Anh từ thuan.txt, mỗi thứ tiếng 25.000 ca chia năm cấp. Trả về (tiếng Anh, cấp, câu đúng, phím)
+fn pure() -> Vec<(bool, usize, String, String)> {
+    let rules = Rules::new(); let mut r = Rnd(2027); let mut words: BTreeMap<&str, Vec<&str>> = BTreeMap::new(); let mut part: BTreeMap<&str, Vec<&str>> = BTreeMap::new(); let mut now = "";
+    for l in include_str!("thuan.txt").lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        if l.starts_with('[') { now = l; } else if let Some((k, v)) = l.split_once(" = ") { words.insert(k, v.split(", ").collect()); } else { part.entry(now).or_default().push(l); }
+    }
+    let fill = |r: &mut Rnd, en: bool, lv: usize| { let (mut out, mut rest) = (String::new(), *r.pick(&part[format!("[{} {lv}]", if en { "anh" } else { "việt" }).as_str()])); while let Some((a, b)) = rest.split_once('{') { let (n, z) = b.split_once('}').unwrap(); out += a; out += *r.pick(&words[n]); rest = z; } out + rest };
+    let hows = [How::TelexEnd, How::TelexInline, How::TelexHatLast, How::TelexToneFirst, How::VniEnd, How::VniInline];
+    let (mut o, mut seen) = (vec![], HashSet::new());
+    for en in [false, true] { for lv in 1..=5 { let mut n = 0; while n < 5000 {
+        let how = *r.pick(&hows); let (mut want, mut keys) = (String::new(), String::new());
+        // cấp 5 là đoạn ba tới năm câu, có gõ dư vài chữ rồi xoá. Cấp dưới có câu viết thường, viết hoa chữ đầu và viết hoa hết
+        for _ in 0..if lv == 5 { r.next(3) + 3 } else { 1 } {
+            let from = if lv == 5 { r.next(3) + 2 } else { lv }; let s = fill(&mut r, en, from);
+            let mut k = if en { s.clone() } else { keys_of(&rules, &s, how) };
+            let (s, up) = match if lv == 5 { 1 } else { r.next(10) } { 0 => (s.to_uppercase(), 2), 1..=5 => (title(&s), 1), _ => (s, 0) }; if up == 2 { k = k.to_uppercase(); } else if up == 1 { k = title(&k); }
+            if lv == 5 { let spots: Vec<usize> = k.char_indices().filter(|c| c.1 == ' ').map(|c| c.0).collect(); let i = spots[r.next(spots.len())]; let junk = *r.pick(&["k", "bn", "th", "m", "gh"]); k.insert_str(i + 1, &format!("{junk}{}", String::from(BACK).repeat(junk.len()))); }
+            let e = *r.pick(&[". ", "? ", "! ", "\n", " ", "... "][if lv == 5 { 0..4 } else { 0..6 }]); want += &s; want += e; keys += &k; keys += e;
+        }
+        if seen.insert(keys.clone()) { o.push((en, lv, want, keys)); n += 1; }
+    } } }
+    o
+}
+
+#[test]
+fn whole_vietnamese_and_whole_english() {
+    let all = pure(); let n = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let bad: Vec<(usize, String)> = std::thread::scope(|s| { let hs: Vec<_> = (0..n).map(|k| { let all = &all; s.spawn(move || { let mut e = engine(); (k..all.len()).step_by(n).filter_map(|i| { let g = typed(&mut e, &all[i].3); (g != all[i].2).then_some((i, g)) }).collect::<Vec<_>>() }) }).collect(); hs.into_iter().flat_map(|h| h.join().unwrap()).collect() });
+    let mut sum: BTreeMap<(bool, usize), [usize; 4]> = BTreeMap::new(); let mut wrong: BTreeMap<String, usize> = BTreeMap::new(); let mut log = String::new();
+    for (en, l, w, _) in &all { let s = sum.entry((*en, *l)).or_default(); s[1] += 1; s[3] += w.split_whitespace().count(); }
+    for (i, g) in &bad { let (en, l, w, k) = &all[*i]; let s = sum.get_mut(&(*en, *l)).unwrap(); s[0] += 1; log += &format!("{en} {l}\t{k:?}\t{g:?}\t{w:?}\n");
+        for (a, b) in g.split_whitespace().zip(w.split_whitespace()).filter(|x| x.0 != x.1) { s[2] += 1; let t = |x: &str| x.trim_matches(|c: char| !c.is_alphanumeric()).to_string(); *wrong.entry(format!("{} ra {}", t(b), t(a))).or_default() += 1; } }
+    if let Ok(f) = std::env::var("VILEX_LOI") { std::fs::write(f + ".thuan", log).unwrap(); }
+    let mut w: Vec<_> = wrong.into_iter().collect(); w.sort_by_key(|x| std::cmp::Reverse(x.1)); println!("thuần, hay sai nhất: {}", w.iter().take(70).map(|x| format!("{} ({})", x.0, x.1)).collect::<Vec<_>>().join(", "));
+    for ((en, l), [a, b, c, d]) in &sum { println!("Thuần {}, cấp {l}: câu sai {a} trên {b}, từ sai {c} trên {d}, đúng {:.3}%", if *en { "Anh" } else { "Việt" }, 100.0 - 100.0 * *c as f64 / *d as f64); }
+    for en in [false, true] { let (c, d) = sum.iter().filter(|x| x.0.0 == en).fold((0, 0), |a, s| (a.0 + s.1[2], a.1 + s.1[3])); println!("Toàn tiếng {}: từ sai {c} trên {d}, đúng {:.3}%", if en { "Anh" } else { "Việt" }, 100.0 - 100.0 * c as f64 / d as f64);
+        assert!(c * 1000 < d, "phải đúng từ 99,9% số từ trở lên"); }
 }
 
 /// Gõ qua lớp bộ gõ hệ thống: chỉ có xoá lùi và chèn

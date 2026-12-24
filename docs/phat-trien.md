@@ -48,18 +48,21 @@ Lệnh build wasm và cập nhật trang web nằm ở [docs/mo-hinh.md](mo-hinh
 ```
 (cd core && cargo test)
 (cd desktop && cargo test)
-echo 'hom nay troi mua ' | desktop/target/release/vilex --thu
+echo 'hoom nay trowif muwa ' | desktop/target/release/vilex --thu
 cd tests
 GO_TEST=/duong/dan/van-ban-do/ node go_thu.mjs
 NODE_DIR=/thu-muc-co-jsdom node trang.mjs
 ```
 
-core/tests/many.rs tự sinh hơn 93.000 ca có đáp án chắc chắn và 12.000 chuỗi phím ngẫu nhiên, chạy khoảng 20 giây cùng các bộ dưới đây. Còn sai 37 ca, đều là chữ có hai cách hiểu, và con số này chỉ được giảm. Thêm 13.297 ca nhập nhằng, như xa có thể là xa, xã hay xá, được đếm riêng. Kết quả trước và sau khi sửa ở [results/nhieu_ca.txt](../results/nhieu_ca.txt).
+core/tests/many.rs tự sinh hơn 93.000 ca có đáp án chắc chắn và 12.000 chuỗi phím ngẫu nhiên, chạy khoảng 45 giây cùng các bộ dưới đây. Còn sai 28 ca, đều là chữ có hai cách hiểu, và con số này chỉ được giảm. Thêm 13.297 ca nhập nhằng, như xa có thể là xa, xã hay xá, được đếm riêng. Kết quả trước và sau khi sửa ở [results/nhieu_ca.txt](../results/nhieu_ca.txt).
 
-Cùng tệp đó còn hai bộ câu. Đề nằm ở core/tests/anh_viet.txt và core/tests/cap_do.txt, thêm một dòng là có thêm hàng trăm ca:
+Cùng tệp đó còn ba bộ câu. Đề nằm ở core/tests/anh_viet.txt, cap_do.txt và thuan.txt, thêm một dòng là có thêm hàng trăm ca:
 
-- 18.058 câu lẫn Anh Việt, còn sai 98 câu.
-- 59.801 ca chia bảy cấp, từ cụm hai tiếng tới đoạn văn hai thứ tiếng có gõ nhầm rồi sửa. Bộ này gồm cả 18.058 câu ở trên. Đúng 99,98% số từ, và bài kiểm tra báo lỗi nếu xuống dưới 99,9%.
+- 18.058 câu lẫn Anh Việt, còn sai 78 câu. Bật đoán dấu thì sai 107 câu.
+- 59.801 ca chia bảy cấp, từ cụm hai tiếng tới đoạn văn hai thứ tiếng có gõ nhầm rồi sửa. Bộ này gồm cả 18.058 câu ở trên. Đúng 99,987% số từ, và bài kiểm tra báo lỗi nếu xuống dưới 99,9%.
+- 50.000 ca chỉ một thứ tiếng: 25.000 ca toàn tiếng Việt và 25.000 ca toàn tiếng Anh, mỗi thứ năm cấp từ cụm hai từ tới đoạn văn có gõ nhầm rồi xoá. Lần chạy đầu đúng 99,803% và 99,921% số từ, sau khi sửa là 99,993% và 99,976%. Ca còn sai chủ yếu là cow, car, hair đứng đầu câu hoặc đứng lẻ, và mã ra max.
+
+Các bộ này chạy ở chế độ mặc định, tức là tắt đoán dấu.
 
 core/tests/typing.rs có 81 ca khó, hiện đúng 76. Năm ca còn sai được ghi tên trong bài kiểm tra, không che. Dùng cargo test thường, vì cargo test --release lỗi liên kết khi bật LTO cùng cdylib.
 
@@ -69,7 +72,8 @@ Văn bản để đo và để huấn luyện không nằm trong repo vì giấy
 
 ```
 cd paper/experiments
-cargo run --release -- ../../model/ship.bin /duong/dan/van-ban.txt
+cargo run --release --bin vilex-experiments -- ../../model/ship.bin /duong/dan/van-ban.txt
+cargo run --release --bin english -- ../../model/ship.bin /duong/dan/tieng-anh.txt
 python3 information.py /duong/dan/vi_full.txt ../../core/src/syl.rs
 cd .. && latexmk -pdf vilex.tex
 ```

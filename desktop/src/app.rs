@@ -40,7 +40,7 @@ impl Item {
     pub fn label(self, english: bool) -> &'static str {
         let (vi, en) = match self {
             Item::On => ("Bật gõ tiếng Việt (Ctrl+Shift)", "Type Vietnamese (Ctrl+Shift)"),
-            Item::Guess => ("Tự thêm dấu còn thiếu", "Add missing marks"),
+            Item::Guess => ("Đoán dấu còn thiếu", "Guess missing marks"),
             Item::NewStyle => ("Viết hoà, thuý thay cho hòa, thúy", "Write hoà, thuý instead of hòa, thúy"),
             Item::CtrlSwitch => ("Đổi từ bằng Ctrl thay cho Shift", "Switch words with Ctrl instead of Shift"),
             Item::Login => ("Mở cùng máy", "Open at login"),
@@ -69,12 +69,13 @@ type Stamp = [Option<(SystemTime, u64)>; 2];
 impl Config {
     pub fn load() -> Config { Config::at(config_dir()) }
     fn at(dir: Option<PathBuf>) -> Config {
-        let mut c = Config { on: true, paused: false, wide: false, english: false, guess: true, new_style: false, ctrl_switch: false, words: vec![], dir };
+        let mut c = Config { on: true, paused: false, wide: false, english: false, guess: false, new_style: false, ctrl_switch: false, words: vec![], dir };
+        // bản cũ ghi khoá tu-them-dau và mặc định bật, nên đổi tên khoá để ai cũng về mặc định mới là tắt
         let read = |f: &str| c.dir.as_ref().and_then(|d| fs::read_to_string(d.join(f)).ok()).unwrap_or_default();
         let (settings, words) = (read(SETTINGS), read(WORDS));
         for (k, v) in settings.lines().filter_map(|l| l.split_once('=')) {
             let v = v.trim() == "1";
-            match k.trim() { "bat" => c.on = v, "tam-dung" => c.paused = v, "mo-rong" => c.wide = v, "tieng-anh" => c.english = v, "tu-them-dau" => c.guess = v, "kieu-moi" => c.new_style = v, "doi-bang-ctrl" => c.ctrl_switch = v, _ => {} }
+            match k.trim() { "bat" => c.on = v, "tam-dung" => c.paused = v, "mo-rong" => c.wide = v, "tieng-anh" => c.english = v, "doan-dau" => c.guess = v, "kieu-moi" => c.new_style = v, "doi-bang-ctrl" => c.ctrl_switch = v, _ => {} }
         }
         c.words = words.lines().filter_map(|l| l.split_once('\t')).map(|(r, t)| (r.to_string(), t.to_string())).collect();
         c
@@ -100,7 +101,7 @@ impl Config {
     }
     pub fn save(&self) {
         let n = |b| b as u8;
-        self.write(SETTINGS, format!("bat={}\ntu-them-dau={}\nkieu-moi={}\ndoi-bang-ctrl={}\ntam-dung={}\nmo-rong={}\ntieng-anh={}\n", n(self.on), n(self.guess), n(self.new_style), n(self.ctrl_switch), n(self.paused), n(self.wide), n(self.english)));
+        self.write(SETTINGS, format!("bat={}\ndoan-dau={}\nkieu-moi={}\ndoi-bang-ctrl={}\ntam-dung={}\nmo-rong={}\ntieng-anh={}\n", n(self.on), n(self.guess), n(self.new_style), n(self.ctrl_switch), n(self.paused), n(self.wide), n(self.english)));
     }
     /// Cửa sổ mới nhất ghi dấu của mình, cửa sổ cũ thấy khác thì tự đóng
     pub fn claim_window(&self, id: &str) { self.write("cua-so.txt", id.into()); }
@@ -253,7 +254,7 @@ mod tests {
     #[test]
     fn close_corrects_the_last_word() {
         let mut a = App::at(None);
-        assert_eq!(feed(&mut a, "tooi ddi hoc"), "tôi đi hoc");
+        a.engine.guess = true; assert_eq!(feed(&mut a, "tooi ddi hoc"), "tôi đi hoc");
         assert_eq!(a.press(Key::Close), Some(Edit { delete: 2, insert: "ọc".into() }));
         assert_eq!(a.press(Key::Close), None);
         assert_eq!(a.press(Key::Backspace), None);
@@ -281,7 +282,7 @@ mod tests {
         a.press(Key::Close);
         let raws = |c: &Config| c.words.iter().map(|w| w.0.clone()).collect::<Vec<_>>();
         assert_eq!(raws(&Config::at(Some(d.clone()))), ["sex", "test"]);
-        assert!(!a.checked(Item::Guess));
+        assert!(a.checked(Item::Guess)); // mặc định tắt, vừa được bật ở trên
         c.toggle(Item::On); c.toggle(Item::NewStyle); c.save(); assert!(a.sync());
         assert!(a.mode() == Mode::Off && a.checked(Item::NewStyle));
         let _ = fs::remove_dir_all(d);

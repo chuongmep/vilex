@@ -10,7 +10,7 @@ Telex lấy chữ cái làm dấu, VNI lấy chữ số làm dấu, nên một p
 
 | Số | Vấn đề | Bằng chứng | Vilex |
 | --- | --- | --- | --- |
-| 1 | Tiếng Anh thành chữ vô nghĩa: server thành sẻver | Telex thuần hỏng 9,8% của 390.186 từ trong câu trộn ([vietype](https://github.com/tuanopoly/vietype)) | Đã xong. Đổi nhầm 0,25%, Telex có kiểm tra âm tiết 13,4% |
+| 1 | Tiếng Anh thành chữ vô nghĩa: server thành sẻver | Telex thuần hỏng 9,8% của 390.186 từ trong câu trộn ([vietype](https://github.com/tuanopoly/vietype)) | Đã xong. Đổi nhầm 0,05%, Telex có kiểm tra âm tiết 12,4% |
 | 2 | Từ Anh trùng âm tiết Việt: mix thành mĩ | Khoảng 7,8% số từ trong phụ đề Anh. [Gõ Nhanh](https://github.com/khaphanspace/gonhanh.org) ghi là không nhận ra được | Bớt được. mix, box, test đúng theo câu. too, car, own đứng lẻ còn sai |
 | 3 | Gõ đôi để huỷ dấu làm mất chữ: pass thành pas | Người muốn [torr ra tor](https://github.com/khaphanspace/gonhanh.org/issues/430), người muốn [giữ pass](https://github.com/LotusInputMethod/fcitx5-lotus/issues/774) | Đã xong. Không cần gõ đôi |
 | 4 | Phím w một mình thành ư | [OpenKey 29](https://github.com/tuyenvm/OpenKey/issues/29) xin bỏ, người khác xin thêm | Đã xong. tw ra tư, web giữ nguyên |
@@ -22,7 +22,7 @@ Telex lấy chữ cái làm dấu, VNI lấy chữ số làm dấu, nên một p
 | 10 | Khó tự đoán ra luật | Chưa ai đo thời gian học | Còn nguyên. Chưa có người thật thử |
 | 11 | Phải bật tắt Anh Việt | Ba bài báo nhắc tới, chưa bài nào đo ([ví dụ](https://arxiv.org/pdf/2405.02573)) | Đã xong. Sai từ nào đổi từ đó |
 | 12 | Trượt phím ra chữ có thật khác | 68,3% lỗi chính tả là chữ có thật ([khảo sát 2010](https://hanoimoi.vn/loi-chinh-ta-tieng-viet-dang-o-muc-bao-dong-246564.html)) | Còn nguyên. Không tự sửa vì dễ sửa nhầm |
-| 13 | Quên một phím dấu | Máy sửa an toàn được 3,5 tới 4,2% ([Tim Sen](https://github.com/ngosen/timsen), giả lập) | Bớt được. Bù dấu mũ, không bù dấu thanh khi bạn đang gõ đủ dấu |
+| 13 | Quên một phím dấu | Máy sửa an toàn được 3,5 tới 4,2% ([Tim Sen](https://github.com/ngosen/timsen), giả lập) | Bớt được. Bật Đoán dấu còn thiếu thì bù được dấu mũ, mặc định tắt |
 | 14 | Gõ không dấu bị đoán sai | Báo chí đúng 97 tới 99%, bình luận mạng 81 tới 83% (Tim Sen) | Còn nguyên. Tin nhắn mới đúng 77% |
 
 ## Do phần mềm
@@ -31,7 +31,7 @@ Telex lấy chữ cái làm dấu, VNI lấy chữ số làm dấu, nên một p
 | --- | --- | --- | --- |
 | 15 | Đặt dấu thanh sai chỗ, hoà hay hòa | [OpenKey 62](https://github.com/tuyenvm/OpenKey/issues/62): VNI ra hứơng | Đã xong. Chọn được cả hai kiểu |
 | 16 | Luật chặt quá, chặn tên riêng | [Bắc Kạn, Hồng Kông](https://github.com/khaphanspace/gonhanh.org/issues/393) | Đã xong. Đắk Lắk, Krông Búk gõ được |
-| 17 | Từ Việt bị hiểu thành tiếng Anh: sẽ thành sex | Một lần sửa làm giữ đúng từ Anh tụt [từ 92,8% xuống 87,5%](https://github.com/bamboo-vi/bamboo-core/issues/31) | Bớt được. Sai khoảng 0,17% số từ khi gõ đủ dấu |
+| 17 | Từ Việt bị hiểu thành tiếng Anh: sẽ thành sex | Một lần sửa làm giữ đúng từ Anh tụt [từ 92,8% xuống 87,5%](https://github.com/bamboo-vi/bamboo-core/issues/31) | Bớt được. Sai khoảng 0,13% số từ khi gõ đủ dấu |
 | 18 | Xoá một chữ nhưng máy chỉ quên một phím | chuws, xoá, ajk ra chuwajk | Đã xong. Xoá theo chữ đang thấy |
 | 19 | Gõ tắt, tiếng lóng bị sửa | [qc thành quảng cáo](https://github.com/khaphanspace/gonhanh.org/issues/360) | Bớt được. ko, dc giữ nguyên, chưa có bảng gõ tắt |
 | 20 | Mã, đường dẫn bị thêm dấu | useEffect | Bớt được. Đúng cả 18 ca thử |
