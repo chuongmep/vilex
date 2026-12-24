@@ -22,7 +22,7 @@ const veDau = () => {
   const seg = [], l = g.last, c = g.cur; if (l && l.noi && g.text.slice(l.a, l.a + l.out.length) === l.out) seg.push([l.a, l.out.length, '']); if (c && c.out && g.text.slice(c.a, c.a + c.out.length) === c.out) seg.push([c.a, c.out.length, 'now']);
   mark.replaceChildren(); let at = 0; for (const [a, n, k] of seg.sort((x, y) => x[0] - y[0])) { mark.append(g.text.slice(at, a), el('u', { className: k, textContent: g.text.slice(a, a + n) })); at = a + n; } mark.append(g.text.slice(at) + '\n'); mark.scrollTop = ta.scrollTop;
   const w = g.cachKhac(); alt.replaceChildren();
-  if (w && w.ds.length > 1) { const c = w === g.cur; tell.textContent = c && w.se && w.se !== w.out ? 'Hết từ sẽ ra ' + w.se + '. Đổi:' : 'Từ ' + w.out + '. Đổi thành:';
+  if (w && w.ds.length > 1) { const c = w.dangGo; tell.textContent = c && w.se && w.se !== w.out ? 'Hết từ sẽ ra ' + w.se + '. Đổi:' : 'Từ ' + w.out + '. Đổi thành:';
     alt.append(...w.ds.map((x, i) => [x, i]).filter(([x]) => x !== w.out).slice(0, 4).map(([x, i]) => { const b = el('button', { textContent: x }); b.onmousedown = e => e.preventDefault(); b.onclick = () => { g.doi(i); xong(); ta.focus({ preventScroll: true }); }; return b; })); }
   else tell.textContent = w ? 'Từ ' + w.out + ' không có cách hiểu nào khác.' : 'Gõ một câu bất kỳ, xen tiếng Anh cũng được.';
   old.textContent = tho ? tho.split(/(\s+)/).map(x => /\s/.test(x) || !x ? x : loi.classic(x, 0)).join('') : '';

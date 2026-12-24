@@ -112,8 +112,8 @@ impl Engine {
         let ec = if digit { if l[0].is_ascii_digit() || body || allup { 2.0 } else { 13.0 } }
             else if l.len() == 1 { if matches!(l[0], 'a' | 'i') { self.m.en_cost(&low).0 } else { 7.0 } }
             else { let (c, known) = self.m.en_cost(&low); if known { c + self.p.en_bias } else { let c = c + self.p.oov; if allup && l.len() <= 5 { c.min(10.0) } else if body { c.min(9.0) } else if up[0] { (c - 2.0).max(8.0) } else { c } } };
-        o.push(lit(Lang::En, self.m.foreign.get(&low).copied().unwrap_or(F), ec));
-        if let Some(&f) = self.m.foreign.get(&low) { o.push(lit(Lang::Vi, f, 0.3)); }
+        o.push(lit(Lang::En, self.m.foreign.get(low.as_str()).copied().unwrap_or(F), ec));
+        if let Some(&f) = self.m.foreign.get(low.as_str()) { o.push(lit(Lang::Vi, f, 0.3)); }
         if LOAN.contains(&format!(" {low} ")) { o.push(lit(Lang::Vi, F, self.p.loan)); }
         // gõ đôi phím dấu để huỷ dấu: hass ra has
         if !digit { for i in 2..l.len() { if l[i] == l[i - 1] && (matches!(l[i], 's' | 'f' | 'r' | 'x' | 'j' | 'w') || (matches!(l[i], 'a' | 'e' | 'o' | 'd') && l[i - 2] == l[i])) && (l[i] == 'd' || l[..i].iter().any(|c| is_vowel(*c) && *c != 'w')) && (matches!(l[i], 'a' | 'e' | 'o' | 'd') || l[..i - 1].iter().any(|c| is_vowel(*c))) { let mut t: Vec<char> = raw.chars().collect(); t.remove(i); let t: String = t.into_iter().collect(); let (c, k) = self.m.en_cost(&t.to_ascii_lowercase()); o.push(Cand { lang: Lang::En, id: F, text: t, cost: c + if k { 0.0 } else { self.p.oov } + self.p.cancel, ev: Ev::default() }); break; } } }
@@ -190,7 +190,7 @@ impl Engine {
             Tok { raw: toks[i].to_string(), text: c[b].text.clone(), lang: c[b].lang, margin: m, alts: a, ev: c[b].ev }
         }).collect()
     }
-    pub fn push(&self, cx: Ctx, t: &Tok) -> Ctx { if t.lang == Lang::Neutral { return Ctx { u: NO, v: NO, lang: cx.lang }; } let id = self.m.word_id(&t.text); Ctx { u: cx.v, v: if t.lang == Lang::En { self.m.foreign.get(&t.text.to_lowercase()).copied().unwrap_or(F) } else { id }, lang: t.lang } }
+    pub fn push(&self, cx: Ctx, t: &Tok) -> Ctx { if t.lang == Lang::Neutral { return Ctx { u: NO, v: NO, lang: cx.lang }; } let id = self.m.word_id(&t.text); Ctx { u: cx.v, v: if t.lang == Lang::En { self.m.foreign.get(t.text.to_lowercase().as_str()).copied().unwrap_or(F) } else { id }, lang: t.lang } }
     /// Ghi nhận thói quen gõ từ một từ đã khoá
     pub fn learn(&mut self, t: &Tok) {
         if t.lang != Lang::Vi || (t.ev.gh + t.ev.sh + t.ev.gt + t.ev.st) == 0 { return; }
@@ -198,6 +198,8 @@ impl Engine {
         for s in 0..STYLES { self.hist[s] = self.hist[s] * self.p.decay + (e[s] - m).min(8.0); }
         let m = self.hist.iter().copied().fold(f32::MAX, f32::min); for h in &mut self.hist { *h -= m; }
     }
+    /// Quên mọi thói quen và từ đã đổi
+    pub fn reset(&mut self) { self.hist = [0.0; STYLES]; self.fixed.clear(); }
     /// Người dùng vừa đổi một từ: nhớ ngay, đổi lại thì quên
     pub fn fix(&mut self, raw: &str, text: &str) {
         let (r, t) = (raw.to_lowercase(), text.to_lowercase()); let add = self.p.fix;

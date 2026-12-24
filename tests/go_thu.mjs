@@ -1,4 +1,4 @@
-import fs from 'fs';import {createRequire} from 'module';const {LoiGo,BoGo,tron}=createRequire(import.meta.url)('../page/go.js');
+import fs from 'fs';import {createRequire} from 'module';const {LoiGo,BoGo}=createRequire(import.meta.url)('../page/go.js');const tron=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').normalize('NFC');
 const ex=(await WebAssembly.instantiate(fs.readFileSync(new URL('../model/go_thuan_core.wasm',import.meta.url)),{})).instance.exports;const loi=LoiGo(ex);loi.load(fs.readFileSync(new URL('../model/ship.bin',import.meta.url)));loi.opts(2);
 const run=(s,k='thuan')=>{loi.reset();const g=new BoGo(loi,k);for(const c of s){if(c==='<')g.xoa();else if(c==='^')g.doi();else g.phim(c)}return g.text};
 let bad=0;const T=(s,w,k)=>{const o=run(s,k);if(o!==w){bad++;console.log('SAI',JSON.stringify(s),'\n  can',w,'\n  ra ',o)}};
