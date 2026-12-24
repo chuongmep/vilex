@@ -26,7 +26,7 @@ Một tệp chạy khoảng 4,5 MB, đã gồm mô hình. Không cần mạng, k
 | macOS 11 trở lên | Mở Go Thuan.app, cấp quyền Trợ năng | Chữ V trên thanh trình đơn. Bản này chưa ký với Apple nên lần đầu phải cho phép trong phần Quyền riêng tư và bảo mật |
 | Linux có IBus | Chạy cai-dat.sh, rồi thêm Tiếng Việt (Gõ Thuận) trong cài đặt bàn phím | Chạy trên cả X11 lẫn Wayland. Gỡ bằng cai-dat.sh --go |
 
-Tệp cho cả ba hệ máy có ở mục Artifacts của mỗi lần chạy GitHub Actions. Tự build:
+Khi GitHub Actions chạy được, tệp cho cả ba hệ máy nằm ở mục Artifacts của mỗi lần chạy. Tự build:
 
 ```
 cd desktop
@@ -88,7 +88,7 @@ Mô hình ship.bin không dùng dữ liệu cấm thương mại. Khi phát hàn
 ## Giới hạn
 
 - Mọi số đo là mô phỏng. Chưa có người thật nào gõ thử.
-- Bản Windows mới thử trên Wine, bản Linux mới thử với IBus và GTK 3 trên X11. Bản macOS mới biên dịch, chưa có người gõ thử trên máy thật.
+- Bản Windows mới thử trên Wine, bản Linux mới thử với IBus và GTK 3 trên X11. Bản macOS mới qua bước kiểm tra kiểu của trình biên dịch, chưa build và chưa chạy trên máy Mac nào.
 - Windows và macOS sửa chữ bằng cách xoá lùi rồi gõ lại. Ô địa chỉ trình duyệt có tự điền, terminal, và Notepad mới của Windows 11 có thể rối chữ. Gặp thì bấm Ctrl+Shift để tắt tạm.
 - Trên Windows, bộ gõ không nhận phím trong ứng dụng chạy quyền quản trị, và không biết đâu là ô mật khẩu. Hãy tắt khi gõ mật khẩu. Linux nhận ra ô mật khẩu khi ứng dụng có báo.
 - Chưa có bản Fcitx5 và bản iPhone. Bản desktop không gồm tiếng Nhật.
