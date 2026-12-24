@@ -1,4 +1,4 @@
-// Số liệu và chữ của trang. Số lấy từ results/test_thuan.txt, test_cu.txt, ung_vien.txt.
+// Số liệu và chữ của trang. Số lấy từ results/test_thuan.txt, test_cu.txt.
 const VI_DU = [
   { h: 'Gõ như đang quen', p: 'Telex, VNI, hay mỗi từ một kiểu. Dấu đặt lúc nào cũng được, kể cả bấm hơi lộn thứ tự.', e: [['tooi yeeu tieengs vieejt ', 'tôi yêu tiếng việt'], ['to6i ye6u tie6ng1 vie6t5 ', 'tôi yêu tiếng việt'], ['dw suwcs ddi lamf ', 'dư sức đi làm']] },
   { h: 'Lười thì bỏ dấu mũ', p: 'Chỉ cần dấu thanh, máy tự bù ă, â, ê, ô, ơ, ư, đ. Bỏ hết dấu cũng gõ được, nhưng hay sai hơn.', e: [['toi dang hocj cachs gox nhanh ', 'tôi đang học cách gõ nhanh'], ['truongf minhf duocj nghir ', 'trường mình được nghỉ'], ['hom nay troi dep ', 'hôm nay trời đẹp']] },
@@ -7,6 +7,16 @@ const VI_DU = [
 const COT = [
   { h: 'Từ tiếng Anh bị đổi, trong 100 từ', max: 45.1, r: [['Telex thuần', 45.1, '45,1'], ['Telex có kiểm tra âm tiết', 13.4, '13,4'], ['Vilex', .25, '0,25', 1], ['VNI', 0, '0']] },
   { h: 'Số phím cho mỗi chữ trong tin nhắn', max: 4.46, r: [['Telex', 4.46, '4,46'], ['VNI', 4.46, '4,46'], ['Vilex, gõ đủ dấu', 4.46, '4,46', 1], ['Vilex, bỏ dấu mũ', 3.91, '3,91', 1]] },
+];
+// Số cuối mỗi hàng là các cột tốt nhất, để tô đậm. Telex là bản có kiểm tra âm tiết.
+const HIEU_QUA = [
+  ['Đúng ở câu đời thường', '99,56%', '99,99%', '99,89%', '98,04%', [2]],
+  ['Đúng ở câu tiếng Anh', '86,56%', '100%', '99,75%', '99,75%', [2]],
+  ['Đúng ở câu trộn Việt và Anh', '95,11%', '100%', '99,47%', '98,16%', [2]],
+  ['Đúng ở tin nhắn', '99,82%', '99,98%', '99,72%', '95,08%', [2]],
+  ['Số phím mỗi chữ', '4,46', '4,46', '4,46', '3,91', [4]],
+  ['Phím nằm trên hàng số', 'không', 'khoảng 28%', 'không', 'không', [1, 3, 4]],
+  ['Từ sai sửa được bằng một lần chạm', 'không có', 'không có', '83%', '81%', [3]],
 ];
 const DOAN = [
   ['Đủ dấu, kiểu Telex', '99,9%', '99,5%', '99,7%', '4,46'],
@@ -18,8 +28,6 @@ const DOAN = [
 const PHUONG_AN = [
   ['Telex có kiểm tra âm tiết', '5,67', '13,4%', 'không', 'Quen tay nhất, hỏng ở tiếng Anh'],
   ['VNI', '5,67', '0%', 'không', 'Giữ tiếng Anh tốt nhất, dồn phím lên hàng số'],
-  ['Gõ Tâm', '5,55', 'gần 0', '5 điều', 'Tay ở hàng giữa, nhưng F và J ngược với Telex'],
-  ['Gõ Kết', '4,40', '0,12%', '7 phím kết', 'Ít phím nhất, phải học lại nhiều nhất'],
   ['Gõ không dấu hoàn toàn', 'khoảng 4,2', '0,25%', 'không', 'Tin nhắn sai gần một phần tư số từ'],
   ['Vilex', '5,04 tới 5,67', '0,25%', '1 phím', 'Được chọn'],
 ];

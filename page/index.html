@@ -54,6 +54,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink)}
 .bars h3{font-size:17px;font-weight:600;margin-bottom:10px}
 .b{display:grid;grid-template-columns:minmax(0,1fr) 5.2em;gap:2px 10px;margin-bottom:12px;align-items:end}.b span{font-size:15px}.b strong{text-align:right;font-size:20px;font-weight:800;line-height:1.2}.b i{grid-column:1/-1;height:12px;background:var(--rim);border-radius:3px;overflow:hidden}.b i::before{content:"";display:block;height:100%;width:var(--w);background:light-dark(#8d807b,#8d7d78)}.b.me i::before{background:var(--acc)}
 .note{margin-top:18px;font-size:15px;color:var(--mut);max-width:46em}
+.sub{margin-top:36px;font-size:20px;font-weight:600}.sub+.note{margin-top:6px}
 table{border-collapse:collapse;width:100%;margin-top:20px;font-size:15px}th{text-align:left;font-weight:600;border-bottom:2px solid var(--ink);padding:8px 14px 8px 0;vertical-align:bottom}td{border-bottom:1px solid var(--rim);padding:10px 14px 10px 0;vertical-align:top}td.n{font-weight:600;white-space:nowrap}
 .st{font-weight:600;white-space:nowrap}.st.x{color:var(--ok)}.st.b{color:var(--mid)}.st.c{color:var(--acc)}
 .tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0 14px}.tally button{display:grid;gap:2px;text-align:left;padding:12px 14px}.tally strong{font-size:34px;line-height:1.1;font-weight:800}
@@ -94,7 +95,11 @@ select{font:500 16px/1.2 "Be Vietnam Pro",system-ui,sans-serif;min-height:44px;b
 <h2>Tiếng Anh gần như không còn bị biến dạng</h2>
 <p>Đo bằng máy trên văn bản giữ riêng, chưa có người thật nào gõ thử. Telex và VNI ở đây là bản viết lại theo luật cũ, không phải UniKey hay Gõ Nhanh.</p>
 <div class="bars" id="bars"></div>
-<p class="note">VNI vẫn hơn ở hai chỗ: không đổi từ tiếng Anh nào, và ra đúng 100% khi gõ đủ dấu. Cái giá của VNI là khoảng 28% số phím nằm trên hàng số.</p>
+<h3 class="sub">Hiệu quả so với Telex và VNI</h3>
+<p class="note">Vilex hơn Telex rõ nhất khi có tiếng Anh: câu trộn sai 0,5% số từ, Telex sai 4,9%. VNI đúng nhiều nhất, đổi lại tay phải với lên hàng số. Bỏ dấu mũ thì ít phím nhất nhưng sai nhiều hơn.</p>
+<table class="stack" id="tb4"><thead><tr><th>Tiêu chí</th><th>Telex</th><th>VNI</th><th>Vilex, đủ dấu</th><th>Vilex, bỏ dấu mũ</th></tr></thead><tbody></tbody></table>
+<p class="note">Chữ xanh là tốt nhất trong hàng. Telex ở bảng này là bản có kiểm tra âm tiết. Vilex gõ theo phím Telex, từ sai tính trước khi chạm Shift, dòng cuối đo trên tin nhắn.</p>
+<p class="note">VNI vẫn hơn ở hai chỗ: không đổi từ tiếng Anh nào, và ra đúng gần như 100% khi gõ đủ dấu. Cái giá của VNI là khoảng 28% số phím nằm trên hàng số.</p>
 </section>
 
 <section class="band" id="doan">
