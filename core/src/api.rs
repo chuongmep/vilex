@@ -26,10 +26,10 @@ fn lg(l: Lang) -> u8 { match l { Lang::Neutral => 0, Lang::Vi => 1, Lang::En => 
 #[no_mangle] #[allow(static_mut_refs)] pub unsafe extern "C" fn gt_learn(i: usize) { if let (Some(e), Some(t)) = (E.as_mut(), LAST.get(i)) { let t = t.clone(); e.learn(&t); } }
 #[no_mangle] #[allow(static_mut_refs)] pub unsafe extern "C" fn gt_fix(p: *const u8, n: usize) { if let (Some(e), Some((r, t))) = (E.as_mut(), st(p, n).split_once('\t')) { e.fix(r, t); } }
 #[no_mangle] #[allow(static_mut_refs)] pub unsafe extern "C" fn gt_reset() { if let Some(e) = E.as_mut() { e.reset(); } }
-/// 1: đặt dấu kiểu mới (hoà), 2: tự thêm dấu còn thiếu
-#[no_mangle] #[allow(static_mut_refs)] pub unsafe extern "C" fn gt_opts(f: u32) { if let Some(e) = E.as_mut() { e.new_style = f & 1 != 0; e.guess = f & 2 != 0; } }
+/// 1: đặt dấu kiểu mới (hoà), 2: tự thêm dấu còn thiếu, 4: chỉ Telex, 8: chỉ VNI, 12: chỉ tiếng Anh
+#[no_mangle] #[allow(static_mut_refs)] pub unsafe extern "C" fn gt_opts(f: u32) { if let Some(e) = E.as_mut() { e.new_style = f & 1 != 0; e.guess = f & 2 != 0; e.method = [Method::Mix, Method::Telex, Method::Vni, Method::English][(f >> 2 & 3) as usize]; } }
 /// Chữ về phím: "việ" thành "vieej"
-#[no_mangle] pub unsafe extern "C" fn gt_keys(p: *const u8, n: usize) -> usize { put(to_keys(st(p, n))) }
+#[no_mangle] pub unsafe extern "C" fn gt_keys(p: *const u8, n: usize) -> usize { put(to_keys(st(p, n), false)) }
 /// Telex hoặc VNI theo luật cũ, để so. flags: 1 VNI, 2 có kiểm tra âm tiết
 #[no_mangle] pub unsafe extern "C" fn gt_classic(p: *const u8, n: usize, flags: u32) -> usize { put(sim::classic(st(p, n), flags & 1 != 0, flags & 2 != 0, &Rules::new())) }
 

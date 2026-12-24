@@ -34,7 +34,7 @@ const PIN: c_uint = 9;
 const RELEASE: c_uint = 1 << 30;
 /// Ctrl, Alt, Super (hai cách ghi), Hyper, Meta
 const SHORTCUT: c_uint = 1 << 2 | 1 << 3 | 1 << 6 | 1 << 26 | 1 << 27 | 1 << 28;
-const ITEMS: [Item; 6] = [Item::Settings, Item::On, Item::Pause, Item::Guess, Item::NewStyle, Item::CtrlSwitch];
+const ITEMS: [Item; 9] = [Item::Settings, Item::Mix, Item::Telex, Item::Vni, Item::English, Item::Pause, Item::Guess, Item::NewStyle, Item::CtrlSwitch];
 
 thread_local! {
     static CONN: Cell<Ptr> = const { Cell::new(null_mut()) };

@@ -210,7 +210,7 @@ unsafe fn choose(i: Item) {
 unsafe fn menu(h: Ptr) {
     let (m, english) = (CreatePopupMenu(), with(|a| a.english()));
     for i in Item::ALL {
-        if matches!(i, Item::On | Item::Guess | Item::Quit) { AppendMenuW(m, 0x800, 0, null()); }
+        if matches!(i, Item::Mix | Item::Pause | Item::Guess | Item::Quit) { AppendMenuW(m, 0x800, 0, null()); }
         let on = if i == Item::Login { login() == Some(true) } else { with(|a| a.checked(i)) };
         AppendMenuW(m, if on { 8 } else { 0 }, i as usize, wide(i.label(english)).as_ptr());
     }
@@ -226,7 +226,7 @@ unsafe fn tray(op: u32) {
     d.icon = CreateIcon(GetModuleHandleW(null()), SIDE as i32, SIDE as i32, 1, 32, [0u8; SIDE * SIDE / 8].as_ptr(), draw(mode).as_ptr());
     let tip = wide(match (mode, english) {
         (Mode::Viet, false) => "Vilex: đang bật. Bấm đúp để mở cửa sổ", (Mode::Viet, true) => "Vilex is on. Double-click to open",
-        (Mode::Off, false) => "Vilex: đang tắt. Bấm để bật", (Mode::Off, true) => "Vilex is off. Click to turn on",
+        (Mode::Off, false) => "Vilex: đang gõ tiếng Anh. Bấm để gõ tiếng Việt", (Mode::Off, true) => "Vilex is typing English. Click for Vietnamese",
         (Mode::Paused, false) => "Vilex: tạm dừng, máy đang dùng bộ gõ khác", (Mode::Paused, true) => "Vilex is paused for another input method",
     });
     d.tip[..tip.len()].copy_from_slice(&tip);

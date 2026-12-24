@@ -29,6 +29,15 @@ Gõ đủ dấu thì ra tiếng Việt, câu tiếng Anh thì giữ nguyên. Đo
 
 Hay gõ thiếu dấu thì bật Đoán dấu còn thiếu trong cửa sổ Vilex: `toi dang hocj cachs gox nhanh` ra tôi đang học cách gõ nhanh. Mục này mặc định tắt, vì khi bật thì tiếng Anh dễ sai hơn.
 
+Cửa sổ Vilex có mục Kiểu gõ:
+
+| Kiểu | Dấu gõ bằng |
+| --- | --- |
+| Mix, mặc định | Chữ như Telex hoặc số như VNI, trộn thoải mái. Tiếng Anh giữ nguyên |
+| Telex | Chỉ bằng chữ. Số vẫn là số |
+| VNI | Chỉ bằng số. Chữ vẫn là chữ |
+| English | Không thêm dấu |
+
 ## Độ chính xác
 
 Tỷ lệ từ ra đúng trước khi chạm Shift, đo bằng máy, chưa có người thật gõ thử:
@@ -67,7 +76,7 @@ Khi có bản mới, bấm Cập nhật trong cửa sổ Vilex, hoặc chạy l�
 | Thao tác | Việc |
 | --- | --- |
 | Chạm Shift | Đổi từ vừa gõ sang cách hiểu kế tiếp |
-| Ctrl+Shift | Bật tắt |
+| Ctrl+Shift | Đổi qua lại giữa English và kiểu gõ tiếng Việt đang chọn |
 | Đóng cửa sổ | Vilex vẫn chạy ở khay hoặc thanh trình đơn |
 | Tạm dừng | Nhường mọi phím cho bộ gõ khác của máy |
 

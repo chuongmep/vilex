@@ -1,5 +1,5 @@
 //! Kiểm tra lớp gõ bằng đúng mô hình đi kèm. Trong chuỗi phím, < là xoá lùi và ^ là chạm Shift.
-use vilex_core::{engine::Engine, model::Model, typer::*};
+use vilex_core::{engine::{Engine, Method}, model::Model, typer::*};
 
 /// Bật tự thêm dấu, để thử được cả phần đoán. Mặc định của bộ gõ là tắt, xem plain()
 fn engine() -> Engine { let mut e = plain(); e.guess = true; e }
@@ -44,8 +44,28 @@ fn only_typed_marks_by_default() {
     let mut e = plain();
     for (keys, want) in [
         ("hom nay toi di hoc ", "hom nay toi di hoc "), ("tooi ddi hocj ", "tôi đi học "), ("to6i ye6u tie6ng1 vie6t5 ", "tôi yêu tiếng việt "), ("tooi vuwaf push code leen server ", "tôi vừa push code lên server "),
-        ("truongwf ", "trường "), ("nguowif ", "người "), ("MA4 CUA3 TO6I ", "MÃ CỦA TÔI "), ("CO2 ", "CO2 "), ("ddaay laf max giamr gias ", "đây là mã giảm giá "),
+        ("truongwf ", "trường "), ("nguowif ", "người "), ("MA4 CUA3 TO6I ", "MÃ CỦA TÔI "), ("d9u7o7ng2 ngu7o7i2 ", "đường người "), ("CO2 ", "CO2 "), ("ddaay laf max giamr gias ", "đây là mã giảm giá "),
     ] { assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "gõ {keys:?}"); e.reset(); }
+}
+
+/// Người dùng chọn hẳn một kiểu gõ
+#[test]
+fn one_method_only() {
+    use Method::*;
+    for (m, keys, want) in [
+        (Mix, "tooi yeeu tie6ng1 vie6t5 ", "tôi yêu tiếng việt "),
+        (Telex, "tooi ddang hocj tie6ng1 vie6t5, phong2 b2 ", "tôi đang học tie6ng1 vie6t5, phong2 b2 "),
+        (Telex, "nhwng huwowngs, meeting luc 9h, hass ", "nhưng hướng, meeting luc 9h, has "),
+        (Vni, "to6i d9ang hoc5 tooi ddang hocj ", "tôi đang học tooi ddang hocj "),
+        (Vni, "D9U7O7NG2 a2 o73 to1 ma4 tw dw max box ", "ĐƯỜNG à ở tó mã tw dw max box "),
+        (Vni, "mooc1 so7 mi ", "moóc sơ mi "),
+        (Vni, "CO2 A4 H264 win10 ", "CO2 A4 H264 win10 "),
+        (English, "tooi vie6t5 box test cos ", "tooi vie6t5 box test cos "),
+        // lùi vào sửa một từ đã có dấu thì phím thô phải theo đúng kiểu đang dùng
+        (Vni, "vie6t5 <<c ", "việc "), (Vni, "ma4 <i ", "mãi "), (Telex, "vieetj <<c ", "việc "),
+        // phím đổi từ vẫn chạy
+        (Vni, "to6i^ ", "to6i "), (English, "box^ ", "box "),
+    ] { let mut e = plain(); e.method = m; assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "kiểu {m:?}, gõ {keys:?}"); }
 }
 
 /// Câu toàn tiếng Anh phải giữ nguyên, kể cả khi bật đoán dấu và vừa gõ tiếng Việt không dấu xong

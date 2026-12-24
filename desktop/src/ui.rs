@@ -43,7 +43,7 @@ pub fn run() {
     #[cfg(not(target_os = "macos"))] s.wait(&url, size(false));
 }
 /// Hai cỡ cố định của phần nội dung: thu nhỏ và mở rộng. Kể cả viền cửa sổ thì không chiều nào quá 500, để vừa màn hình 13 inch. Trang giữ cùng hai số này trong SIZE
-pub fn size(wide: bool) -> (u32, u32) { if wide { (480, 460) } else { (300, 430) } }
+pub fn size(wide: bool) -> (u32, u32) { if wide { (480, 500) } else { (300, 430) } }
 
 impl Server {
     #[cfg(not(target_os = "macos"))]
@@ -134,7 +134,7 @@ fn run_command(cmd: &str, id: &str) -> String {
     match name {
         "doi" => match arg.parse().ok().and_then(Item::from_id) {
             Some(Item::Login) => if let Some(on) = os::login() { os::set_login(!on); },
-            Some(i @ (Item::On | Item::Pause | Item::Guess | Item::NewStyle | Item::CtrlSwitch)) => { c.toggle(i); c.save(); os::changed(); }
+            Some(i @ (Item::On | Item::Pause | Item::Guess | Item::NewStyle | Item::CtrlSwitch | Item::Mix | Item::Telex | Item::Vni | Item::English)) => { c.toggle(i); c.save(); os::changed(); }
             _ => {}
         },
         "rong" => { c.wide = arg == "1"; c.save(); os::changed(); #[cfg(target_os = "macos")] os::resize(c.wide); }
@@ -150,8 +150,8 @@ fn run_command(cmd: &str, id: &str) -> String {
     #[cfg(target_os = "macos")] if old { os::close(); }
     let maybe = |b: Option<bool>| b.map_or("null".into(), |b| b.to_string());
     let words: Vec<String> = c.words.iter().rev().map(|(r, t)| format!("[{},{}]", quote(r), quote(t))).collect();
-    format!("{{\"he\":\"{}\",\"ban\":\"{}\",\"bat\":{},\"them\":{},\"moi\":{},\"ctrl\":{},\"cung\":{},\"nghi\":{},\"rong\":{},\"en\":{},\"quyen\":{},\"cu\":{},\"cap\":\"{}\",\"tu\":[{}]}}", std::env::consts::OS, env!("CARGO_PKG_VERSION"),
-        c.on, c.guess, c.new_style, c.ctrl_switch, maybe(os::login()), c.paused, c.wide, c.english, maybe(os::allowed()), old, crate::update::step(), words.join(","))
+    format!("{{\"he\":\"{}\",\"ban\":\"{}\",\"bat\":{},\"kieu\":\"{}\",\"them\":{},\"moi\":{},\"ctrl\":{},\"cung\":{},\"nghi\":{},\"rong\":{},\"en\":{},\"quyen\":{},\"cu\":{},\"cap\":\"{}\",\"tu\":[{}]}}", std::env::consts::OS, env!("CARGO_PKG_VERSION"),
+        c.on, c.method_name(), c.guess, c.new_style, c.ctrl_switch, maybe(os::login()), c.paused, c.wide, c.english, maybe(os::allowed()), old, crate::update::step(), words.join(","))
 }
 fn quote(s: &str) -> String {
     let mut o = String::from("\"");

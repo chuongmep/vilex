@@ -1,6 +1,6 @@
 //! Lớp gõ: nhận phím, trả về chữ và vị trí con trỏ. Trang web, Windows, macOS và Linux dùng chung.
 //! Không gọi hệ điều hành nên kiểm thử được ở đâu cũng được.
-use crate::engine::{to_keys, Ctx, Engine, Ev, Lang, Tok};
+use crate::engine::{to_keys, Ctx, Engine, Ev, Lang, Method, Tok};
 use crate::{sim, syl::{plain, TONED}};
 
 /// Giữ tối đa chừng này ký tự để nhìn lại ngữ cảnh khi chạy như bộ gõ hệ thống
@@ -62,6 +62,8 @@ pub struct Typer {
     pub cur: Option<Word>,
     pub last: Option<Word>,
     ctx: Vec<(String, Lang)>,
+    /// kiểu gõ của bộ đoán chữ ở phím gần nhất
+    method: Method,
     /// đang viết tiếng Anh được bao lâu, giữ qua dấu câu
     english: u8,
     /// None: không nhớ để hoàn tác
@@ -77,7 +79,6 @@ fn is_letter(c: char) -> bool { c.is_alphabetic() || is_mark(c) }
 pub fn is_word(c: char) -> bool { is_letter(c) || c.is_ascii_digit() || c == '\'' }
 fn string(v: &[char]) -> String { v.iter().collect() }
 fn has_tone(s: &str) -> bool { s.chars().flat_map(char::to_lowercase).any(|c| TONED.iter().any(|r| r.0.contains(c) && r.1 != c)) }
-fn keys_of(s: &str) -> String { if s.is_ascii() { s.to_string() } else { to_keys(s) } }
 /// Bỏ hết dấu: "Đường" thành "Duong"
 fn bare(s: &str) -> String {
     s.chars().filter(|c| !is_mark(*c)).map(|c| {
@@ -181,6 +182,7 @@ impl Typer {
         if let Some(l) = self.last.as_ref().filter(|l| l.joined) { c.push((l.text(), l.lang)); }
         c.split_off(c.len().saturating_sub(2))
     }
+    fn keys_of(&self, s: &str) -> String { if s.is_ascii() { s.to_string() } else { to_keys(s, self.kind == Kind::Vni || self.method == Method::Vni) } }
     fn word_at_cursor(&self) -> (usize, usize) {
         let left = self.text[self.sent.min(self.pos)..self.pos].iter().rev().take_while(|c| is_word(**c)).count();
         let right = self.text[self.pos..].iter().take_while(|c| is_word(**c)).count();
@@ -203,15 +205,17 @@ impl Typer {
             if l.joined && start == l.end() + 1 && before == Some(' ') { self.last = Some(l); }
             else if end > start || before != Some(' ') { self.ctx.clear(); }
         }
+        let code = code || self.method == Method::English;
         let (l, r) = (string(&self.text[start..self.pos]), string(&self.text[self.pos..end]));
-        let k = |s: String| if code { s } else { keys_of(&s) };
+        let k = |s: String| if code { s } else { self.keys_of(&s) };
         let toned = !code && has_tone(&l); let mut w = Word::new(start, k(l), k(r), self.text[start..end].to_vec(), code); w.toned = toned; w
     }
 
     fn letter(&mut self, e: &Engine, ch: char) {
+        self.method = e.method;
         let fits = |c: &Word| if c.rest.is_empty() { c.end() == self.pos } else { c.start <= self.pos };
         let mut c = match self.cur.take() { Some(c) if fits(&c) => c, _ => { self.save(); self.open() } };
-        if c.locked { c.locked = false; if c.text() == c.keys() { c.code = true } else { c.raw = keys_of(&c.text()); c.toned = has_tone(&c.text()); } }
+        if c.locked { c.locked = false; if c.text() == c.keys() { c.code = true } else { c.raw = self.keys_of(&c.text()); c.toned = has_tone(&c.text()); } }
         // mã rồi gõ i phải ra mãi, không phải maxi
         if c.toned && !c.code && ch.is_alphabetic() && !matches!(ch.to_ascii_lowercase(), 's' | 'f' | 'r' | 'x' | 'j' | 'z') { let t = c.raw.pop(); c.raw.push(ch); c.raw.extend(t); } else { c.raw.push(ch); c.toned = false; }
         c.choices.clear();
@@ -225,7 +229,7 @@ impl Typer {
             c.guess = t.text;
         }
         self.put(&mut c, &show);
-        let after = if c.rest.is_empty() { 0 } else { sim::classic(&c.rest, false, false, &e.rules).chars().count() };
+        let after = if c.rest.is_empty() { 0 } else { sim::classic(&c.rest, self.method == Method::Vni, false, &e.rules).chars().count() };
         self.pos = c.start + c.out.len().saturating_sub(after);
         self.cur = Some(c);
     }
@@ -273,7 +277,7 @@ impl Typer {
         match self.cur.take() {
             Some(mut c) if c.end() == self.pos && c.rest.is_empty() => {
                 self.pos -= 1; self.text.remove(self.pos); c.out.pop();
-                let s = c.text(); c.toned = !c.code && has_tone(&s); c.raw = if c.code { s.clone() } else { keys_of(&s) };
+                let s = c.text(); c.toned = !c.code && has_tone(&s); c.raw = if c.code { s.clone() } else { self.keys_of(&s) };
                 c.guess = s; c.locked = false; c.choices.clear();
                 if !c.out.is_empty() { self.cur = Some(c); }
                 return;
@@ -293,7 +297,7 @@ impl Typer {
         if self.cur.is_some() { if let Some(c) = self.cur.take_if(fits) { return Some((Place::Current, c)); } }
         else if let Some(l) = self.last.take_if(|l| fits(l) && pos <= l.end() + 2) { return Some((Place::Last, l)); }
         if a == b { return None; }
-        let out = self.text[a..b].to_vec(); Some((Place::Old, Word::new(a, keys_of(&string(&out)), String::new(), out, false)))
+        let out = self.text[a..b].to_vec(); Some((Place::Old, Word::new(a, self.keys_of(&string(&out)), String::new(), out, false)))
     }
     fn put_back(&mut self, p: Place, w: Word) { match p { Place::Current => self.cur = Some(w), Place::Last => self.last = Some(w), Place::Old => {} } }
     fn fill(&self, e: &Engine, p: Place, w: &mut Word, ja: Vec<String>) {
@@ -322,6 +326,7 @@ impl Typer {
     pub fn target_keys(&mut self) -> Option<String> { let (p, w) = self.take_target()?; let k = w.keys(); self.put_back(p, w); Some(k) }
     /// Các cách hiểu khác của từ vừa gõ, từ hợp nhất tới ít hợp hơn, luôn có đúng những phím đã gõ
     pub fn choices(&mut self, e: &Engine) -> Option<(Place, Word)> {
+        self.method = e.method; if self.method == Method::English { return None; }
         let ja = std::mem::take(&mut self.ja); let (p, mut w) = self.take_target()?;
         // trả từ về trước để ngữ cảnh đầy đủ, rồi mới tìm
         self.put_back(p, w.clone()); self.fill(e, p, &mut w, ja); self.put_back(p, w.clone()); Some((p, w))

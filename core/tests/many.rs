@@ -1,7 +1,7 @@
 //! Hơn mười nghìn ca kiểm tra sinh tự động. Đáp án lấy từ luật chính tả hoặc từ chính chuỗi đem gõ, không lấy từ Vilex.
 //! Xem từng ca sai: VILEX_LOI=loi.txt cargo test --test many. Thêm câu thật, mỗi dòng một câu: VILEX_CAU=cau.txt
 use std::collections::{BTreeMap, HashSet};
-use vilex_core::{engine::Engine, model::Model, syl::*, typer::*};
+use vilex_core::{engine::{Engine, Method}, model::Model, syl::*, typer::*};
 
 static MODEL: &[u8] = include_bytes!("../../model/ship.bin");
 fn engine() -> Engine { Engine::new(Model::load_static(MODEL).unwrap()) }
@@ -292,6 +292,27 @@ fn whole_vietnamese_and_whole_english() {
     for en in [false, true] { let (c, d) = sum.iter().filter(|x| x.0.0 == en).fold((0, 0), |a, s| (a.0 + s.1[2], a.1 + s.1[3])); println!("Toàn tiếng {}: từ sai {c} trên {d}, đúng {:.3}%", if en { "Anh" } else { "Việt" }, 100.0 - 100.0 * c as f64 / d as f64);
         assert!(c * 1000 < d, "phải đúng từ 99,9% số từ trở lên"); }
 }
+
+/// Chọn hẳn Telex hoặc VNI: gõ đúng kiểu thì đủ dấu, dấu của kiểu kia và câu tiếng Anh thì giữ nguyên
+#[test]
+fn one_method_at_a_time() {
+    let e = engine(); let d = data(&e); let rules = Rules::new(); let pure = pure(); use How::*;
+    std::thread::scope(|s| for m in [Method::Telex, Method::Vni] { let (d, rules, pure) = (&d, &rules, &pure); s.spawn(move || {
+        let mut e = engine(); e.method = m; let (mine, other): (&[How], &[How]) = if m == Method::Vni { (&[VniEnd, VniInline, VniHatLast], &[TelexEnd, TelexInline]) } else { (&[TelexEnd, TelexInline, TelexHatLast, TelexToneFirst], &[VniEnd, VniInline]) };
+        let (mut n, mut bad) = ([0usize; 4], [0usize; 4]); let mut log: Vec<String> = vec![];
+        let mut one = |i: usize, k: String, w: String| { n[i] += 1; let g = typed(&mut e, &k); if g != w { bad[i] += 1; if bad[i] < 40 { log.push(format!("{i} {k} ra {g}, cần {w}").replace('\n', " ")); } } };
+        for (i, (b, t)) in d.syl.iter().enumerate() {
+            for h in mine { let k = type_word(b, *t, *h); if !k.ends_with(|c: char| c.is_ascii_digit()) && e_has(d, &k) { continue; } one(0, k + " ", compose(b, *t, false) + " "); }
+            let k = type_word(b, *t, other[i % 2]); if m == Method::Vni || k.contains(|c: char| c.is_ascii_digit()) { one(1, k.clone() + " ", k + " "); }
+        }
+        for (en, _, want, _) in pure.iter().filter(|x| x.2 != x.2.to_uppercase()).step_by(16) { if *en { one(3, want.clone(), want.clone()); } else { for h in mine { one(2, keys_of(rules, want, *h), want.clone()); } } }
+        println!("{m:?}: âm tiết sai {} trên {}, dấu kiểu kia sai {} trên {}, câu Việt sai {} trên {}, câu Anh sai {} trên {}\n{}", bad[0], n[0], bad[1], n[1], bad[2], n[2], bad[3], n[3], log.join("\n"));
+        // Telex còn vài ca hai cách hiểu: queen, max, cow, car. VNI không trùng phím với tiếng Anh nên phải đúng hết
+        let most = if m == Method::Vni { [0; 4] } else { [11, 0, 17, 2] }; assert!(bad.iter().zip(most).all(|(b, m)| *b <= m), "kiểu {m:?} sai nhiều hơn trước: {bad:?}");
+    }); });
+}
+/// phím cũng là một từ tiếng Anh thì đứng một mình có hai cách hiểu
+fn e_has(d: &Data, k: &str) -> bool { d.en.contains(&k) }
 
 /// Gõ qua lớp bộ gõ hệ thống: chỉ có xoá lùi và chèn
 fn through_edits(e: &mut Engine, keys: &str) -> String {

@@ -61,8 +61,9 @@ Cùng tệp đó còn ba bộ câu. Đề nằm ở core/tests/anh_viet.txt, cap
 - 18.058 câu lẫn Anh Việt, còn sai 78 câu. Bật đoán dấu thì sai 107 câu.
 - 59.801 ca chia bảy cấp, từ cụm hai tiếng tới đoạn văn hai thứ tiếng có gõ nhầm rồi sửa. Bộ này gồm cả 18.058 câu ở trên. Đúng 99,987% số từ, và bài kiểm tra báo lỗi nếu xuống dưới 99,9%.
 - 50.000 ca chỉ một thứ tiếng: 25.000 ca toàn tiếng Việt và 25.000 ca toàn tiếng Anh, mỗi thứ năm cấp từ cụm hai từ tới đoạn văn có gõ nhầm rồi xoá. Lần chạy đầu đúng 99,803% và 99,921% số từ, sau khi sửa là 99,993% và 99,976%. Ca còn sai chủ yếu là cow, car, hair đứng đầu câu hoặc đứng lẻ, và mã ra max.
+- 68.441 ca cho hai kiểu Telex và VNI khi chọn riêng: gõ đúng kiểu phải ra đủ dấu, dấu của kiểu kia và câu tiếng Anh phải giữ nguyên. VNI không sai ca nào. Telex còn sai 30 ca, đều là phím có hai cách hiểu như queen, max, cow.
 
-Các bộ này chạy ở chế độ mặc định, tức là tắt đoán dấu.
+Các bộ này chạy ở chế độ mặc định, tức là tắt đoán dấu và kiểu Mix, trừ bộ cuối.
 
 core/tests/typing.rs có 81 ca khó, hiện đúng 76. Năm ca còn sai được ghi tên trong bài kiểm tra, không che. Dùng cargo test thường, vì cargo test --release lỗi liên kết khi bật LTO cùng cdylib.
 
@@ -83,6 +84,8 @@ van-ban.txt mỗi dòng một câu, không có dấu câu. vi_full.txt lấy t�
 ## Cài đặt được lưu ở đâu
 
 Cửa sổ là một tiến trình riêng của cùng tệp chạy, chỉ sống khi đang mở. Cài đặt và các từ bạn đã tự đổi nằm trong thư mục vilex ở %APPDATA%, ~/Library/Application Support hoặc ~/.config.
+
+Kiểu gõ lưu ở khoá kieu-go (mix, telex, vni) trong cai-dat.txt. English không phải một kiểu riêng mà là bat=0, nên Ctrl+Shift luôn quay lại đúng kiểu vừa dùng.
 
 ## Giới hạn đầy đủ
 

@@ -16,7 +16,7 @@ const dichTrang = () => {
 };
 
 // ---- bảng và chữ
-$('three').append(...VI_DU.map(v => el('div', {}, el('h3', { textContent: v.h }), el('p', { textContent: v.p }), el('div', { className: 'ex' }, ...v.e.map(([k, r]) => { const b = el('button', {}, el('kbd', { textContent: k.trim().replace('^', '[Shift] ') }), el('i', { textContent: r })); b.onclick = () => { if (!!v.doan !== $('og').checked) { $('og').checked = !!v.doan; chon(); } mau(k); }; return b; })))));
+$('three').append(...VI_DU.map(v => el('div', {}, el('h3', { textContent: v.h }), el('p', { textContent: v.p }), el('div', { className: 'ex' }, ...v.e.map(([k, r]) => { const b = el('button', {}, el('kbd', { textContent: k.trim().replace('^', '[Shift] ') }), el('i', { textContent: r })); b.onclick = () => { if (!!v.doan !== $('og').checked || $('ok').value !== '0') { $('og').checked = !!v.doan; $('ok').value = '0'; chon(); } mau(k); }; return b; })))));
 $('bars').append(...COT.map(c => el('div', {}, el('h3', { textContent: c.h }), ...c.r.map(([n, v, t, me]) => { const d = el('div', { className: 'b' + (me ? ' me' : '') }, el('span', { textContent: n }), el('strong', { textContent: t }), el('i')); d.lastChild.style.setProperty('--w', 100 * v / c.max + '%'); return d; }))));
 const hang = (id, rows, fx) => $(id).tBodies[0].replaceChildren(...rows.map(r => { const t = el('tr'), h = [...$(id).tHead.rows[0].cells].map(c => c.textContent); r.forEach((x, i) => { const d = el('td', { textContent: x }); d.dataset.l = h[i]; if (!i) d.className = 'n'; t.append(d); }); fx?.(t, r); return t; }));
 hang('tb1', DOAN); hang('tb4', HIEU_QUA.map(r => r.slice(0, 5))); HIEU_QUA.forEach((r, i) => r[5].forEach(c => $('tb4').tBodies[0].rows[i].cells[c].className = 'st x')); hang('tb3', PHUONG_AN, (t, r) => { if (r[0] === 'Vilex') t.lastChild.className = 'st x'; });
@@ -81,8 +81,8 @@ function mau(s) { if (!loi) return; dung(); g.dat('', 0); tho = ''; ve(); loi.re
 const napNho = () => { for (const [r, t] of nho) loi.fix(r, t); };
 
 // ---- tuỳ chọn
-const chon = () => { loi?.opts(($('on').checked ? 1 : 0) | ($('og').checked ? 2 : 0)); if (g) { g.boQua(); veDau(); } };
-$('og').onchange = $('on').onchange = chon;
+const chon = () => { loi?.opts(($('on').checked ? 1 : 0) | ($('og').checked ? 2 : 0) | $('ok').value << 2); if (g) { g.boQua(); veDau(); } };
+$('ok').onchange = $('og').onchange = $('on').onchange = chon;
 const tai = async (ten, xem) => { const r = await fetch(ten); if (!r.ok) throw new Error(ten); const len = +r.headers.get('content-length') || 0; if (!r.body?.getReader) return await r.text(); const d = r.body.getReader(), v = []; let n = 0; for (;;) { const { done, value } = await d.read(); if (done) break; v.push(value); n += value.length; xem?.(n, len); } return new TextDecoder().decode(await new Blob(v).arrayBuffer()); };
 const b64 = s => { const t = atob(s.trim()), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; };
 const mb = n => tp((n / 1048576).toFixed(1)) + ' MB';

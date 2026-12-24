@@ -204,7 +204,7 @@ unsafe fn build_menu() {
     class_addMethod(c, sel_registerName(c"applicationShouldHandleReopen:hasVisibleWindows:".as_ptr()), on_reopen as *const c_void, c"c@:@c".as_ptr()); objc_registerClassPair(c);
     let target = msg!(c, c"new"); msg!(msg!(class(c"NSApplication"), c"sharedApplication"), c"setDelegate:", target => Ptr); let menu = msg!(class(c"NSMenu"), c"new");
     for i in Item::ALL {
-        if matches!(i, Item::On | Item::Guess | Item::Quit) { msg!(menu, c"addItem:", msg!(class(c"NSMenuItem"), c"separatorItem") => Ptr); }
+        if matches!(i, Item::Mix | Item::Pause | Item::Guess | Item::Quit) { msg!(menu, c"addItem:", msg!(class(c"NSMenuItem"), c"separatorItem") => Ptr); }
         let it = msg!(menu, c"addItemWithTitle:action:keyEquivalent:", string(i.label(false)) => Ptr, choose => Ptr, string("") => Ptr);
         msg!(it, c"setTarget:", target => Ptr); msg!(it, c"setTag:", i as isize => isize);
     }

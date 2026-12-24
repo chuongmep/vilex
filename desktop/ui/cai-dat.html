@@ -49,7 +49,7 @@ aside footer #allow,aside footer #pause[aria-pressed=true]{background:#fff;color
 .small aside footer{display:grid;gap:8px}
 #ver{font-size:12px;min-height:3em;color:rgb(255 255 255/.84)}
 
-/* mở rộng, 480 x 460: công tắc thành một dải ở trên, phần chỉnh nằm dưới, không phải cuộn */
+/* mở rộng, 480 x 500: công tắc thành một dải ở trên, phần chỉnh nằm dưới, không phải cuộn */
 html:not(.small) aside,html:not(.small) main{width:100%;padding-inline:max(20px,50vw - 220px)}
 html:not(.small) aside{display:grid;grid-template-columns:auto 1fr auto;column-gap:14px;align-items:center;padding-block:12px}
 html:not(.small) :is(aside header,.mid){display:contents}
@@ -76,6 +76,7 @@ main section{flex:1;min-height:0;display:flex;flex-direction:column;padding-top:
 
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:center;min-height:47px;padding:4px 0;border-top:1px solid var(--rim)}
 #help+.row{border:0}
+.two.four{gap:4px}.two.four button{min-width:58px;padding-inline:6px}
 .row b{display:block;line-height:1.35}.row p{color:var(--mut);font-size:12px;line-height:1.35}
 .sw{position:relative;width:46px;height:26px;border:0;border-radius:13px;background:var(--sw);transition:background .18s}
 .sw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .18s}
@@ -118,6 +119,7 @@ main section{flex:1;min-height:0;display:flex;flex-direction:column;padding-top:
   <section id="p1" role="tabpanel" aria-labelledby="t1">
     <textarea id="try" rows="1" spellcheck="false"></textarea>
     <p class="hint" id="help"></p>
+    <div class="row"><div><b data-t="method" id="l9"></b><p id="d9"></p></div><div class="two four" id="method" role="radiogroup" aria-labelledby="l9" aria-describedby="d9"><button role="radio" data-m9="mix">Mix</button><button role="radio" data-m9="telex">Telex</button><button role="radio" data-m9="vni">VNI</button><button role="radio" data-m9="english" lang="en">English</button></div></div>
     <div class="row"><div><b data-t="guess" id="l2"></b><p id="d2"></p></div><button class="sw" data-i="2" role="switch" aria-labelledby="l2" aria-describedby="d2"></button></div>
     <div class="row"><div><b data-t="key" id="l4"></b><p data-t="keyD"></p></div><div class="two" data-i="4" role="radiogroup" aria-labelledby="l4"><button role="radio">Shift</button><button role="radio">Ctrl</button></div></div>
     <div class="row"><div><b data-t="style" id="l3"></b><p data-t="styleD"></p></div><div class="two" data-i="3" role="radiogroup" aria-labelledby="l3"><button role="radio">hòa, thúy</button><button role="radio">hoà, thuý</button></div></div>
@@ -138,9 +140,10 @@ const TEXT={
 vi:{
   allow:'Cho phép Vilex nhận phím',how:'Cách gõ',guess:'Đoán dấu còn thiếu',key:'Phím đổi từ',keyD:'Chạm nhanh để đổi từ vừa đoán sai',
   style:'Vị trí dấu thanh',styleD:'Chỉ khác nhau ở các vần oa, oe, uy',login:'Mở cùng máy',loginD:'Bật máy lên là gõ được ngay',words:'Từ đã đổi',
-  power:'Gõ tiếng Việt',box:'Ô gõ thử',ph:'tooi ddang hocj, hoặc to6i d9ang hoc5',
-  on:'Đang gõ tiếng Việt',off:'Đang tắt',paused:'Đang tạm dừng',
-  tipOn:'Bấm phím này hoặc nhấn Ctrl+Shift để tắt.',tipOff:'Bấm phím này hoặc nhấn Ctrl+Shift để bật.',tipPaused:'Mọi phím đi thẳng tới bộ gõ của máy.',tipAllow:'macOS cần bạn cho phép một lần, rồi gõ được ngay.',
+  power:'Gõ tiếng Việt',box:'Ô gõ thử',ph:{mix:'tooi ddang hocj, hoặc to6i d9ang hoc5',telex:'tooi ddang hocj',vni:'to6i d9ang hoc5',english:'hello world'},
+  method:'Kiểu gõ',methodD:{mix:'Cả Telex, VNI và tiếng Anh',telex:'Dấu gõ bằng chữ, số vẫn là số',vni:'Dấu gõ bằng số, chữ vẫn là chữ',english:'Phím nào ra chữ đó'},
+  on:'Đang gõ tiếng Việt',off:'Đang gõ tiếng Anh',paused:'Đang tạm dừng',
+  tipOn:'Bấm phím này hoặc nhấn Ctrl+Shift để gõ tiếng Anh.',tipOff:'Bấm phím này hoặc nhấn Ctrl+Shift để gõ tiếng Việt.',tipPaused:'Mọi phím đi thẳng tới bộ gõ của máy.',tipAllow:'macOS cần bạn cho phép một lần, rồi gõ được ngay.',
   pause:'Tạm dừng, dùng bộ gõ của máy',resume:'Gõ lại bằng Vilex',more:'Chỉnh cách gõ',less:'Thu nhỏ',
   guessOn:'Gõ toi di hoc ra tôi đi học, đôi khi đoán sai',guessOff:'Chỉ ra dấu bạn đã gõ. Bật nếu hay gõ không dấu',
   forgetAll:'Quên hết',sure:'Bấm lần nữa để quên hết',forget:'Quên',forgetX:x=>'Quên từ '+x,typed:x=>'gõ '+x,
@@ -153,9 +156,10 @@ vi:{
 en:{
   allow:'Let Vilex receive keys',how:'Typing',guess:'Guess missing marks',key:'Switch key',keyD:'Tap it to change a wrong guess',
   style:'Tone mark position',styleD:'Only differs in oa, oe and uy',login:'Open at login',loginD:'Ready to type as soon as the computer starts',words:'Changed words',
-  power:'Type Vietnamese',box:'Try typing here',ph:'tooi ddang hocj, or to6i d9ang hoc5',
-  on:'Typing Vietnamese',off:'Turned off',paused:'Paused',
-  tipOn:'Click this key or press Ctrl+Shift to turn off.',tipOff:'Click this key or press Ctrl+Shift to turn on.',tipPaused:'Every key goes straight to the system input.',tipAllow:'macOS needs your permission once, then you can type.',
+  power:'Type Vietnamese',box:'Try typing here',ph:{mix:'tooi ddang hocj, or to6i d9ang hoc5',telex:'tooi ddang hocj',vni:'to6i d9ang hoc5',english:'hello world'},
+  method:'Input method',methodD:{mix:'Telex, VNI and English',telex:'Letters add marks, digits stay',vni:'Digits add marks, letters stay',english:'Keys stay as typed'},
+  on:'Typing Vietnamese',off:'Typing English',paused:'Paused',
+  tipOn:'Click this key or press Ctrl+Shift for English.',tipOff:'Click this key or press Ctrl+Shift for Vietnamese.',tipPaused:'Every key goes straight to the system input.',tipAllow:'macOS needs your permission once, then you can type.',
   pause:'Pause, use the system input',resume:'Type with Vilex again',more:'Typing settings',less:'Collapse',
   guessOn:'toi di hoc gives tôi đi học, with some wrong guesses',guessOff:'Only the marks you type. Turn on to type without marks',
   forgetAll:'Forget all',sure:'Click again to forget all',forget:'Forget',forgetX:x=>'Forget '+x,typed:x=>'typed '+x,
@@ -167,7 +171,7 @@ en:{
   home:{windows:'Close this window and Vilex keeps running in the tray.',macos:'Close this window and Vilex keeps running in the menu bar.',linux:'Close this window and Vilex keeps working.'}}};
 let L=TEXT.vi,wide=null,shown='',misses=0,sure=0,turn=0;
 // hai cỡ cố định của phần nội dung, khớp với size() trong ui.rs
-const SIZE={small:[300,430],wide:[480,460]};let mac=true,steps=0,grow=0,calm=0;
+const SIZE={small:[300,430],wide:[480,500]};let mac=true,steps=0,grow=0,calm=0;
 // Edge và Chrome bỏ qua cỡ lúc mở nếu trình duyệt đang chạy sẵn, và luôn cho kéo giãn, nên trang tự đưa cửa sổ về đúng cỡ.
 // macOS thì tiến trình lo, cửa sổ ở đó không kéo giãn được
 function fit(){
@@ -195,7 +199,9 @@ function draw(s){
   const lang=s.en?'en':'vi';L=TEXT[lang];document.documentElement.lang=lang;
   for(const e of document.querySelectorAll('[data-t]'))set(e,L[e.dataset.t]);
   for(const b of $('lang').children)b.setAttribute('aria-pressed',b.dataset.l===lang);
-  $('power').setAttribute('aria-label',L.power);$('try').setAttribute('aria-label',L.box);$('try').placeholder=L.ph;if(!sure)set($('all'),L.forgetAll);
+  $('power').setAttribute('aria-label',L.power);$('try').setAttribute('aria-label',L.box);const way=s.bat?s.kieu:'english';$('try').placeholder=L.ph[way];set($('d9'),L.methodD[way]);
+  [...$('method').children].forEach(b=>{const v=b.dataset.m9===way;b.setAttribute('aria-checked',v);b.tabIndex=v?0:-1});
+  if(!sure)set($('all'),L.forgetAll);
   const on1=s.bat&&!s.nghi,root=document.documentElement.classList;
   root.toggle('off',!on1);root.toggle('pause',s.nghi);
   if(wide!==s.rong){grow=wide===null?0:Date.now()+400;wide=s.rong;mac=s.he==='macos';steps=0;fit();setTimeout(mode,420)}
@@ -211,7 +217,7 @@ function draw(s){
   set($('d2'),s.them?L.guessOn:L.guessOff);
   const on={2:s.them,3:s.moi,4:s.ctrl,5:s.cung};
   for(const b of document.querySelectorAll('.sw'))b.setAttribute('aria-checked',!!on[b.dataset.i]);
-  for(const g of document.querySelectorAll('.two'))[...g.children].forEach((b,k)=>{const v=k===+on[g.dataset.i];b.setAttribute('aria-checked',v);b.tabIndex=v?0:-1});
+  for(const g of document.querySelectorAll('.two[data-i]'))[...g.children].forEach((b,k)=>{const v=k===+on[g.dataset.i];b.setAttribute('aria-checked',v);b.tabIndex=v?0:-1});
   $('login').hidden=s.cung===null;$('all').hidden=!s.tu.length;
   set($('none'),s.tu.length?L.some:L.none(s.ctrl?'Ctrl':'Shift'));
   const now=lang+JSON.stringify(s.tu);if(now===shown)return;shown=now;
@@ -225,7 +231,10 @@ function draw(s){
 for(const a of document.querySelectorAll('[data-m]'))a.onclick=e=>{e.preventDefault();run('mo '+a.dataset.m)};
 $('up').onclick=()=>run('cap-nhat');$('power').onclick=()=>run('doi 1');$('pause').onclick=()=>run('doi 8');for(const b of $('lang').children)b.onclick=()=>run('tieng '+b.dataset.l);$('allow').onclick=()=>run('quyen');$('size').onclick=()=>run('rong '+(wide?0:1));
 for(const b of document.querySelectorAll('.sw'))b.onclick=()=>run('doi '+b.dataset.i);
-for(const g of document.querySelectorAll('.two')){
+{const g=$('method'),all=[...g.children],pick=b=>{b.focus();run('doi '+(9+all.indexOf(b)))}; // số hiệu trong Item của app.rs
+  g.onclick=e=>{const b=e.target.closest('button');if(b)pick(b)};
+  g.onkeydown=e=>{const d={ArrowRight:1,ArrowDown:1,ArrowLeft:3,ArrowUp:3}[e.key];if(d){e.preventDefault();pick(all[(all.indexOf(document.activeElement)+d)%4])}}}
+for(const g of document.querySelectorAll('.two[data-i]')){
   const pick=b=>{b.focus();if(b.getAttribute('aria-checked')!=='true')run('doi '+g.dataset.i)};
   g.onclick=e=>{const b=e.target.closest('button');if(b)pick(b)};
   g.onkeydown=e=>{if(/^Arrow/.test(e.key)){e.preventDefault();pick([...g.children].find(b=>b!==document.activeElement))}};

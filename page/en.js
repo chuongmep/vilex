@@ -5,7 +5,7 @@ const EN = {
   'Khung gõ thử': 'Typing box', 'Đang nạp bộ gõ': 'Loading the keyboard', 'Đang nạp bộ gõ, {0} trên 5,2 MB': 'Loading the keyboard, {0} of 5.2 MB', 'Gõ ở đây': 'Type here',
   'Khung gõ chưa chạy được': 'The typing box is not working', 'Không nạp được bộ gõ trên trình duyệt này. Phần còn lại của trang vẫn xem được.': 'The keyboard could not load in this browser. The rest of the page still works.',
   'Cùng những phím đó, Telex cũ ra:': 'The same keys in classic Telex give:', 'Bàn phím trên trang': 'On-screen keyboard', 'Xóa hết': 'Clear', 'Hoàn tác': 'Undo', 'Chép chữ': 'Copy text',
-  'Đoán dấu còn thiếu': 'Guess missing marks', 'Viết hoà, thuý thay cho hòa, thúy': 'Write hoà, thuý instead of hòa, thúy', 'Có gõ cả tiếng Nhật': 'Type Japanese too',
+  'Kiểu gõ': 'Input method', 'Đoán dấu còn thiếu': 'Guess missing marks', 'Viết hoà, thuý thay cho hòa, thúy': 'Write hoà, thuý instead of hòa, thúy', 'Có gõ cả tiếng Nhật': 'Type Japanese too',
   'Hết từ sẽ ra {0}. Đổi:': 'Becomes {0} when the word ends. Change to:', 'Từ {0}. Đổi thành:': 'Word: {0}. Change to:', 'Từ {0} không có cách hiểu nào khác.': 'The word {0} has no other reading.', 'Gõ một câu bất kỳ, xen tiếng Anh cũng được.': 'Type any sentence, English words are fine too.',
   'Đã đổi thành {0}. Chạm nữa để xem cách khác.': 'Changed to {0}. Tap again for the next reading.', 'Chưa có từ nào để đổi.': 'There is no word to change yet.',
   'Bộ gõ của máy đang bật. Hãy chuyển sang bàn phím tiếng Anh, hoặc bật bàn phím trên trang.': 'Your own input method is on. Switch to an English keyboard, or turn on the on-screen keyboard.',

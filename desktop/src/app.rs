@@ -1,5 +1,5 @@
 //! Phần chung của ba hệ máy: trạng thái, cài đặt, trình đơn, và cách hiểu một phím.
-use vilex_core::{engine::Engine, model::Model, typer::{is_word, Edit, Typer}};
+use vilex_core::{engine::{Engine, Method}, model::Model, typer::{is_word, Edit, Typer}};
 use std::{cell::RefCell, fs, io::Write, path::PathBuf, time::{Instant, SystemTime}};
 
 static MODEL: &[u8] = include_bytes!("../../model/ship.bin");
@@ -32,14 +32,18 @@ impl Taps {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(usize)]
 #[allow(dead_code)] // mỗi hệ máy dùng một phần
-pub enum Item { On = 1, Guess, NewStyle, CtrlSwitch, Login, Quit, Settings, Pause }
+pub enum Item { On = 1, Guess, NewStyle, CtrlSwitch, Login, Quit, Settings, Pause, Mix, Telex, Vni, English }
 impl Item {
     #[allow(dead_code)]
-    pub const ALL: [Item; 8] = [Item::Settings, Item::On, Item::Pause, Item::Guess, Item::NewStyle, Item::CtrlSwitch, Item::Login, Item::Quit];
-    pub fn from_id(id: usize) -> Option<Item> { Self::ALL.into_iter().find(|i| *i as usize == id) }
+    pub const ALL: [Item; 11] = [Item::Settings, Item::Mix, Item::Telex, Item::Vni, Item::English, Item::Pause, Item::Guess, Item::NewStyle, Item::CtrlSwitch, Item::Login, Item::Quit];
+    pub fn from_id(id: usize) -> Option<Item> { Self::ALL.into_iter().chain([Item::On]).find(|i| *i as usize == id) }
     pub fn label(self, english: bool) -> &'static str {
         let (vi, en) = match self {
             Item::On => ("Bật gõ tiếng Việt (Ctrl+Shift)", "Type Vietnamese (Ctrl+Shift)"),
+            Item::Mix => ("Mix: Telex, VNI và tiếng Anh", "Mix: Telex, VNI and English"),
+            Item::Telex => ("Telex", "Telex"),
+            Item::Vni => ("VNI", "VNI"),
+            Item::English => ("English, không thêm dấu (Ctrl+Shift)", "English, no marks (Ctrl+Shift)"),
             Item::Guess => ("Đoán dấu còn thiếu", "Guess missing marks"),
             Item::NewStyle => ("Viết hoà, thuý thay cho hòa, thúy", "Write hoà, thuý instead of hòa, thúy"),
             Item::CtrlSwitch => ("Đổi từ bằng Ctrl thay cho Shift", "Switch words with Ctrl instead of Shift"),
@@ -53,7 +57,7 @@ impl Item {
 }
 
 /// Những gì nằm trên đĩa. Bộ gõ và cửa sổ cài đặt là hai tiến trình, nói chuyện với nhau qua hai tệp này
-pub struct Config { pub on: bool, /** đứng hẳn sang một bên cho bộ gõ khác, chỉ tới lần mở sau */ pub paused: bool, /** cửa sổ đang mở rộng */ pub wide: bool, /** giao diện tiếng Anh */ pub english: bool, pub guess: bool, pub new_style: bool, pub ctrl_switch: bool, /** phím thô và chữ đã chọn, cũ trước mới sau */ pub words: Vec<(String, String)>, dir: Option<PathBuf> }
+pub struct Config { /** false: gõ tiếng Anh, không thêm dấu */ pub on: bool, /** kiểu gõ khi đang bật: Mix, Telex hoặc VNI */ pub method: Method, /** đứng hẳn sang một bên cho bộ gõ khác, chỉ tới lần mở sau */ pub paused: bool, /** cửa sổ đang mở rộng */ pub wide: bool, /** giao diện tiếng Anh */ pub english: bool, pub guess: bool, pub new_style: bool, pub ctrl_switch: bool, /** phím thô và chữ đã chọn, cũ trước mới sau */ pub words: Vec<(String, String)>, dir: Option<PathBuf> }
 
 fn config_dir() -> Option<PathBuf> {
     let var = |k| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
@@ -69,11 +73,12 @@ type Stamp = [Option<(SystemTime, u64)>; 2];
 impl Config {
     pub fn load() -> Config { Config::at(config_dir()) }
     fn at(dir: Option<PathBuf>) -> Config {
-        let mut c = Config { on: true, paused: false, wide: false, english: false, guess: false, new_style: false, ctrl_switch: false, words: vec![], dir };
+        let mut c = Config { on: true, method: Method::Mix, paused: false, wide: false, english: false, guess: false, new_style: false, ctrl_switch: false, words: vec![], dir };
         // bản cũ ghi khoá tu-them-dau và mặc định bật, nên đổi tên khoá để ai cũng về mặc định mới là tắt
         let read = |f: &str| c.dir.as_ref().and_then(|d| fs::read_to_string(d.join(f)).ok()).unwrap_or_default();
         let (settings, words) = (read(SETTINGS), read(WORDS));
         for (k, v) in settings.lines().filter_map(|l| l.split_once('=')) {
+            if k.trim() == "kieu-go" { c.method = match v.trim() { "telex" => Method::Telex, "vni" => Method::Vni, _ => Method::Mix }; }
             let v = v.trim() == "1";
             match k.trim() { "bat" => c.on = v, "tam-dung" => c.paused = v, "mo-rong" => c.wide = v, "tieng-anh" => c.english = v, "doan-dau" => c.guess = v, "kieu-moi" => c.new_style = v, "doi-bang-ctrl" => c.ctrl_switch = v, _ => {} }
         }
@@ -88,6 +93,9 @@ impl Config {
             // đang tạm dừng mà bấm bật thì gõ lại ngay
             Item::On => if std::mem::take(&mut self.paused) { self.on = true } else { self.on ^= true },
             Item::Pause => self.paused ^= true,
+            // chọn kiểu nào thì gõ được ngay kiểu đó, kể cả khi đang tạm dừng
+            Item::Mix | Item::Telex | Item::Vni => { (self.on, self.paused) = (true, false); self.method = match i { Item::Telex => Method::Telex, Item::Vni => Method::Vni, _ => Method::Mix } }
+            Item::English => (self.on, self.paused) = (false, false),
             Item::Guess => self.guess ^= true, Item::NewStyle => self.new_style ^= true, Item::CtrlSwitch => self.ctrl_switch ^= true, _ => {} }
     }
     /// Ghi ra tệp tạm rồi đổi tên, để tiến trình kia không bao giờ đọc phải tệp dở dang. Hỏng đĩa thì vẫn gõ được, chỉ không nhớ
@@ -101,8 +109,9 @@ impl Config {
     }
     pub fn save(&self) {
         let n = |b| b as u8;
-        self.write(SETTINGS, format!("bat={}\ndoan-dau={}\nkieu-moi={}\ndoi-bang-ctrl={}\ntam-dung={}\nmo-rong={}\ntieng-anh={}\n", n(self.on), n(self.guess), n(self.new_style), n(self.ctrl_switch), n(self.paused), n(self.wide), n(self.english)));
+        self.write(SETTINGS, format!("bat={}\ndoan-dau={}\nkieu-moi={}\ndoi-bang-ctrl={}\ntam-dung={}\nmo-rong={}\ntieng-anh={}\nkieu-go={}\n", n(self.on), n(self.guess), n(self.new_style), n(self.ctrl_switch), n(self.paused), n(self.wide), n(self.english), self.method_name()));
     }
+    pub fn method_name(&self) -> &'static str { match self.method { Method::Telex => "telex", Method::Vni => "vni", _ => "mix" } }
     /// Cửa sổ mới nhất ghi dấu của mình, cửa sổ cũ thấy khác thì tự đóng
     pub fn claim_window(&self, id: &str) { self.write("cua-so.txt", id.into()); }
     pub fn owns_window(&self, id: &str) -> bool { self.dir.as_ref().and_then(|d| fs::read_to_string(d.join("cua-so.txt")).ok()).is_none_or(|x| x == id) }
@@ -139,7 +148,7 @@ impl App {
     }
     /// Đưa cài đặt đang có vào bộ đoán chữ
     fn apply(&mut self) {
-        (self.engine.guess, self.engine.new_style) = (self.config.guess, self.config.new_style);
+        (self.engine.guess, self.engine.new_style, self.engine.method) = (self.config.guess, self.config.new_style, self.config.method);
         self.engine.fixed.clear();
         for (r, t) in &self.config.words { self.engine.fix(r, t); }
         self.seen = self.config.stamp();
@@ -170,8 +179,8 @@ impl App {
         self.typer.forget(); self.taps = Taps::default(); self.yielded = on; true
     }
     pub fn checked(&self, i: Item) -> bool {
-        let c = &self.config;
-        match i { Item::On => c.on && !c.paused, Item::Pause => c.paused, Item::Guess => c.guess, Item::NewStyle => c.new_style, Item::CtrlSwitch => c.ctrl_switch, _ => false }
+        let c = &self.config; let is = |m| c.on && !c.paused && c.method == m;
+        match i { Item::Mix => is(Method::Mix), Item::Telex => is(Method::Telex), Item::Vni => is(Method::Vni), Item::English => !c.on && !c.paused, Item::On => c.on && !c.paused, Item::Pause => c.paused, Item::Guess => c.guess, Item::NewStyle => c.new_style, Item::CtrlSwitch => c.ctrl_switch, _ => false }
     }
     /// Đổi một cài đặt bật tắt và ghi lại
     pub fn toggle(&mut self, i: Item) {
@@ -288,6 +297,20 @@ mod tests {
         let _ = fs::remove_dir_all(d);
     }
     /// Tạm dừng: mọi phím đi thẳng, cả Shift lẫn Ctrl+Shift. Bấm bật là gõ lại ngay
+    #[test]
+    fn choosing_a_method() {
+        let d = std::env::temp_dir().join(format!("vilex-kieu-{}", std::process::id())); let mut a = App::at(Some(d.clone()));
+        let marked = |a: &App| Item::ALL.into_iter().filter(|i| a.checked(*i)).collect::<Vec<_>>();
+        assert_eq!(marked(&a), [Item::Mix]); assert_eq!(feed(&mut a, "tooi to6i "), "tôi tôi ");
+        for (i, want) in [(Item::Telex, "tôi to6i "), (Item::Vni, "tooi tôi "), (Item::English, "tooi to6i ")] {
+            a.toggle(i); assert_eq!(marked(&a), [i]); assert_eq!(feed(&mut a, "tooi to6i "), want);
+            assert_eq!(marked(&App::at(Some(d.clone()))), [i], "mở lại vẫn nhớ");
+        }
+        // Ctrl+Shift đổi qua lại giữa English và kiểu vừa dùng trước đó
+        a.toggle(Item::On); assert_eq!(marked(&a), [Item::Vni]); a.toggle(Item::On); assert_eq!(marked(&a), [Item::English]);
+        a.toggle(Item::Pause); assert_eq!(marked(&a), [Item::Pause]); a.toggle(Item::Mix); assert_eq!(marked(&a), [Item::Mix]);
+        let _ = fs::remove_dir_all(d);
+    }
     #[test]
     fn pause_steps_aside() {
         let mut a = App::at(None);

@@ -34,6 +34,10 @@ Ngoài chữ cuối cùng còn phải xem chữ có nhảy lung tung lúc đang 
 
 Vì vậy từ bản alpha.3, mục Đoán dấu còn thiếu mặc định tắt. Tắt thì chỉ ra những dấu đã gõ: toi di hoc giữ nguyên, tooi ddi hocj ra tôi đi học. Người hay gõ không dấu nên bật lại.
 
+## Mix hay chọn riêng một kiểu
+
+Mặc định là Mix, nhận cả Telex, VNI và tiếng Anh. Nếu bạn chỉ dùng một kiểu, chọn riêng Telex hoặc VNI thì phím của kiểu kia không bao giờ thành dấu. Chọn VNI là chắc nhất cho người viết nhiều tiếng Anh, vì dấu gõ bằng số nên không trùng với chữ tiếng Anh nào. Chọn Telex thì vẫn còn vài từ hai cách hiểu như Mix: queen, max, cow.
+
 ## Số phím mỗi chữ trong tin nhắn
 
 Chưa tính dấu cách: Telex, VNI và Vilex đủ dấu đều 4,46. Vilex bỏ dấu mũ 3,91, bớt 12%. Vilex không dấu 3,22, bớt 28% nhưng sai hơn một phần năm số từ.

@@ -95,6 +95,8 @@ where $n_{\text{off}}$ counts marks typed through the channel (letters or digits
 
 \paragraph{Guessing is optional.} Restoring marks that were not typed is a setting, \emph{guess missing marks}. When it is off, which is the default since version 0.1.0-alpha.3, every untyped mark costs a further 12 nats, so the output contains only marks for which a key was pressed. The reasons are given in Section~\ref{sec:english}.
 
+\paragraph{Restricting the convention.} By default digits and letters both add marks. A user who relies on one convention can select it: with \emph{Telex} a digit is never a mark, and with \emph{VNI} a letter is never a mark. An \emph{English} choice passes every key through. We generated 68{,}441 cases for the two restricted modes: all marked syllables of the model, the same syllables with the marks of the other convention, and whole sentences in each language. VNI produced no error in 31{,}656 cases, because its mark keys never occur inside English words. Telex produced 30 errors in 36{,}785 cases, all of them key sequences with two readings, such as \emph{queen}, \emph{max} and \emph{cow}.
+
 After a word is final, the history is updated by exponential forgetting,
 \begin{equation}
 h_s\leftarrow 0.92\,h_s+\min\!\big(8,\;\varepsilon_s(e)-\min_{s'}\varepsilon_{s'}(e)\big),
