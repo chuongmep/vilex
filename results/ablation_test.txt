@@ -1,0 +1,98 @@
+1405 segments
+telex-plain | n 13035 | acc 99.30 [99.14,99.46] | vi 99.99 | nonvi 71.79 (n 319) | keys 4.455 | sent 94.2 | tap1 0
+telex-check | n 13035 | acc 99.82 [99.75,99.89] | vi 99.99 | nonvi 93.10 (n 319) | keys 4.455 | sent 98.4 | tap1 0
+vni-plain | n 13035 | acc 99.99 [99.98,100.00] | vi 99.99 | nonvi 100.00 (n 319) | keys 4.455 | sent 99.9 | tap1 0
+vni-check | n 13035 | acc 99.99 [99.98,100.00] | vi 99.99 | nonvi 100.00 (n 319) | keys 4.455 | sent 99.9 | tap1 0
+full Telex | n 13035 | acc 99.72 [99.63,99.81] | vi 99.81 | nonvi 96.24 (n 319) | keys 4.455 | sent 97.6 | tap1 81
+full Vni | n 13035 | acc 99.69 [99.58,99.78] | vi 99.71 | nonvi 98.75 (n 319) | keys 4.455 | sent 97.2 | tap1 78
+full Tone | n 13035 | acc 94.97 [94.56,95.37] | vi 94.93 | nonvi 96.55 (n 319) | keys 3.905 | sent 66.3 | tap1 80
+full ToneVni | n 13035 | acc 95.04 [94.65,95.45] | vi 94.95 | nonvi 98.75 (n 319) | keys 3.905 | sent 66.7 | tap1 81
+full Bare | n 13035 | acc 76.27 [75.39,77.22] | vi 75.82 | nonvi 94.36 (n 319) | keys 3.216 | sent 19.3 | tap1 56
+full Mixed | n 13035 | acc 89.52 [88.93,90.09] | vi 89.36 | nonvi 95.92 (n 319) | keys 4.146 | sent 43.3 | tap1 59
+no-trigram Telex | n 13035 | acc 99.78 [99.69,99.86] | vi 99.87 | nonvi 96.24 (n 319) | keys 4.455 | sent 98.1 | tap1 76
+no-trigram Vni | n 13035 | acc 99.74 [99.63,99.83] | vi 99.76 | nonvi 98.75 (n 319) | keys 4.455 | sent 97.7 | tap1 76
+no-trigram Tone | n 13035 | acc 95.27 [94.88,95.67] | vi 95.23 | nonvi 96.55 (n 319) | keys 3.905 | sent 67.6 | tap1 80
+no-trigram ToneVni | n 13035 | acc 95.35 [94.97,95.74] | vi 95.27 | nonvi 98.75 (n 319) | keys 3.905 | sent 68.0 | tap1 80
+no-trigram Bare | n 13035 | acc 77.97 [77.15,78.89] | vi 77.56 | nonvi 94.36 (n 319) | keys 3.216 | sent 21.1 | tap1 55
+no-trigram Mixed | n 13035 | acc 89.12 [88.52,89.70] | vi 88.95 | nonvi 95.92 (n 319) | keys 4.146 | sent 42.0 | tap1 58
+unigram Telex | n 13035 | acc 99.81 [99.72,99.88] | vi 99.91 | nonvi 95.92 (n 319) | keys 4.455 | sent 98.4 | tap1 72
+unigram Vni | n 13035 | acc 99.72 [99.62,99.81] | vi 99.75 | nonvi 98.75 (n 319) | keys 4.455 | sent 97.6 | tap1 78
+unigram Tone | n 13035 | acc 92.01 [91.53,92.50] | vi 91.90 | nonvi 96.24 (n 319) | keys 3.905 | sent 52.2 | tap1 85
+unigram ToneVni | n 13035 | acc 92.07 [91.59,92.56] | vi 91.90 | nonvi 98.75 (n 319) | keys 3.905 | sent 52.4 | tap1 86
+unigram Bare | n 13035 | acc 71.39 [70.56,72.20] | vi 70.81 | nonvi 94.67 (n 319) | keys 3.216 | sent 12.2 | tap1 51
+unigram Mixed | n 13035 | acc 85.38 [84.73,86.01] | vi 85.11 | nonvi 96.24 (n 319) | keys 4.146 | sent 31.2 | tap1 57
+no-adapt Telex | n 13035 | acc 98.90 [98.70,99.10] | vi 99.01 | nonvi 94.67 (n 319) | keys 4.455 | sent 91.3 | tap1 72
+no-adapt Vni | n 13035 | acc 98.46 [98.20,98.68] | vi 98.54 | nonvi 95.30 (n 319) | keys 4.455 | sent 88.0 | tap1 72
+no-adapt Tone | n 13035 | acc 89.33 [88.73,89.92] | vi 89.20 | nonvi 94.36 (n 319) | keys 3.905 | sent 43.6 | tap1 77
+no-adapt ToneVni | n 13035 | acc 90.46 [89.87,91.06] | vi 90.37 | nonvi 94.36 (n 319) | keys 3.905 | sent 47.3 | tap1 75
+no-adapt Bare | n 13035 | acc 76.18 [75.32,77.13] | vi 75.73 | nonvi 94.04 (n 319) | keys 3.216 | sent 19.2 | tap1 56
+no-adapt Mixed | n 13035 | acc 92.08 [91.58,92.55] | vi 92.00 | nonvi 94.98 (n 319) | keys 4.146 | sent 52.0 | tap1 67
+no-revise Telex | n 13035 | acc 99.75 [99.66,99.83] | vi 99.84 | nonvi 95.92 (n 319) | keys 4.455 | sent 97.8 | tap1 88
+no-revise Vni | n 13035 | acc 99.71 [99.61,99.80] | vi 99.73 | nonvi 98.75 (n 319) | keys 4.455 | sent 97.4 | tap1 79
+no-revise Tone | n 13035 | acc 93.21 [92.75,93.66] | vi 93.13 | nonvi 96.24 (n 319) | keys 3.905 | sent 56.9 | tap1 85
+no-revise ToneVni | n 13035 | acc 93.26 [92.81,93.73] | vi 93.13 | nonvi 98.75 (n 319) | keys 3.905 | sent 57.2 | tap1 85
+no-revise Bare | n 13035 | acc 71.60 [70.70,72.46] | vi 71.01 | nonvi 95.30 (n 319) | keys 3.216 | sent 12.3 | tap1 53
+no-revise Mixed | n 13035 | acc 87.19 [86.58,87.79] | vi 86.96 | nonvi 96.24 (n 319) | keys 4.146 | sent 35.1 | tap1 60
+no-literal Telex | n 13035 | acc 99.71 [99.61,99.80] | vi 99.80 | nonvi 96.24 (n 319) | keys 4.455 | sent 97.4 | tap1 82
+no-literal Vni | n 13035 | acc 99.67 [99.56,99.77] | vi 99.69 | nonvi 98.75 (n 319) | keys 4.455 | sent 97.1 | tap1 79
+no-literal Tone | n 13035 | acc 94.97 [94.56,95.37] | vi 94.93 | nonvi 96.55 (n 319) | keys 3.905 | sent 66.3 | tap1 80
+no-literal ToneVni | n 13035 | acc 95.04 [94.65,95.45] | vi 94.95 | nonvi 98.75 (n 319) | keys 3.905 | sent 66.7 | tap1 81
+no-literal Bare | n 13035 | acc 76.27 [75.39,77.22] | vi 75.82 | nonvi 94.36 (n 319) | keys 3.216 | sent 19.3 | tap1 56
+no-literal Mixed | n 13035 | acc 89.57 [88.98,90.13] | vi 89.41 | nonvi 95.92 (n 319) | keys 4.146 | sent 43.4 | tap1 59
+no-loan Telex | n 13035 | acc 99.71 [99.61,99.80] | vi 99.82 | nonvi 95.30 (n 319) | keys 4.455 | sent 97.4 | tap1 82
+no-loan Vni | n 13035 | acc 99.68 [99.57,99.77] | vi 99.70 | nonvi 98.75 (n 319) | keys 4.455 | sent 97.2 | tap1 79
+no-loan Tone | n 13035 | acc 94.97 [94.57,95.38] | vi 94.95 | nonvi 95.61 (n 319) | keys 3.905 | sent 66.3 | tap1 80
+no-loan ToneVni | n 13035 | acc 95.06 [94.67,95.47] | vi 94.97 | nonvi 98.75 (n 319) | keys 3.905 | sent 66.7 | tap1 81
+no-loan Bare | n 13035 | acc 76.27 [75.39,77.22] | vi 75.82 | nonvi 94.36 (n 319) | keys 3.216 | sent 19.3 | tap1 56
+no-loan Mixed | n 13035 | acc 89.49 [88.90,90.06] | vi 89.35 | nonvi 94.98 (n 319) | keys 4.146 | sent 43.2 | tap1 59
+no-switchcost Telex | n 13035 | acc 99.46 [99.32,99.58] | vi 99.48 | nonvi 98.43 (n 319) | keys 4.455 | sent 95.3 | tap1 96
+no-switchcost Vni | n 13035 | acc 99.55 [99.42,99.66] | vi 99.56 | nonvi 99.06 (n 319) | keys 4.455 | sent 96.0 | tap1 86
+no-switchcost Tone | n 13035 | acc 94.09 [93.64,94.54] | vi 93.98 | nonvi 98.43 (n 319) | keys 3.905 | sent 61.9 | tap1 83
+no-switchcost ToneVni | n 13035 | acc 94.48 [94.05,94.91] | vi 94.36 | nonvi 99.06 (n 319) | keys 3.905 | sent 64.2 | tap1 80
+no-switchcost Bare | n 13035 | acc 74.94 [74.06,75.89] | vi 74.36 | nonvi 97.81 (n 319) | keys 3.216 | sent 17.6 | tap1 57
+no-switchcost Mixed | n 13035 | acc 85.85 [85.14,86.50] | vi 85.55 | nonvi 98.12 (n 319) | keys 4.146 | sent 33.3 | tap1 67
+paired diff vs full
+D no-trigram Telex +0.05 [+0.02,+0.10]
+D no-trigram Vni +0.05 [+0.02,+0.10]
+D no-trigram Tone +0.30 [+0.19,+0.43]
+D no-trigram ToneVni +0.31 [+0.20,+0.43]
+D no-trigram Bare +1.70 [+1.32,+2.09]
+D no-trigram Mixed -0.40 [-0.58,-0.23]
+D unigram Telex +0.08 [+0.02,+0.15]
+D unigram Vni +0.04 [-0.02,+0.10]
+D unigram Tone -2.96 [-3.36,-2.56]
+D unigram ToneVni -2.98 [-3.37,-2.58]
+D unigram Bare -4.88 [-5.81,-3.94]
+D unigram Mixed -4.14 [-4.57,-3.72]
+D no-adapt Telex -0.82 [-0.99,-0.66]
+D no-adapt Vni -1.23 [-1.43,-1.03]
+D no-adapt Tone -5.64 [-6.12,-5.16]
+D no-adapt ToneVni -4.58 [-5.03,-4.15]
+D no-adapt Bare -0.09 [-0.19,+0.00]
+D no-adapt Mixed +2.55 [+2.06,+3.05]
+D no-revise Telex +0.02 [-0.02,+0.08]
+D no-revise Vni +0.02 [-0.04,+0.09]
+D no-revise Tone -1.76 [-2.08,-1.42]
+D no-revise ToneVni -1.78 [-2.11,-1.44]
+D no-revise Bare -4.67 [-5.47,-3.87]
+D no-revise Mixed -2.33 [-2.68,-1.99]
+D no-literal Telex -0.02 [-0.04,+0.00]
+D no-literal Vni -0.02 [-0.04,+0.00]
+D no-literal Tone +0.00 [+0.00,+0.00]
+D no-literal ToneVni +0.00 [+0.00,+0.00]
+D no-literal Bare +0.00 [+0.00,+0.00]
+D no-literal Mixed +0.05 [+0.01,+0.09]
+D no-loan Telex -0.02 [-0.05,+0.02]
+D no-loan Vni -0.01 [-0.02,+0.00]
+D no-loan Tone +0.00 [-0.03,+0.03]
+D no-loan ToneVni +0.02 [+0.00,+0.04]
+D no-loan Bare +0.00 [-0.02,+0.02]
+D no-loan Mixed -0.03 [-0.06,-0.01]
+D no-switchcost Telex -0.27 [-0.38,-0.16]
+D no-switchcost Vni -0.14 [-0.23,-0.05]
+D no-switchcost Tone -0.87 [-1.07,-0.69]
+D no-switchcost ToneVni -0.57 [-0.73,-0.41]
+D no-switchcost Bare -1.33 [-1.61,-1.06]
+D no-switchcost Mixed -3.67 [-4.05,-3.29]
+load ms 8.6
+latency us n 12944 median 10 p95 56 p99 112 max 342

@@ -1,0 +1,6 @@
+tokens 25307922 types 8397
+H(syllable) 9.021
+letters keys 3.18 acc 78.8 residual H 0.892 groups 1834
+letters+quality keys 3.76 acc 86.2 residual H 0.536 groups 2861
+letters+tone keys 3.87 acc 96.2 residual H 0.154 groups 5690
+all keys 4.45 acc 100.0 residual H 0.000 groups 8397

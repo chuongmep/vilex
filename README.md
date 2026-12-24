@@ -1,11 +1,48 @@
+<div align="center">
+
+<img src="desktop/ui/vilex.svg" width="88" alt="Biểu tượng Vilex">
+
 # Vilex
 
-Bản thử một kiểu gõ tiếng Việt: gõ Telex, VNI hay trộn cả hai, thiếu dấu mũ thì máy tự bù theo câu, tiếng Anh không cần chuyển chế độ, sai thì chạm Shift để đổi từ vừa gõ.
+**Gõ tiếng Việt bằng Telex, VNI hay trộn cả hai, xen tiếng Anh mà không cần chuyển chế độ**
+
+[![License: MIT](docs/anh/badge/license.svg)](LICENSE)
+[![Paper: PDF](docs/anh/badge/paper.svg)](paper/vilex.pdf)
+[![Version 0.1.0](docs/anh/badge/version.svg)](desktop/Cargo.toml)
+[![Rust](docs/anh/badge/rust.svg)](core)
+[![Dependencies: 0](docs/anh/badge/dependencies.svg)](core/Cargo.toml)
+[![Model: 4 MB](docs/anh/badge/model.svg)](docs/mo-hinh.md)
+[![Platforms](docs/anh/badge/platform.svg)](#cài-trên-máy-tính)
+
+[Cài đặt](#cài-trên-máy-tính) | [Cách dùng](#dùng) | [So với Telex và VNI](docs/so-sanh.md) | [Bài nghiên cứu](paper/vilex.pdf)
+
+<img src="docs/anh/cua-so.png" width="900" alt="Cửa sổ Vilex mở rộng và thu nhỏ">
+
+</div>
+
+Thiếu dấu mũ thì máy tự bù theo câu. Máy hiểu sai từ nào, chạm Shift để đổi từ đó. Mọi thứ chạy trên máy bạn, không gửi gì ra ngoài.
+
+| Bạn gõ | Vilex ra |
+| --- | --- |
+| `tooi vuwaf push code leen server` | tôi vừa push code lên server |
+| `to6i ye6u tie6ng1 vie6t5` | tôi yêu tiếng việt |
+| `toi dang hocj cachs gox nhanh` | tôi đang học cách gõ nhanh |
+
+## Xem trước
+
+Tạm dừng để dùng bộ gõ khác, giao diện tiếng Anh, và nền tối:
+
+<img src="docs/anh/trang-thai.png" width="900" alt="Vilex khi tạm dừng, bản tiếng Anh và nền tối">
+
+Trang gõ thử trên web, chạy ngay trong trình duyệt:
+
+<img src="docs/anh/trang-web.png" width="900" alt="Trang gõ thử Vilex">
 
 ## Tài liệu
 
 | Tệp | Nội dung |
 | --- | --- |
+| [paper/vilex.pdf](paper/vilex.pdf) | Bài nghiên cứu bằng tiếng Anh: mô hình, thí nghiệm, giới hạn |
 | [docs/so-sanh.md](docs/so-sanh.md) | So với Telex và VNI: tỷ lệ đúng, số phím, cái nào tốt cái nào chưa |
 | [docs/mo-hinh.md](docs/mo-hinh.md) | Từng tệp trong thư mục model lấy từ đâu, đào tạo ra sao, tạo lại thế nào |
 | [docs/30-van-de.md](docs/30-van-de.md) | 30 vấn đề của Telex và VNI, bằng chứng, và Vilex đã giải quyết tới đâu |
@@ -33,7 +70,8 @@ python3 -m http.server 8000 --directory page
 | desktop | Bộ gõ cài được cho Windows, macOS và Linux. app.rs là phần chung, windows.rs, macos.rs và linux.rs nối với từng hệ máy, ui.rs và ui/cai-dat.html là cửa sổ |
 | cai.sh, cai.ps1 | Bộ cài một dòng lệnh |
 | model | ship.bin (mô hình 4 MB), vilex_core.wasm (lõi đã build), nhat-loi-cu.wasm (lõi tiếng Nhật và các kiểu gõ cũ để so) |
-| docs | So sánh, mô hình và bản nghiên cứu |
+| docs | So sánh, mô hình, 30 vấn đề và ảnh |
+| paper | Bài nghiên cứu (vilex.tex, vilex.pdf) và mã thí nghiệm |
 | page | Trang gõ thử. go.js chỉ là cầu nối tới lõi Rust, app.js lo phần giao diện, en.js là bản tiếng Anh. Các tệp .txt là base64 của mô hình và wasm |
 | tests | Kiểm tra trang web bằng Node. Kiểm tra lớp gõ nằm ở core/tests |
 | results | Kết quả đo trên văn bản giữ riêng |
@@ -113,6 +151,17 @@ NODE_DIR=/thu-muc-co-jsdom node trang.mjs
 core/tests/typing.rs có 81 ca khó, hiện đúng 74. Bảy ca còn sai được ghi tên trong bài kiểm tra, không che. Dùng cargo test thường, vì cargo test --release lỗi liên kết khi bật LTO cùng cdylib.
 
 Văn bản để đo và để huấn luyện không nằm trong repo vì giấy phép riêng của từng nguồn.
+
+## Chạy lại thí nghiệm của bài nghiên cứu
+
+```
+cd paper/experiments
+cargo run --release -- ../../model/ship.bin /duong/dan/van-ban.txt
+python3 information.py /duong/dan/vi_full.txt ../../core/src/syl.rs
+cd .. && latexmk -pdf vilex.tex
+```
+
+van-ban.txt mỗi dòng một câu, không có dấu câu. vi_full.txt lấy từ FrequencyWords, bản 2018. Kết quả đã chạy nằm ở results/ablation_test.txt, ablation_dev.txt và information.txt.
 
 ## Giới hạn
 

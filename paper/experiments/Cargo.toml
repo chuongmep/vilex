@@ -1,0 +1,11 @@
+[package]
+name = "vilex-experiments"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+vilex-core = { path = "../../core" }
+
+[profile.release]
+opt-level = 3
