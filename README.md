@@ -2,8 +2,13 @@
 
 Bản thử một kiểu gõ tiếng Việt: gõ Telex, VNI hay trộn cả hai, thiếu dấu mũ thì máy tự bù theo câu, tiếng Anh không cần chuyển chế độ, sai thì chạm Shift để đổi từ vừa gõ.
 
-Trang gõ thử: https://claude.ai/artifact/Sapfnbe8uNXAY43tjRkPaR
-Bản nghiên cứu 30 vấn đề: https://claude.ai/artifact/Awkz66MCyRwBKyKbKBsvbp
+Tài liệu nghiên cứu: [Telex và VNI hỏng ở đâu, 30 vấn đề và bằng chứng](docs/30-van-de.md)
+
+Mở trang gõ thử trên máy, rồi vào http://localhost:8000:
+
+```
+python3 -m http.server 8000 --directory page
+```
 
 Mục lục: [Dùng trên máy tính](#dùng-trên-máy-tính), [So với Telex và VNI](#so-với-telex-và-vni), [Mô hình](#mô-hình), [Kiểm tra](#kiểm-tra), [Giới hạn](#giới-hạn), [Tham khảo](#tham-khảo)
 
@@ -14,6 +19,7 @@ Mục lục: [Dùng trên máy tính](#dùng-trên-máy-tính), [So với Telex 
 | core | Lõi Rust, không dùng thư viện ngoài. typer.rs là lớp gõ dùng chung cho web và ba hệ máy, engine.rs đoán chữ, syl.rs là luật âm tiết, model.rs đọc mô hình, api.rs là cổng wasm, sim.rs và bin/bench.rs để đo, bin/train.rs để huấn luyện |
 | desktop | Bộ gõ cài được cho Windows, macOS và Linux. app.rs là phần chung, windows.rs, macos.rs và linux.rs nối với từng hệ máy |
 | model | ship.bin (mô hình 4 MB), vilex_core.wasm (lõi đã build), nhat-loi-cu.wasm (lõi tiếng Nhật và các kiểu gõ cũ để so) |
+| docs | Bản nghiên cứu 30 vấn đề của Telex và VNI, kèm nguồn |
 | page | Trang gõ thử. go.js chỉ là cầu nối tới lõi Rust, app.js lo phần giao diện. Các tệp .txt là base64 của mô hình và wasm |
 | tests | Kiểm tra trang web bằng Node. Kiểm tra lớp gõ nằm ở core/tests |
 | results | Kết quả đo trên văn bản giữ riêng |
@@ -104,9 +110,9 @@ Gặp từ sai, chạm Shift một lần để đổi. Có thêm từ xung quanh
 
 Khi gõ đủ dấu kiểu Telex ở tin nhắn, 83% số từ sai của Vilex sửa được bằng một lần chạm Shift.
 
-Trong 30 vấn đề của [bản nghiên cứu](https://claude.ai/artifact/Awkz66MCyRwBKyKbKBsvbp), trang gõ thử giải quyết xong 9, giảm bớt 9, và còn nguyên 12. Phần còn nguyên chủ yếu do hệ điều hành và ứng dụng, cùng ba việc của kiểu gõ: chưa đo độ khó học, không tự sửa khi trượt phím, và đoán chữ không dấu còn yếu.
+Trong 30 vấn đề của [bản nghiên cứu](docs/30-van-de.md), Vilex giải quyết xong 9, giảm bớt 11, và còn nguyên 10. Phần còn nguyên chủ yếu do hệ điều hành và ứng dụng.
 
-Bản nghiên cứu cũng xét hai kiểu mới là Gõ Tâm và Gõ Kết. Tính cả dấu cách trong tin nhắn, Gõ Kết ít phím nhất (4,40 mỗi chữ, so với 5,67 của Telex và 5,04 của Vilex bỏ dấu mũ) nhưng phải học lại nhiều nhất. Vilex được chọn vì người quen Telex hay VNI gõ được ngay.
+Dự án cũng đã xét hai kiểu mới là Gõ Tâm và Gõ Kết. Tính cả dấu cách trong tin nhắn, Gõ Kết ít phím nhất (4,40 mỗi chữ, so với 5,67 của Telex và 5,04 của Vilex bỏ dấu mũ) nhưng phải học lại nhiều nhất. Vilex được chọn vì người quen Telex hay VNI gõ được ngay.
 
 ### Cách đo
 
@@ -229,7 +235,7 @@ Văn bản để đo và văn bản để huấn luyện không nằm trong thư
 
 ## Tham khảo
 
-Bằng chứng đầy đủ cho từng vấn đề nằm trong [bản nghiên cứu 30 vấn đề](https://claude.ai/artifact/Awkz66MCyRwBKyKbKBsvbp). Các nguồn chính được dẫn trong đó:
+Bằng chứng đầy đủ cho từng vấn đề nằm trong [docs/30-van-de.md](docs/30-van-de.md). Các nguồn chính được dẫn trong đó:
 
 - [Phan Anh Dũng, 2009](https://aptech.fpt.edu.vn/phan-tich-ky-thuat-cac-kieu-go-tieng-viet.html): đếm phím của Telex và VNI trên Truyện Kiều. VNI dồn 27,7% số phím lên hàng số.
 - [vietype](https://github.com/tuanopoly/vietype): Telex thuần làm hỏng 9,8% số từ trong câu trộn Anh Việt, theo số tự đo của tác giả.
