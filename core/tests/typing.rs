@@ -36,6 +36,17 @@ fn everyday_typing() {
     ] { assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "{keys}"); }
 }
 
+/// Đã gõ thanh và ra một từ có nghĩa thì giữ đúng như phím. Chỉ thêm dấu mũ khi từ phía trước cho biết rõ
+#[test]
+fn typed_tone_is_kept_as_typed() {
+    let mut e = engine();
+    for (keys, want) in [
+        ("tes ", "té "), ("te1 ", "té "), ("bos ", "bó "), ("bi tes ", "bị té "), ("em tes ", "em té "), ("bij tes ", "bị té "),
+        ("tees ", "tế "), ("kinh tes ", "kinh tế "), ("quoocs tes ", "quốc tế "), ("thuwcj tes ", "thực tế "),
+        ("dax ", "đã "), ("nuocs ", "nước "),
+    ] { assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "{keys}"); e.reset(); }
+}
+
 #[test]
 fn old_telex_and_vni() {
     let mut e = engine();

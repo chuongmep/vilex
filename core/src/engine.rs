@@ -6,8 +6,8 @@ use crate::syl::*;
 pub enum Lang { Vi, En, Neutral }
 
 #[derive(Clone, Debug)]
-pub struct P { pub lam: f32, pub a2: f32, pub a3: f32, pub stay: f32, pub hop_ve: f32, pub hop_ev: f32, pub start_en: f32, pub oov: f32, pub en_bias: f32, pub skip: f32, pub mid: f32, pub cap: f32, pub over: f32, pub half: f32, pub loan: f32, pub slang: f32, pub tone_skip_hat: f32, pub bare_given: f32, pub chan: f32, pub free: f32, pub pre: f32, pub cancel: f32, pub decay: f32, pub prior: [f32; 5], pub fix: f32, pub beam: usize }
-impl Default for P { fn default() -> Self { P { lam: 0.85, a2: 0.96, a3: 0.576, stay: 0.045, hop_ve: 4.5, hop_ev: 2.1, start_en: 1.9, oov: 6.0, en_bias: 0.0, skip: 0.003, mid: 3.75, cap: 11.0, over: 3.0, half: 3.1, loan: 6.5, slang: 13.0, tone_skip_hat: 0.56, bare_given: 0.058, chan: 3.2, free: 2.0, pre: 7.8, cancel: 4.4, decay: 0.92, prior: [0.7, 2.75, 1.9, 3.0, 1.12], fix: 5.0, beam: 40 } } }
+pub struct P { pub lam: f32, pub a2: f32, pub a3: f32, pub stay: f32, pub hop_ve: f32, pub hop_ev: f32, pub start_en: f32, pub oov: f32, pub en_bias: f32, pub skip: f32, pub mid: f32, pub cap: f32, pub over: f32, pub half: f32, pub loan: f32, pub slang: f32, pub tone_skip_hat: f32, pub bare_given: f32, pub chan: f32, pub free: f32, pub pre: f32, pub cancel: f32, pub decay: f32, pub prior: [f32; 5], pub fix: f32, /** phạt khi tự bù dấu mũ cho một từ đã gõ thanh và đã đủ nghĩa */ pub lit: f32, /** như trên, khi chưa có từ nào phía trước */ pub lit_first: f32, pub beam: usize }
+impl Default for P { fn default() -> Self { P { lam: 0.85, a2: 0.96, a3: 0.576, stay: 0.045, hop_ve: 4.5, hop_ev: 2.1, start_en: 1.9, oov: 6.0, en_bias: 0.0, skip: 0.003, mid: 3.75, cap: 11.0, over: 3.0, half: 3.1, loan: 6.5, slang: 13.0, tone_skip_hat: 0.56, bare_given: 0.058, chan: 3.2, free: 2.0, pre: 7.8, cancel: 4.4, decay: 0.92, prior: [0.7, 2.75, 1.9, 3.0, 1.12], fix: 5.0, lit: 1.0, lit_first: 2.0, beam: 40 } } }
 
 /// Từ mượn tiếng Anh hay chen vào câu tiếng Việt và trùng phím với một âm tiết. Danh sách tự soạn.
 const LOAN: &str = " app box bug case chat check class clip code cool course deal demo design dev error ex file fix flex food form free game gas gym how inbox jeans job last laser less like link list live look mail max meet menu mess message mix mobile most next now offer order out owner page paper park part party pass past paste per plus poster post power pro push queen reset resort review robot room rose router sale server setup sex sexy ship shop show sir six size slow smart software sort source spa staff star start status step stock store story stress style super support tax taxi team test text tips top tour toxic trend type user vest video view virus visa vs wax web week wow zoom ";
@@ -157,9 +157,16 @@ impl Engine {
     /// Giải mã một cụm. lock: chữ đã chốt cho từng từ (rỗng là chưa)
     pub fn decode(&self, toks: &[&str], lock: &[&str], cx: Ctx) -> Vec<Tok> {
         let p = &self.p; let n = toks.len(); if n == 0 { return vec![]; }
+        let h = &self.hist; let lazy = h[1].min(h[3]) + 2.0 < h[0].min(h[2]);
         let cs: Vec<Vec<Cand>> = toks.iter().enumerate().map(|(i, t)| {
             let k = lock.get(i).copied().unwrap_or(""); let mut c = self.analyze(t);
             if !k.is_empty() { let hit: Vec<Cand> = c.iter().filter(|c| c.text == k).cloned().collect(); c = if hit.is_empty() { let id = self.m.word_id(k); vec![Cand { lang: if id == F { Lang::En } else { Lang::Vi }, id, text: k.to_string(), cost: 0.0, ev: Ev::default() }] } else { hit }; }
+            // chữ đúng y như phím đã là một từ thì đừng vội thêm dấu mũ: tes ra té, chỉ kinh tes mới ra tế.
+            // Trừ người quen gõ thanh mà bỏ mũ, và trừ gạch của đ: dax vẫn là đã
+            if !lazy && c.iter().any(|c| c.id != F && c.ev.gt > 0 && c.ev.sh == 0) {
+                let q = if i == 0 && cx.u == NO { p.lit_first } else { p.lit };
+                for c in c.iter_mut().filter(|c| c.ev.gt > 0) { if c.ev.sh > (c.text.to_lowercase().starts_with('đ') && c.ev.gh == 0) as u8 { c.cost += q; } }
+            }
             c }).collect();
         // chi phí tốt nhất đi qua từng ứng viên, gộp mọi thói quen gõ
         let mut via: Vec<Vec<f32>> = cs.iter().map(|c| vec![f32::MAX; c.len()]).collect(); let (mut best, mut path) = (f32::MAX, vec![0usize; n]);
