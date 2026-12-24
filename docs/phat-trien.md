@@ -54,9 +54,14 @@ GO_TEST=/duong/dan/van-ban-do/ node go_thu.mjs
 NODE_DIR=/thu-muc-co-jsdom node trang.mjs
 ```
 
-core/tests/many.rs tự sinh hơn 93.000 ca có đáp án chắc chắn và 12.000 chuỗi phím ngẫu nhiên, chạy khoảng 3 giây. Còn sai 92 ca, đều là chữ có hai cách hiểu, và con số này chỉ được giảm. Thêm 13.297 ca nhập nhằng, như xa có thể là xa, xã hay xá, được đếm riêng. Kết quả trước và sau khi sửa ở [results/nhieu_ca.txt](../results/nhieu_ca.txt).
+core/tests/many.rs tự sinh hơn 93.000 ca có đáp án chắc chắn và 12.000 chuỗi phím ngẫu nhiên, chạy khoảng 20 giây cùng các bộ dưới đây. Còn sai 37 ca, đều là chữ có hai cách hiểu, và con số này chỉ được giảm. Thêm 13.297 ca nhập nhằng, như xa có thể là xa, xã hay xá, được đếm riêng. Kết quả trước và sau khi sửa ở [results/nhieu_ca.txt](../results/nhieu_ca.txt).
 
-core/tests/typing.rs có 81 ca khó, hiện đúng 75. Sáu ca còn sai được ghi tên trong bài kiểm tra, không che. Dùng cargo test thường, vì cargo test --release lỗi liên kết khi bật LTO cùng cdylib.
+Cùng tệp đó còn hai bộ câu. Đề nằm ở core/tests/anh_viet.txt và core/tests/cap_do.txt, thêm một dòng là có thêm hàng trăm ca:
+
+- 18.058 câu lẫn Anh Việt, còn sai 98 câu.
+- 59.801 ca chia bảy cấp, từ cụm hai tiếng tới đoạn văn hai thứ tiếng có gõ nhầm rồi sửa. Bộ này gồm cả 18.058 câu ở trên. Đúng 99,98% số từ, và bài kiểm tra báo lỗi nếu xuống dưới 99,9%.
+
+core/tests/typing.rs có 81 ca khó, hiện đúng 76. Năm ca còn sai được ghi tên trong bài kiểm tra, không che. Dùng cargo test thường, vì cargo test --release lỗi liên kết khi bật LTO cùng cdylib.
 
 Văn bản để đo và để huấn luyện không nằm trong repo vì giấy phép riêng của từng nguồn.
 

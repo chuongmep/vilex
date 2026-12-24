@@ -105,10 +105,10 @@ fn unknown_text_is_left_alone() {
     assert_eq!(t.edit_backspace(), None); assert_eq!(t.edit_switch(&mut e), None);
 }
 
-/// Các ca cố ý làm khó. Sáu ca còn sai được ghi tên ở đây, không che. Sửa được ca nào thì bỏ khỏi danh sách.
+/// Các ca cố ý làm khó. Năm ca còn sai được ghi tên ở đây, không che. Sửa được ca nào thì bỏ khỏi danh sách.
 #[test]
 fn hard_cases() {
-    const KNOWN: [&str; 6] = ["nghe nhacj too quas", "queue ddaayf", "own", "nhaf cos car", "khphas", "okie nha"];
+    const KNOWN: [&str; 5] = ["nghe nhacj too quas", "own", "nhaf cos car", "khphas", "okie nha"];
     let mut e = engine(); let (mut ok, mut all, mut wrong) = (0, 0, vec![]);
     for (group, cases) in CASES {
         let (mut a, mut b) = (0, 0);
@@ -211,7 +211,7 @@ fn found_by_many_cases() {
     let mut e = engine();
     for (keys, want) in [
         ("khoongr lof ", "khổng lồ "), ("roofng ", "rồng "), ("ddoongf troojng ", "đồng trộng "), ("KIMF ", "KÌM "), ("KHEENS ", "KHẾN "), ("TIE6NG1 VIE65T ", "TIẾNG VIỆT "),
-        ("d9u7a1 ", "đứa "), ("ddi d9u7a1 ", "đi đứa "), ("da6y ", "dây "), ("huxw ", "hữ "), ("cars ", "cars "), ("goes ", "goes "), ("usually kinh ", "usually kinh "), ("officess ", "offices "), ("maix<i ", "mãi "),
+        ("d9u7a1 ", "đứa "), ("ddi d9u7a1 ", "đi đứa "), ("da6y ", "dây "), ("huxw ", "hữ "), ("cars ", "cars "), ("been marketing ", "bên marketing "), ("the car is here ", "the car is here "), ("she has been there ", "she has been there "), ("car team maxi mowis xong ", "cả team mãi mới xong "), ("loawts choawts ", "loắt choắt "), ("daoj nayf ", "dạo này "), ("goes ", "goes "), ("usually kinh ", "usually kinh "), ("officess ", "offices "), ("maix<i ", "mãi "),
         ("ua6y2 ", "uầy "), ("www.abc.vn/xanh-seems ", "www.abc.vn/xanh-seems "), ("A4 ", "A4 "), ("MP3 ", "MP3 "), ("U23 ", "U23 "), ("NASA ", "NASA "),
     ] { assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "gõ {keys:?}"); }
 }

@@ -219,9 +219,9 @@ pub const CLEAR: char = '\u{202f}';
 pub fn is_browser(name: &str) -> bool {
     let n = name.rsplit(['\\', '/']).next().unwrap_or("").to_ascii_lowercase();
     if cfg!(target_os = "macos") {
-        ["com.apple.safari", "com.google.chrome", "org.chromium.", "com.microsoft.edgemac", "org.mozilla.", "com.brave.browser", "com.operasoftware.", "com.vivaldi.", "company.thebrowser.", "com.coccoc.", "app.zen-browser."].iter().any(|b| n.starts_with(b))
+        ["com.apple.safari", "com.google.chrome", "org.chromium.", "com.microsoft.edgemac", "org.mozilla.", "com.brave.browser", "com.operasoftware.", "com.vivaldi.", "company.thebrowser.", "com.coccoc.", "app.zen-browser.", "com.openai.atlas", "ai.perplexity.comet", "com.duckduckgo.", "com.kagi."].iter().any(|b| n.starts_with(b))
     } else {
-        ["chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "browser", "chromium", "arc", "zen", "librewolf"].iter().any(|b| n.strip_suffix(".exe") == Some(b))
+        ["chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "browser", "chromium", "arc", "zen", "librewolf", "atlas", "comet", "duckduckgo", "waterfox", "thorium"].iter().any(|b| n.strip_suffix(".exe") == Some(b))
     }
 }
 

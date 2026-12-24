@@ -153,6 +153,104 @@ fn cases(e: &Engine) -> Vec<Case> {
     o
 }
 
+/// Câu lẫn Anh Việt từ anh_viet.txt. Trả về (mục, câu đúng, phím)
+fn mixed() -> Vec<(bool, &'static str, String, String)> {
+    let src = include_str!("anh_viet.txt"); let rules = Rules::new(); let mut r = Rnd(2026);
+    let mut words: BTreeMap<&str, Vec<&str>> = BTreeMap::new(); let mut part = false; let mut o = vec![]; let mut seen = HashSet::new();
+    for l in src.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        if let Some((k, v)) = l.split_once(" = ") { words.insert(k, v.split(", ").collect()); continue; }
+        if l.starts_with('[') { part = l == "[giữ]"; continue; }
+        for n in 0..180 {
+            // {nhóm} là chỗ của từ Anh, phần còn lại là tiếng Việt đủ dấu
+            let (mut want, mut keys, mut rest) = (String::new(), String::new(), l); let how = [How::TelexEnd, How::TelexInline, How::VniEnd][n % 3];
+            let viet = |s: &str| s.split_inclusive(|c: char| !c.is_alphabetic()).map(|w| { let (a, z) = w.char_indices().last().filter(|c| !c.1.is_alphabetic()).map_or((w, ""), |c| w.split_at(c.0));
+                match parse(&a.to_lowercase()) { Some((b, t)) if rules.level(&b, t) > 0 => { let k = type_word(&b, t, how); (if a.chars().next().unwrap().is_uppercase() { title(&k) } else { k }) + z } _ => w.to_string() } }).collect::<String>();
+            while let Some((a, b)) = rest.split_once('{') { let (name, z) = b.split_once('}').unwrap(); let w = *r.pick(&words[name]);
+                want += a; want += w; keys += &viet(a); keys += &if name == "ten" || !w.is_ascii() { viet(w) } else { w.to_string() }; rest = z; }
+            want += rest; keys += &viet(rest);
+            if n % 4 == 0 { want = title(&want); keys = title(&keys); }
+            let end = [" ", ". ", "? ", "\n"][n / 3 % 4]; want += end; keys += end;
+            if seen.insert(keys.clone()) { o.push((part, ["Telex cuối từ", "Telex giữa từ", "VNI"][n % 3], want, keys)); }
+        }
+    }
+    o
+}
+
+#[test]
+fn mixed_english_vietnamese() {
+    let all = mixed(); let n = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let bad: Vec<(usize, String)> = std::thread::scope(|s| { let hs: Vec<_> = (0..n).map(|k| { let all = &all; s.spawn(move || { let mut e = engine(); (k..all.len()).step_by(n).filter_map(|i| { let g = typed(&mut e, &all[i].3); (g != all[i].2).then_some((i, g)) }).collect::<Vec<_>>() }) }).collect(); hs.into_iter().flat_map(|h| h.join().unwrap()).collect() });
+    let mut sum: BTreeMap<(bool, &str), [usize; 4]> = BTreeMap::new(); let mut log = String::new(); let mut wrong: BTreeMap<(bool, String), usize> = BTreeMap::new();
+    for (p, h, w, _) in &all { let s = sum.entry((*p, *h)).or_default(); s[1] += 1; s[3] += w.split_whitespace().count(); }
+    for (i, g) in &bad { let (p, h, w, k) = &all[*i]; let s = sum.get_mut(&(*p, *h)).unwrap(); s[0] += 1; log += &format!("{}\t{k:?}\t{g:?}\t{w:?}\n", if *p { "giữ" } else { "sửa" });
+        for ((a, b), k) in g.split_whitespace().zip(w.split_whitespace()).zip(k.split_whitespace()) { if a != b { s[2] += 1; *wrong.entry((*p, format!("{k} ra {a}, đúng là {b}"))).or_default() += 1; } } }
+    if let Ok(f) = std::env::var("VILEX_LOI") { std::fs::write(f + ".tron", log).unwrap(); }
+    for ((p, h), [a, b, c, d]) in &sum { println!("Anh Việt, mẫu {}, {h}: câu sai {a} trên {b}, từ sai {c} trên {d}", if *p { "giữ kín" } else { "để sửa" }); }
+    let mut w: Vec<_> = wrong.into_iter().filter(|x| !x.0.0).collect(); w.sort_by_key(|x| std::cmp::Reverse(x.1)); for ((_, x), n) in w.iter().take(90) { println!("  {n} lần: {x}"); }
+    println!("Anh Việt: tổng câu sai {} trên {}", bad.len(), all.len());
+    assert!(bad.len() <= 100, "nhiều câu sai hơn trước");
+}
+
+const LEVELS: [&str; 7] = ["Cấp 1, cụm từ", "Cấp 2, câu tiếng Việt", "Cấp 3, câu tiếng Việt ghép", "Cấp 4, câu tiếng Anh", "Cấp 5, câu trộn Anh Việt", "Cấp 6, đoạn văn hai thứ tiếng", "Cấp 7, gõ nhầm rồi sửa giữa đoạn"];
+/// Phím để gõ một câu có đủ dấu. en: chữ không dấu nào cũng giữ nguyên
+fn keys_of(rules: &Rules, s: &str, how: How) -> String {
+    s.split_inclusive(|c: char| !c.is_alphabetic()).map(|w| { let (a, z) = w.char_indices().last().filter(|c| !c.1.is_alphabetic()).map_or((w, ""), |c| w.split_at(c.0));
+        match parse(&a.to_lowercase()) { Some((b, t)) if !a.is_ascii() && rules.level(&b, t) > 0 => { let k = type_word(&b, t, how); (if a.chars().next().unwrap().is_uppercase() { title(&k) } else { k }) + z } _ => w.to_string() } }).collect()
+}
+/// Hơn 50.000 ca từ dễ tới khó, ghép từ cap_do.txt và anh_viet.txt. Trả về (cấp, câu đúng, phím)
+fn levels() -> Vec<(usize, String, String)> {
+    let rules = Rules::new(); let mut r = Rnd(50000); let mut words: BTreeMap<&str, Vec<&str>> = BTreeMap::new(); let mut part: BTreeMap<&str, Vec<&str>> = BTreeMap::new(); let mut now = "";
+    for l in include_str!("cap_do.txt").lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        if let Some((k, v)) = l.split_once(" = ") { words.insert(k, v.split(", ").collect()); } else if l.starts_with('[') { now = l; } else { let p = part.entry(now).or_default(); if now == "[cụm]" { p.extend(l.split(", ")); } else { p.push(l); } }
+    }
+    let hows = [How::TelexEnd, How::TelexInline, How::TelexHatLast, How::TelexToneFirst, How::VniEnd, How::VniInline];
+    let mut o = vec![]; let mut seen = HashSet::new();
+    let mut add = |lv: usize, want: String, keys: String| if seen.insert(keys.clone()) { o.push((lv, want, keys)); true } else { false };
+    let fill = |r: &mut Rnd, _: usize, t: &[&'static str]| { let (mut out, mut rest) = (String::new(), *r.pick(t)); while let Some((a, b)) = rest.split_once('{') { let (n, z) = b.split_once('}').unwrap(); out += a; out += *r.pick(&words[n]); rest = z; } out + rest };
+    let viet = ["{khi} {ai} {lam} {o}", "{ai} {lam} {sao}", "{ai} muốn mua {vat} {kieu}", "{vat} này {kieu} nên {ai} không lấy", "{khi} {ai} sẽ {lam} {sao}", "tại sao {ai} lại {lam} {o} vậy", "{ai} vừa làm mất {vat} {o}", "đừng để {vat} {o}, {ai} dặn rồi", "{ai} và {ai} cùng {lam} {khi}", "nghe nói {khi} {ai} {lam} {sao}"];
+    let anh = ["{en_who} {en_do} {en_what} {en_when}", "I think {en_who} {en_do} {en_what}", "maybe {en_who} {en_do} {en_what} {en_when}", "{en_when} {en_who} {en_do} {en_what}", "do you know why {en_who} {en_do} {en_what}"];
+    let end = [". ", "? ", "! ", ", ", "\n", " "];
+    for w in &part["[cụm]"] { for how in hows { for e in [" ", ", ", ". "] { add(0, format!("{w}{e}"), keys_of(&rules, w, how) + e); } add(0, title(w) + " ", title(&keys_of(&rules, w, how)) + " "); } }
+    for w in &part["[câu]"] { for how in hows { for e in end { add(1, format!("{w}{e}"), keys_of(&rules, w, how) + e); add(1, title(w) + e, title(&keys_of(&rules, w, how)) + e); } } }
+    let mut n = 0; while n < 14000 { let w = fill(&mut r, 0, &viet); let how = *r.pick(&hows); let e = *r.pick(&end); let up = r.next(2) == 0; let (w, k) = (w.clone() + e, keys_of(&rules, &w, how) + e); n += if up { add(2, title(&w), title(&k)) } else { add(2, w, k) } as usize; }
+    for w in &part["[anh]"] { for e in end { add(3, format!("{w}{e}"), format!("{w}{e}")); add(3, title(w) + e, title(w) + e); } }
+    let mut n = 0; while n < 9000 { let w = fill(&mut r, 0, &anh) + *r.pick(&end); let w = if r.next(2) == 0 { title(&w) } else { w }; n += add(3, w.clone(), w) as usize; }
+    for w in &part["[câu trộn]"] { for how in hows { for e in end { add(4, format!("{w}{e}"), keys_of(&rules, w, how) + e); add(4, title(w) + e, title(&keys_of(&rules, w, how)) + e); } } }
+    for (_, _, w, k) in mixed() { add(4, w, k); }
+    // đoạn văn: hai tới bốn câu, cùng một người gõ, xen số, giờ, thư điện tử và địa chỉ web
+    let raw = ["10:30", "25/12/2026", "1.500.000", "lien.he@vilex.vn", "https://vilex.vn/tai-ve", "#hanoi", "@minhtran", "v2.1.0", "50%", "A4"];
+    for lv in [5, 6] { let mut n = 0; while n < 5500 {
+        let how = *r.pick(&hows); let (mut want, mut keys) = (String::new(), String::new());
+        for _ in 0..r.next(3) + 2 {
+            let s = match r.next(8) { 0 => part["[anh]"][r.next(part["[anh]"].len())].to_string(), 1 => fill(&mut r, 0, &anh), 2 | 3 => part["[câu trộn]"][r.next(part["[câu trộn]"].len())].to_string(), 4 => part["[câu]"][r.next(part["[câu]"].len())].to_string(), _ => fill(&mut r, 0, &viet) };
+            let mut k = keys_of(&rules, &s, how);
+            if lv == 6 { // gõ dư vài chữ ở một chỗ bất kỳ rồi xoá, tiếp tục gõ
+                let spots: Vec<usize> = k.char_indices().filter(|c| c.1 == ' ').map(|c| c.0).collect();
+                if let Some(&i) = spots.get(r.next(spots.len().max(1))) { let junk = *r.pick(&["k", "bn", "th", "m", "gh"]); k.insert_str(i + 1, &format!("{junk}{}", String::from(BACK).repeat(junk.len()))); }
+            }
+            want += &title(&s); keys += &title(&k); if r.next(3) == 0 { let x = *r.pick(&raw); want += " "; want += x; keys += " "; keys += x; }
+            let e = *r.pick(&[". ", "? ", "\n", "! "]); want += e; keys += e;
+        }
+        n += add(lv, want, keys) as usize;
+    } }
+    o
+}
+
+#[test]
+fn fifty_thousand_by_level() {
+    let all = levels(); let n = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let bad: Vec<(usize, String)> = std::thread::scope(|s| { let hs: Vec<_> = (0..n).map(|k| { let all = &all; s.spawn(move || { let mut e = engine(); (k..all.len()).step_by(n).filter_map(|i| { let g = typed(&mut e, &all[i].2); (g != all[i].1).then_some((i, g)) }).collect::<Vec<_>>() }) }).collect(); hs.into_iter().flat_map(|h| h.join().unwrap()).collect() });
+    let mut sum = [[0usize; 4]; LEVELS.len()]; let mut wrong: BTreeMap<String, usize> = BTreeMap::new(); let mut log = String::new();
+    for (l, w, _) in &all { sum[*l][1] += 1; sum[*l][3] += w.split_whitespace().count(); }
+    for (i, g) in &bad { let (l, w, k) = &all[*i]; sum[*l][0] += 1; log += &format!("{l}\t{k:?}\t{g:?}\t{w:?}\n"); let (a, b): (Vec<_>, Vec<_>) = (g.split_whitespace().collect(), w.split_whitespace().collect());
+        if a.len() != b.len() { sum[*l][2] += b.len(); continue; } for (a, b) in a.iter().zip(&b).filter(|x| x.0 != x.1) { sum[*l][2] += 1; *wrong.entry(format!("{} ra {}", b.trim_matches(|c: char| !c.is_alphanumeric()), a.trim_matches(|c: char| !c.is_alphanumeric()))).or_default() += 1; } }
+    if let Ok(f) = std::env::var("VILEX_LOI") { std::fs::write(f + ".cap", log).unwrap(); }
+    let mut w: Vec<_> = wrong.into_iter().collect(); w.sort_by_key(|x| std::cmp::Reverse(x.1)); println!("theo cấp, hay sai nhất: {}", w.iter().take(60).map(|x| format!("{} ({})", x.0, x.1)).collect::<Vec<_>>().join(", "));
+    for (l, [a, b, c, d]) in LEVELS.iter().zip(sum) { println!("{l}: câu sai {a} trên {b}, từ sai {c} trên {d}, đúng {:.2}%", 100.0 - 100.0 * c as f32 / d as f32); }
+    let (c, d) = sum.iter().fold((0, 0), |a, s| (a.0 + s[2], a.1 + s[3])); println!("Theo cấp: {} ca, câu sai {}, từ đúng {:.3}%", all.len(), bad.len(), 100.0 - 100.0 * c as f64 / d as f64);
+    assert!(all.len() > 50000 && c * 1000 < d, "phải đúng từ 99,9% số từ trở lên");
+}
+
 /// Gõ qua lớp bộ gõ hệ thống: chỉ có xoá lùi và chèn
 fn through_edits(e: &mut Engine, keys: &str) -> String {
     e.reset(); let (mut t, mut app) = (Typer::tail(), Vec::<char>::new());
@@ -174,7 +272,7 @@ fn many_cases() {
     for (g, (b, n)) in &sum { println!("{g}: sai {b} trên {n}"); }
     let (v, vn) = sum.remove(VAGUE).unwrap(); println!("tổng: sai {} trên {}", bad.len() - v, all.len() - vn);
     // chỉ được giảm. Các ca còn lại là chữ có hai cách hiểu, như ddeen (đên hay đến), dad, co2
-    let real = sum.get("Câu thật, đủ dấu").map_or(0, |x| x.0); assert!(bad.len() - v - real <= 92, "nhiều ca sai hơn trước");
+    let real = sum.get("Câu thật, đủ dấu").map_or(0, |x| x.0); assert!(bad.len() - v - real <= 40, "nhiều ca sai hơn trước");
 }
 
 #[test]

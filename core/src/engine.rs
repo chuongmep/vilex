@@ -7,7 +7,7 @@ pub enum Lang { Vi, En, Neutral }
 
 #[derive(Clone, Debug)]
 pub struct P { pub lam: f32, pub a2: f32, pub a3: f32, pub stay: f32, pub hop_ve: f32, pub hop_ev: f32, pub start_en: f32, pub oov: f32, pub en_bias: f32, pub skip: f32, pub mid: f32, pub cap: f32, pub over: f32, pub half: f32, pub loan: f32, pub slang: f32, pub tone_skip_hat: f32, pub bare_given: f32, pub chan: f32, pub free: f32, pub pre: f32, pub cancel: f32, pub decay: f32, pub prior: [f32; 5], pub fix: f32, /** phạt khi tự bù dấu mũ cho một từ đã gõ thanh và đã đủ nghĩa */ pub lit: f32, /** như trên, khi chưa có từ nào phía trước */ pub lit_first: f32, pub beam: usize }
-impl Default for P { fn default() -> Self { P { lam: 0.85, a2: 0.96, a3: 0.576, stay: 0.045, hop_ve: 4.5, hop_ev: 2.1, start_en: 1.9, oov: 6.0, en_bias: 0.0, skip: 0.003, mid: 3.75, cap: 11.0, over: 3.0, half: 3.1, loan: 6.5, slang: 13.0, tone_skip_hat: 0.56, bare_given: 0.058, chan: 3.2, free: 2.0, pre: 7.8, cancel: 4.4, decay: 0.92, prior: [0.7, 2.75, 1.9, 3.0, 1.12], fix: 5.0, lit: 1.0, lit_first: 2.0, beam: 40 } } }
+impl Default for P { fn default() -> Self { P { lam: 0.85, a2: 0.96, a3: 0.576, stay: 0.045, hop_ve: 4.5, hop_ev: 2.1, start_en: 1.9, oov: 6.0, en_bias: 0.0, skip: 0.003, mid: 3.75, cap: 11.0, over: 3.0, half: 3.1, loan: 6.5, slang: 13.0, tone_skip_hat: 0.56, bare_given: 0.058, chan: 3.2, free: 2.0, pre: 7.8, cancel: 4.4, decay: 0.92, prior: [0.7, 2.75, 1.9, 3.0, 2.0], fix: 5.0, lit: 1.0, lit_first: 2.0, beam: 40 } } }
 
 /// Chữ vừa là từ mượn vừa là cách gõ Telex đúng của một từ Việt rất hay gặp, nên phải nhìn từ bên cạnh mới biết.
 /// Mô hình đếm từ Wikipedia nên không biết "giá max" hay "chơi max". Danh sách tự soạn.
@@ -20,7 +20,18 @@ const HINTS: [Hint; 1] = [Hint {
 }];
 const OO: f32 = 3.0;
 const NO_BAR: f32 = 3.0;
+const NO_BAR_TONE: f32 = 2.0;
 const RARE: f32 = 3.0;
+/// Phạt chữ để nguyên khi phím cũng ra trọn một từ Việt rất hay gặp: từ Anh (car, cả), tên nước ngoài (maxi, mãi)
+/// Âm tiết không có trong mô hình nhưng gõ đủ cả mũ lẫn thanh: loắt choắt
+const FULL_RARE: f32 = 9.0;
+const TWIN: f32 = 4.0;
+/// Đã viết từ hai từ Anh liền nhau thì mỗi từ thêm chừng này khó quay về tiếng Việt
+const LONG_EN: f32 = 1.0;
+const BASIC: f32 = 6.3;
+const TWIN_NAME: f32 = 5.0;
+/// Âm tiết hiếm hơn mức này thì không dùng cặp với từ lạ: são hay đi với từ lạ chỉ vì São Paulo, làm sao review thành são review
+const ODD: f32 = 10.0;
 /// Từ Anh hay gặp. Từ điển còn lẫn nhiều chuỗi lạ ở phần hiếm hơn
 const COMMON: f32 = 12.0;
 const HINT: f32 = 6.0;
@@ -30,7 +41,7 @@ fn digits(w: &str) -> bool { w.bytes().all(|c| c.is_ascii_digit()) }
 fn listed(list: &str, w: &str) -> bool { list.contains(&format!(" {} ", w.to_lowercase())) }
 
 /// Từ mượn tiếng Anh hay chen vào câu tiếng Việt và trùng phím với một âm tiết. Danh sách tự soạn.
-const LOAN: &str = " app asap box bug case chat check class clip code cool course deal demo design dev error ex file fix flex food form free game gas gym how inbox jeans job last laser less like link list live look mail max meet menu mess message mix mobile most next now offer order out owner page paper park part party pass past paste per plus poster post power pro push queen reset resort review robot room rose router sale server setup sex sexy ship shop show sir six size slow smart software sort source spa staff star start status step stock store story stress style super support tax taxi team test text tips top tour toxic trend type user vest video view virus visa vs wax web week wow zoom ";
+const LOAN: &str = " app asap bar bias boom boost boot boots bot box bug burn bus case cast charm chat check cheers chef chip chips class clip code combo cool cost course cron cup cups deal demo design dev disk door dress drums error ex farm file fit fix flex food form free game gas gif gift gifts gym host hosts how hub inbox jeans jet job laser last lazy lens less like link list live look loop loops loot mail mask max meet meme menu mess message mix mobile mood most nerf next norm now offer order out owner page paper park part party pass past pasta paste per pet pets plus pose post poster power pro push queen quest queue report reset resort rest review roast robot room root rose router sale scan server set setup sex sexy ship shop show sir six size slow smart snack sofa software sort source spa staff star start status step stock store story stress style super support surf task tasks tax taxi team test text theme themes there tips toast tool top topic tour toxic trap trend trip type update user vest video view virus visa vs wax web week wow zoom ";
 
 /// Dấu đã gõ, dấu còn thiếu, và kênh phím dùng để gõ dấu
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
@@ -40,16 +51,19 @@ pub struct Cand { pub lang: Lang, pub id: u16, pub text: String, pub cost: f32, 
 #[derive(Clone, Debug)]
 pub struct Tok { pub raw: String, pub text: String, pub lang: Lang, pub margin: f32, pub alts: Vec<(String, Lang, f32)>, pub ev: Ev }
 #[derive(Clone, Copy, Debug)]
-pub struct Ctx { pub u: u16, pub v: u16, pub lang: Lang }
-impl Default for Ctx { fn default() -> Self { Ctx { u: NO, v: S, lang: Lang::Neutral } } }
+pub struct Ctx { pub u: u16, pub v: u16, pub lang: Lang, /** số từ Anh liền ngay trước */ pub run: u8 }
+impl Default for Ctx { fn default() -> Self { Ctx { u: NO, v: S, lang: Lang::Neutral, run: 0 } } }
 
 /// Năm thói quen gõ: đủ dấu bằng chữ, chỉ thanh bằng chữ, đủ dấu bằng số, chỉ thanh bằng số, không dấu
 pub const STYLES: usize = 5;
 pub struct Engine { pub m: Model, pub p: P, pub rules: Rules, pub new_style: bool, pub guess: bool, pub hist: [f32; STYLES], pub fixed: Vec<(String, String, f32)> }
 
 struct Rem { keep: Vec<char>, tone: Option<u8>, circ: [u8; 3], any: u8, w: u8, horn: u8, breve: u8, d: u8, let_: u8, dig: u8, cost: f32 }
+/// Số từ Anh liền nhau sau khi thêm một từ. Dấu câu và số không tính
+/// basic: từ như the, my, is thì gần như chắc là câu tiếng Anh, tính bằng ba từ
+fn run(n: u8, now: Lang, word: Lang, basic: bool) -> u8 { if word == Lang::Neutral { n } else if now == Lang::En { n.saturating_add(1 + 2 * basic as u8) } else { 0 } }
 #[derive(Clone, Copy)]
-struct Hyp { c: f32, u: u16, v: u16, lang: Lang, from: usize, cand: usize }
+struct Hyp { c: f32, u: u16, v: u16, lang: Lang, run: u8, from: usize, cand: usize }
 
 /// Đưa chữ đã có dấu về phím thô, để quay lại sửa một từ cũ vẫn gõ tiếp được: "việ" thành "vieej"
 pub fn to_keys(s: &str) -> String {
@@ -154,6 +168,8 @@ impl Engine {
                 if b.contains("oo") && r.circ[2] == 0 && r.any == 0 { cost += OO; }
                 // đã gõ dấu mũ mà không gõ gạch của đ: gần như chắc là d
                 if s.base[0] == 'đ' && r.d == 0 && (r.circ != [0; 3] || r.any + r.w + r.horn + r.breve > 0) { cost += NO_BAR; }
+                // gõ thanh cho d mà từ có d không hiếm hơn nhiều (dạo, đạo) thì bớt đoán là đ. dax vẫn là đã
+                else if !self.lazy() && s.base[0] == 'đ' && r.d == 0 && r.tone.is_some() { let d: String = std::iter::once('d').chain(s.base[1..].iter().copied()).collect(); if self.m.ids.get(&(d, s.tone)).is_some_and(|i| self.m.uni(*i) < self.m.uni(id) + 3.5) { cost += NO_BAR_TONE; } }
                 seen.push((id, cost, o.len()));
                 o.push(Cand { lang: Lang::Vi, id, text: Self::case(&raw, compose(&b, s.tone, self.new_style)), cost, ev });
             }
@@ -164,33 +180,40 @@ impl Engine {
             let mut b: Vec<char> = r.keep.clone(); let Some(vi) = (0..b.len()).find(|&i| is_vowel(b[i]) && !(i == 1 && b[0] == 'q')) else { continue };
             if r.d > 0 { b[0] = 'đ'; }
             let mut ok = true; for (k, c, m) in [(0, 'a', 'â'), (1, 'e', 'ê'), (2, 'o', 'ô')] { if r.circ[k] > 0 { match (vi..b.len()).find(|&i| b[i] == c) { Some(i) => b[i] = m, None => ok = false } } }
-            if r.w > 0 || r.horn > 0 { let v: Vec<usize> = (vi..b.len()).filter(|&i| matches!(b[i], 'o' | 'u')).collect(); if v.len() >= 2 && b[v[0]] == 'u' && b[v[1]] == 'o' { if v[1] + 1 < b.len() { b[v[0]] = 'ư'; } b[v[1]] = 'ơ'; } else if let Some(i) = v.first() { b[*i] = if b[*i] == 'o' { 'ơ' } else { 'ư' }; } else if let Some(i) = b.iter().position(|c| *c == 'a') { b[i] = 'ă'; } else { ok = false; } }
+            if r.w > 0 || r.horn > 0 { let v: Vec<usize> = (vi..b.len()).filter(|&i| matches!(b[i], 'o' | 'u')).collect(); if v.len() >= 2 && b[v[0]] == 'u' && b[v[1]] == 'o' { if v[1] + 1 < b.len() { b[v[0]] = 'ư'; } b[v[1]] = 'ơ'; } else if let Some(i) = v.first().filter(|i| b[**i] == 'o' && b.get(**i + 1) == Some(&'a')) { b[*i + 1] = 'ă'; } else if let Some(i) = v.first() { b[*i] = if b[*i] == 'o' { 'ơ' } else { 'ư' }; } else if let Some(i) = b.iter().position(|c| *c == 'a') { b[i] = 'ă'; } else { ok = false; } }
             if r.any > 0 { if let Some(i) = (vi..b.len()).find(|&i| matches!(b[i], 'a' | 'e' | 'o')) { b[i] = match b[i] { 'a' => 'â', 'e' => 'ê', _ => 'ô' }; } else { ok = false; } }
             if r.breve > 0 { if let Some(i) = b.iter().position(|c| *c == 'a') { b[i] = 'ă'; } else { ok = false; } }
             if !ok { continue; } let bs: String = b.iter().collect(); let t = r.tone.unwrap_or(0);
             if self.m.ids.contains_key(&(bs.clone(), t)) { continue; }
             let lv = self.rules.level(&bs, t); if lv == 0 { continue; }
             let text = Self::case(&raw, compose(&bs, t, self.new_style)); if o.iter().any(|c| c.text == text) { continue; }
-            o.push(Cand { lang: Lang::Vi, id: F, text, cost: r.cost + if bs.contains("oo") && r.circ[2] == 0 { 2.0 * OO } else { 0.0 } + if lv == 2 { 9.0 } else { self.p.slang }, ev: Ev { gh: (r.let_ + r.dig).saturating_sub((t > 0) as u8), sh: 0, gt: (t > 0) as u8, st: 0, letters: r.let_, digits: r.dig } });
+            o.push(Cand { lang: Lang::Vi, id: F, text, cost: r.cost + if bs.contains("oo") && r.circ[2] == 0 { 2.0 * OO } else { 0.0 } + if lv == 2 { 9.0 } else if r.tone.is_some() && r.let_ + r.dig > 1 { FULL_RARE } else { self.p.slang }, ev: Ev { gh: (r.let_ + r.dig).saturating_sub((t > 0) as u8), sh: 0, gt: (t > 0) as u8, st: 0, letters: r.let_, digits: r.dig } });
         }
         // từ hai chữ số trở lên mà khớp trọn một âm tiết thì là VNI: d9u7a1, VIE65T. Mã như A4, H264, U23 không khớp hoặc chỉ có một số
         let letters = l.iter().filter(|c| c.is_ascii_alphabetic()).count();
         let whole = |o: &[Cand], n: u8| o.iter().any(|c| c.lang == Lang::Vi && c.id != F && c.ev.digits >= n && c.ev.sh + c.ev.st == 0 && c.cost < 1.0);
         if digit && letters > 1 && whole(&o, 2) { o[0].cost = 24.0; } else if digit && allup && letters > 2 && whole(&o, 1) { o[0].cost = 13.0; }
+        // một chữ số mà ra đúng một từ Việt hay gặp thì cũng là VNI, kể cả khi đứng giữa hai từ Anh: le6n, giup1, nay2
+        else if digit && !allup && letters > 1 && o.iter().any(|c| c.lang == Lang::Vi && c.id != F && c.ev.digits > 0 && c.ev.sh + c.ev.st == 0 && c.cost < 1.0 && self.m.uni(c.id) < 9.0) { o[0].cost = o[0].cost.max(18.0); }
+        // phím ra trọn một từ Việt hay gặp mà cũng là tên nước ngoài: maxi là mãi
+        let tone = o.iter().any(|c| c.lang == Lang::Vi && c.id != F && c.text != raw && c.ev.gt > 0 && c.ev.gh + c.ev.sh + c.ev.st == 0 && self.m.uni(c.id) < 9.0);
+        if l.len() > 3 && tone { for c in o.iter_mut().filter(|c| c.lang == Lang::Vi && c.text == raw && c.id != F && self.m.uni(c.id) > 11.0) { c.cost += TWIN_NAME; } }
         if !self.guess { for c in o.iter_mut() { c.cost += 12.0 * (c.ev.sh + c.ev.st) as f32; } }
         for c in o.iter_mut() { for f in &self.fixed { if f.0 == low { if f.1 == c.text.to_lowercase() { c.cost -= f.2; } } } }
         o
     }
     fn emit(&self, s: usize, e: &Ev) -> f32 {
         let p = &self.p; let ln = |x: f32| -x.ln(); let g = |n: u8, q: f32| n as f32 * ln(q);
-        let (qh, qt) = match s { 0 | 2 => (p.skip, p.skip), 1 | 3 => (p.tone_skip_hat, p.skip), _ => (1.0 - p.bare_given, 1.0 - p.bare_given) };
+        let (qh, qt) = match s { 0 | 2 => (0.0003, 0.0001), 1 | 3 => (p.tone_skip_hat, p.skip), _ => (1.0 - p.bare_given, 1.0 - p.bare_given) };
         let ch = match s { 0 | 1 => e.digits, 2 | 3 => e.letters, _ => 0 } as f32 * p.chan;
         (if s == 4 && e.gh > 0 && e.st > 0 { p.half } else { 0.0 }) + g(e.sh, qh) + g(e.gh, 1.0 - qh) + g(e.st, qt) + g(e.gt, 1.0 - qt) + ch
     }
+    /// Người này quen gõ thanh mà bỏ mũ
+    fn lazy(&self) -> bool { let h = &self.hist; h[1].min(h[3]) + 2.0 < h[0].min(h[2]) }
     /// Giải mã một cụm. lock: chữ đã chốt cho từng từ (rỗng là chưa)
     pub fn decode(&self, toks: &[&str], lock: &[&str], cx: Ctx) -> Vec<Tok> {
         let p = &self.p; let n = toks.len(); if n == 0 { return vec![]; }
-        let h = &self.hist; let lazy = h[1].min(h[3]) + 2.0 < h[0].min(h[2]);
+        let lazy = self.lazy();
         let cs: Vec<Vec<Cand>> = toks.iter().enumerate().map(|(i, t)| {
             let k = lock.get(i).copied().unwrap_or(""); let mut c = self.analyze(t);
             if !k.is_empty() { let hit: Vec<Cand> = c.iter().filter(|c| c.text == k).cloned().collect(); c = if hit.is_empty() { let id = self.m.word_id(k); vec![Cand { lang: if id == F { Lang::En } else { Lang::Vi }, id, text: k.to_string(), cost: 0.0, ev: Ev::default() }] } else { hit }; }
@@ -205,6 +228,11 @@ impl Engine {
         // Chỉ tính khi từ trước không phải tiếng Việt, vì giữa câu tiếng Việt thì âm tiết vẫn dễ xảy ra hơn
         let rare: Vec<Vec<f32>> = toks.iter().zip(&cs).map(|(t, c)| { let en = self.m.en.get(t.to_ascii_lowercase().as_str()).copied().filter(|c| *c < COMMON);
             c.iter().map(|x| if en.is_some_and(|e| x.lang == Lang::Vi && x.text != *t && (x.cost > 0.0 || self.m.uni(x.id) > e + 1.0)) { RARE } else { 0.0 }).collect() }).collect();
+        // từ Anh hay gặp mà cũng có trong kho tên nước ngoài (the, been, there): sau nó vẫn là câu tiếng Anh
+        let name: Vec<Vec<bool>> = toks.iter().zip(&cs).map(|(t, c)| { let low = t.to_ascii_lowercase(); let id = self.name(&low); c.iter().map(|c| c.lang == Lang::Vi && c.text == *t && id == Some(c.id)).collect() }).collect();
+        let basic: Vec<bool> = toks.iter().map(|t| self.basic(t)).collect();
+        // Phím ra trọn một từ Việt rất hay gặp mà cũng là từ Anh: car là cả, been là bên. Trừ khi đang ở giữa câu tiếng Anh
+        let twin: Vec<f32> = toks.iter().zip(&cs).map(|(t, c)| if !self.is_loan(&t.to_ascii_lowercase()) && c.iter().any(|c| c.lang == Lang::Vi && c.id != F && c.cost < 1.0 && c.text != *t && c.ev.gh + c.ev.gt > 0 && c.ev.sh + c.ev.st == 0 && self.m.uni(c.id) < 7.5) { TWIN } else { 0.0 }).collect();
         // điểm cộng cho từng cặp (từ trước, từ này), chỉ tính khi có một chữ trong HINTS
         let hints: Vec<Vec<f32>> = (0..n).map(|i| {
             let find = |k: usize| HINTS.iter().find(|h| h.raw.eq_ignore_ascii_case(toks[k]));
@@ -221,7 +249,7 @@ impl Engine {
         // chi phí tốt nhất đi qua từng ứng viên, gộp mọi thói quen gõ
         let mut via: Vec<Vec<f32>> = cs.iter().map(|c| vec![f32::MAX; c.len()]).collect(); let (mut best, mut path) = (f32::MAX, vec![0usize; n]);
         for s in 0..STYLES {
-            let mut beams: Vec<Vec<Hyp>> = Vec::with_capacity(n + 1); beams.push(vec![Hyp { c: self.hist[s] + p.prior[s], u: cx.u, v: cx.v, lang: cx.lang, from: 0, cand: 0 }]);
+            let mut beams: Vec<Vec<Hyp>> = Vec::with_capacity(n + 1); beams.push(vec![Hyp { c: self.hist[s] + p.prior[s], u: cx.u, v: cx.v, lang: cx.lang, run: cx.run, from: 0, cand: 0 }]);
             for (step, c) in cs.iter().enumerate() {
                 let prev = beams.last().unwrap(); let mut nx: Vec<Hyp> = Vec::with_capacity(prev.len() * c.len());
                 let em: Vec<f32> = c.iter().map(|x| x.cost + self.emit(s, &x.ev)).collect();
@@ -229,10 +257,10 @@ impl Engine {
                 for (hi, h) in prev.iter().enumerate() { for (ci, x) in c.iter().enumerate() {
                     let (t, u, v, lang) = match x.lang {
                         Lang::Neutral => (0.0, NO, NO, h.lang),
-                        Lang::Vi => ({ let l = p.lam * self.m.lm(h.u, h.v, x.id, (p.a2, p.a3)); if x.ev.letters + x.ev.digits > 0 && x.ev.sh + x.ev.st == 0 { l.min(p.cap) } else { l } } + match h.lang { Lang::Vi => p.stay, Lang::En => p.hop_ev, _ => 0.35 }, h.v, x.id, Lang::Vi),
-                        Lang::En => (match h.lang { Lang::En => p.stay, Lang::Vi => p.hop_ve, _ => p.start_en }, h.v, x.id, Lang::En),
+                        Lang::Vi => ({ let l = p.lam * if x.id == F && h.v > S && h.v != NO && self.m.uni(h.v) > ODD { self.m.uni(F) + p.a2 } else { self.m.lm(h.u, h.v, x.id, (p.a2, p.a3)) }; if x.ev.letters + x.ev.digits > 0 && x.ev.sh + x.ev.st == 0 { l.min(p.cap) } else { l } } + match h.lang { Lang::Vi => p.stay, Lang::En => p.hop_ev + LONG_EN * h.run.saturating_sub(1).min(3) as f32, _ => 0.35 } + if name[step][ci] && h.run < 2 { twin[step] } else { 0.0 }, h.v, x.id, if name[step][ci] { Lang::En } else { Lang::Vi }),
+                        Lang::En => (match h.lang { Lang::En => p.stay + if h.run < 2 { twin[step] } else { 0.0 }, Lang::Vi => p.hop_ve + twin[step], _ => p.start_en + twin[step] }, h.v, x.id, Lang::En),
                     };
-                    let c = h.c + em[ci] + t + if h.lang == Lang::Vi { 0.0 } else { rare[step][ci] } - if bonus.is_empty() { 0.0 } else { bonus[h.cand * c.len() + ci] }; if let Some(y) = if n <= 4 { None } else { nx.iter_mut().find(|y| y.u == u && y.v == v && y.lang == lang && y.cand == ci) } { if c < y.c { y.c = c; y.from = hi; } } else { nx.push(Hyp { c, u, v, lang, from: hi, cand: ci }); }
+                    let c = h.c + em[ci] + t + if h.lang == Lang::Vi && x.cost < p.free { 0.0 } else { rare[step][ci] } - if bonus.is_empty() { 0.0 } else { bonus[h.cand * c.len() + ci] }; if let Some(y) = if n <= 4 { None } else { nx.iter_mut().find(|y| y.u == u && y.v == v && y.lang == lang && y.cand == ci) } { if c < y.c { y.c = c; y.from = hi; } } else { nx.push(Hyp { c, u, v, lang, run: run(h.run, lang, x.lang, basic[step]), from: hi, cand: ci }); }
                 } }
                 nx.sort_by(|a, b| a.c.total_cmp(&b.c)); nx.truncate(if n <= 4 { p.beam * 3 } else { p.beam }); beams.push(nx);
             }
@@ -248,7 +276,14 @@ impl Engine {
             Tok { raw: toks[i].to_string(), text: c[b].text.clone(), lang: c[b].lang, margin: m, alts: a, ev: c[b].ev }
         }).collect()
     }
-    pub fn push(&self, cx: Ctx, t: &Tok) -> Ctx { if t.lang == Lang::Neutral { return Ctx { u: NO, v: NO, lang: cx.lang }; } let id = self.m.word_id(&t.text); Ctx { u: cx.v, v: if t.lang == Lang::En { self.m.foreign.get(t.text.to_lowercase().as_str()).copied().unwrap_or(F) } else { id }, lang: t.lang } }
+    pub fn push(&self, cx: Ctx, t: &Tok) -> Ctx { if t.lang == Lang::Neutral { return Ctx { u: NO, v: NO, lang: cx.lang, run: cx.run }; } let id = self.m.word_id(&t.text);
+        let lang = if id != F && self.name(&t.text.to_lowercase()) == Some(id) && t.ev.gh + t.ev.gt == 0 { Lang::En } else { t.lang }; Ctx { u: cx.v, v: if t.lang == Lang::En { self.m.foreign.get(t.text.to_lowercase().as_str()).copied().unwrap_or(F) } else { id }, lang, run: run(cx.run, lang, t.lang, self.basic(&t.raw)) } }
+    fn basic(&self, w: &str) -> bool { self.m.en.get(w.to_ascii_lowercase().as_str()).is_some_and(|c| *c < BASIC) }
+    /// Từ Anh hay gặp mà mô hình cũng biết: tên nước ngoài (been, there), và the, vốn là một thứ vải hiếm ai nhắc tới
+    fn name(&self, low: &str) -> Option<u16> {
+        if low == "the" { return Some(self.m.word_id(low)); }
+        self.m.foreign.get(low).copied().filter(|_| self.m.en.get(low).is_some_and(|c| *c < COMMON))
+    }
     /// Ghi nhận thói quen gõ từ một từ đã khoá
     pub fn learn(&mut self, t: &Tok) {
         if t.lang != Lang::Vi || (t.ev.gh + t.ev.sh + t.ev.gt + t.ev.st) == 0 { return; }

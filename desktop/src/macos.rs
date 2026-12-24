@@ -82,6 +82,12 @@ unsafe fn string(s: &str) -> Ptr { let c = CString::new(s).unwrap_or_default(); 
 
 unsafe fn start(show: bool) {
     let pool = objc_autoreleasePoolPush();
+    // chỉ một bản được gõ: tắt bản Vilex khác, kể cả bản cũ nằm ở thư mục khác
+    let id = msg!(msg!(class(c"NSBundle"), c"mainBundle"), c"bundleIdentifier");
+    if !id.is_null() {
+        let all = msg!(class(c"NSRunningApplication"), c"runningApplicationsWithBundleIdentifier:", id => Ptr);
+        for i in 0..msg!(all, c"count") as usize { let a = msg!(all, c"objectAtIndex:", i => usize); if msg!(a, c"processIdentifier") as usize as u32 != std::process::id() { msg!(a, c"forceTerminate"); } }
+    }
     with(|_| ()); // nạp mô hình trước phím đầu tiên
     let app = msg!(class(c"NSApplication"), c"sharedApplication");
     msg!(app, c"setActivationPolicy:", 1 => isize); // chỉ nằm trên thanh trình đơn, không hiện ở Dock

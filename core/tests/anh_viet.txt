@@ -1,0 +1,128 @@
+# Đề gõ lẫn Anh Việt cho tests/many.rs. Dòng "tên = ..." là nhóm từ, cách nhau bằng dấu phẩy. Dòng khác là mẫu câu, {tên} được thay bằng một từ trong nhóm.
+# Mẫu ở mục [sửa] dùng để tìm lỗi. Mẫu ở mục [giữ] soạn sau khi sửa xong, chỉ để kiểm tra lại, đừng chỉnh Vilex theo từng câu trong đó.
+it = server, code, bug, database, frontend, backend, API, app, website, branch, commit, docker, container, script, laptop, router, cache, log, token, password, file, folder, link, domain, hosting, cloud, test case, module, package, library, framework, query, table, index, user, admin, account, email, plugin, sprint, ticket, source code, unit test, pull request, dashboard, cluster, node, queue, cookie, session, header, footer, button, form, layout, icon, font, theme, widget, class, function, array, string, loop, data, model, chatbot, prompt, version, patch, hotfix, demo, prototype, landing page, cron job, webhook, SQL, CSS, HTML, JavaScript, Python, React, GitHub
+lam = deploy, fix, debug, push, merge, review, test, build, release, refactor, update, upload, download, restart, install, setup, check, clone, run, scale, rollback, backup, import, export, scan, reset, sync, crash, block, search, filter, sort, copy, paste, edit, delete, format, print, call, train, fine-tune, host, crawl
+vp = meeting, deadline, report, slide, team, leader, manager, sales, marketing, budget, plan, project, task, KPI, feedback, email, schedule, client, customer, partner, brief, proposal, invoice, HR, workshop, training, intern, senior, junior, freelancer, startup, target, agenda, minutes, contact, profile, CV, offer, bonus, office, remote, overtime, event, sponsor, brand, content, designer, tester, developer, product owner, business plan, case study, template, checklist, timeline, roadmap
+vplam = book, confirm, cancel, join, share, send, present, follow, support, update, remind, approve, submit, assign, handle, check, note, forward, reply, call, chat, scan, sign, pitch, negotiate, onboard, outsource, brainstorm
+ban = size, voucher, freeship, combo, sneaker, jeans, hoodie, set, box, mẫu, outfit, blazer, crop top, sandal, son, serum, toner, mask, cushion, perfume, gift card, phone, case, sạc, headphone, smartwatch, tablet, mouse, keyboard, laptop, camera, console
+mxh = story, post, livestream, video, clip, comment, trend, idol, fan, meme, status, avatar, vlog, channel, podcast, playlist, album, reels, reaction, hashtag, content, group, page, poll, event, show, teaser, trailer, bias, drama, scandal, fandom, inbox, tin nhắn
+tt = ok, hot, cool, cute, sexy, fail, pro, chill, toxic, deep, smart, easy, hard, free, full, busy, happy, sad, lazy, crazy, strong, basic, trendy, vintage, online, offline, viral, fake, real, luxury, simple, fresh, healthy, random, funny, boring, stress, professional, classic, modern, minimal, premium, average
+game = rank, map, skin, boss, level, team, item, server, lag, solo, combo, mode, event, account, mic, clan, party, damage, tank, support, carry, jungle, buff, nerf, meta, patch, stream, gank, farm, quest, loot
+song = coffee, pizza, burger, party, gym, yoga, beer, homestay, resort, tour, taxi, sofa, cocktail, buffet, bar, pub, club, hotel, camping, picnic, trekking, brunch, sandwich, steak, salad, smoothie, matcha, cheese, ticket, voucher, booking, museum, cinema
+hang = Google, Facebook, Apple, Microsoft, Samsung, Amazon, Netflix, Spotify, YouTube, TikTok, Instagram, Zalo, Shopee, Grab, Telegram, Slack, Notion, Figma, Canva, Excel, Word, PowerPoint, Zoom, Teams, Tesla, Starbucks, Nike, Adidas, Uber, Discord, Steam
+cum = by the way, of course, thank you, good luck, no problem, see you later, let me check, in my opinion, for example, long time no see, take care, never mind, just do it, well done, happy birthday, so sorry, right now, step by step, face to face, end to end, last but not least, first come first served, work from home, make sense, out of stock, on the way, as soon as possible, best practice, open source, machine learning, deep learning, big data, real time, full time, part time, high level, low cost, user experience, customer service, supply chain, cash flow
+ten = Hương, Tuấn, Dũng, Lan, Phượng, Hải, Ngọc, Thảo, Đức, Quỳnh, Việt, Bảo, Khánh, Trâm, Nhật, Linh, Hiếu, Thủy, Sơn, Vân
+
+[sửa]
+tôi vừa {lam} {it} lên {it}
+anh {lam} giúp em cái {it} này với
+{it} bị lỗi rồi, để tôi {lam} lại
+ai {lam} {it} mà không báo thế
+hôm nay phải {lam} xong {it} trước năm giờ
+em chưa hiểu {it} này hoạt động thế nào
+{it} chạy chậm quá, chắc do {it}
+nhớ {lam} {it} trước khi {lam} nhé
+mình đang viết {it} bằng {hang}
+cái {it} cũ vẫn dùng {it} nên khó {lam}
+sao {lam} mãi mà {it} không được
+chị gửi {vp} cho {vp} chưa
+chiều nay có {vp} với {vp} lúc ba giờ
+em {vplam} {vp} rồi nhé anh
+{vp} tháng này chưa đạt, cả {vp} phải cố gắng
+nhờ bạn {vplam} giúp {vp} trước thứ sáu
+sếp bảo {vplam} lại {vp} vì sai số liệu
+{vp} mới của công ty rất {tt}
+để mình {vplam} với {vp} rồi trả lời bạn
+{ten} đã {vplam} {vp} cho khách chưa
+shop còn {ban} này không ạ
+{ban} này {tt} quá, giá bao nhiêu vậy shop
+mình muốn đổi {ban} khác được không
+đơn trên hai trăm nghìn được {ban} đúng không
+hôm nay sale {ban}, giảm một nửa
+{mxh} này {tt} thật sự
+em vừa đăng {mxh} lên {hang}
+xem {mxh} của chị mà cười đau bụng
+cái {mxh} đó {tt} lắm, ai cũng {mxh}
+đừng {mxh} linh tinh nữa, người ta {mxh} cho đấy
+tối nay chơi {game} không mọi người
+{game} mới này {tt} quá trời
+team mình thiếu {game} nên thua
+đang leo {game} thì bị {game}
+cuối tuần đi {song} với tụi mình không
+quán {song} gần nhà em rất {tt}
+sáng uống {song}, tối đi {song}
+nhìn {tt} vậy thôi chứ không {tt} đâu
+bạn ấy sống rất {tt}, ai cũng quý
+trông hơi {tt} nhưng mà vẫn thích
+mở {hang} lên rồi {lam} giúp tôi
+tài khoản {hang} của tôi bị khóa
+{hang} vừa ra {it} mới
+{cum}, mai em nghỉ nhé
+{cum} nha mọi người
+em thấy cái đó {cum} hơn
+anh {ten} ơi, {cum} giúp em
+công ty mình đang theo hướng {cum}
+
+để em {lam} thử {it} xem sao
+{it} hôm qua ai {lam} vậy mọi người
+chỗ này cần thêm {it} chứ không phải {it}
+khách hàng kêu {it} không vào được
+tôi không {lam} được {it} trên máy này
+xong {it} thì {lam} luôn {it} đi
+lỗi do {it}, không phải do người dùng
+viết {it} kiểu này khó {lam} lắm
+mai {ten} sẽ {lam} {it} cho dự án
+đã {lam} nhưng {it} vẫn như cũ
+{vp} đâu rồi, gửi lại cho tôi
+bên {vp} yêu cầu {vplam} gấp
+tuần sau em nghỉ nên nhờ chị {vplam} {vp}
+cần một {vp} có kinh nghiệm hai năm
+{vp} dài quá, rút ngắn lại đi
+chúng ta sẽ {vplam} {vp} vào thứ hai
+lương {vp} bên đó cao không
+nhà mình đặt {ban} màu đen nhé
+{ban} giao tới bị hỏng, đổi giúp mình
+có {ban} nào {tt} hơn không ạ
+hết {ban} rồi, bạn chờ hàng mới nha
+lâu rồi không thấy {mxh} mới của anh ấy
+{mxh} hôm qua được mười nghìn lượt xem
+theo dõi {hang} để xem {mxh} nhé
+buồn ngủ mà vẫn cố xem {mxh}
+thằng bạn tôi chơi {game} {tt} lắm
+nâng {game} xong đánh yếu hẳn
+hôm nay {game} đông người quá
+ăn {song} ở đâu ngon vậy
+đặt {song} trước hai ngày cho rẻ
+phòng {song} mới mở, vào thử xem
+phong cách này khá {tt} và dễ mặc
+học {hang} có khó không anh
+{hang} tăng giá từ tháng sau
+thôi {cum}, gặp lại sau
+mình nghĩ {cum} là quan trọng nhất
+nói chung là {cum} đó bạn
+chị {ten} bảo {cum} rồi
+
+[giữ]
+anh cho em xin {vp} của {hang} với
+cái {it} đó mình {lam} từ tuần trước rồi
+nó cứ báo lỗi {it} hoài à
+hai đứa mình cùng {lam} {it} nhé
+trời ơi {it} lại chết nữa rồi
+bạn nào rành {hang} chỉ mình {lam} với
+từ mai mọi {vp} đều phải qua {vp} duyệt
+gửi {vp} cho bên {vp} xem trước đã
+em xin phép không {vplam} được vì bận {vp}
+hợp đồng này cần {vplam} trong hôm nay
+{ban} đẹp mà rẻ, đáng mua lắm
+cho em hỏi {ban} có bảo hành không
+mới mua {ban} mà đã {tt} rồi
+{mxh} của cô ấy lúc nào cũng {tt}
+tắt {mxh} đi ngủ thôi, khuya rồi
+thua ba {game} liên tiếp nên nghỉ
+đổi {game} khác cho đỡ chán
+đi {song} thì nhớ rủ {ten} nữa nha
+con bé nhà tôi thích {song} lắm
+dạo này thấy hơi {tt} vì nhiều việc quá
+giao diện {hang} mới trông {tt} hơn trước
+{cum}, anh cứ làm theo ý anh đi
+bố mẹ mình không hiểu {cum} là gì

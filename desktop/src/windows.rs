@@ -39,6 +39,7 @@ extern "system" {
     fn PostMessageW(h: Ptr, m: u32, w: usize, l: isize) -> i32;
     fn FindWindowW(class: *const u16, name: *const u16) -> Ptr;
     fn PostQuitMessage(code: i32);
+    fn PostThreadMessageW(thread: u32, m: u32, w: usize, l: isize) -> i32;
     fn RegisterWindowMessageW(s: *const u16) -> u32;
     fn CreateIcon(inst: Ptr, w: i32, h: i32, planes: u8, bpp: u8, and: *const u8, xor: *const u8) -> Ptr;
     fn DestroyIcon(i: Ptr) -> i32;
@@ -54,7 +55,7 @@ extern "system" {
 #[link(name = "shell32")] extern "system" { fn Shell_NotifyIconW(op: u32, d: *const NotifyIcon) -> i32; }
 #[link(name = "kernel32")]
 extern "system" { fn GetModuleHandleW(n: *const u16) -> Ptr; fn CreateMutexW(a: Ptr, own: i32, n: *const u16) -> Ptr; fn GetLastError() -> u32;
-    fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Ptr; fn CloseHandle(h: Ptr) -> i32; fn QueryFullProcessImageNameW(p: Ptr, flags: u32, buf: *mut u16, n: *mut u32) -> i32; }
+    fn WaitForSingleObject(h: Ptr, ms: u32) -> u32; fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Ptr; fn CloseHandle(h: Ptr) -> i32; fn QueryFullProcessImageNameW(p: Ptr, flags: u32, buf: *mut u16, n: *mut u32) -> i32; }
 #[link(name = "advapi32")]
 extern "system" {
     fn RegSetKeyValueW(k: usize, sub: *const u16, name: *const u16, kind: u32, data: *const u16, n: u32) -> i32;
@@ -89,7 +90,8 @@ fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
 pub fn run(arg: Option<&str>) { unsafe { start(arg != Some("--an")) } }
 unsafe fn start(show: bool) {
     CreateMutexW(null_mut(), 0, wide("vilex-mot-ban").as_ptr());
-    if GetLastError() == 183 { return ui::run(); } // đã có một bản đang chạy: chỉ mở cửa sổ
+    // đã có một bản đang chạy: cùng tệp thì chỉ mở cửa sổ, khác tệp thì đó là bản cũ, tắt nó để bản này gõ thay
+    if GetLastError() == 183 && !take_over() { return ui::run(); }
     with(|_| ()); // nạp mô hình trước phím đầu tiên
     let (inst, class) = (GetModuleHandleW(null()), wide("Vilex"));
     RegisterClassW(&WndClass { style: 0, proc: on_message, cls_extra: 0, wnd_extra: 0, inst, icon: null_mut(), cursor: null_mut(), brush: null_mut(), menu: null(), name: class.as_ptr() });
@@ -104,6 +106,18 @@ unsafe fn start(show: bool) {
     let mut m: Msg = zeroed();
     while GetMessageW(&mut m, null_mut(), 0, 0) > 0 { DispatchMessageW(&m); }
     with(App::save_words); tray(2);
+}
+
+/// Tắt bản Vilex chạy từ tệp khác. false: không có bản nào khác, hoặc không tắt được
+unsafe fn take_over() -> bool {
+    let h = FindWindowW(wide("Vilex").as_ptr(), null()); if h.is_null() { return false; }
+    let mut pid = 0; let thread = GetWindowThreadProcessId(h, &mut pid);
+    let (old, mine) = (path(pid), path(std::process::id())); if old.is_empty() || old.eq_ignore_ascii_case(&mine) { return false; }
+    let p = OpenProcess(0x10_0000, 0, pid); if p.is_null() { return false; }
+    PostThreadMessageW(thread, 0x12, 0, 0); // WM_QUIT: bản cũ lưu từ đã học rồi tự thoát
+    let gone = WaitForSingleObject(p, 3000) == 0; CloseHandle(p);
+    if gone && login() == Some(true) { set_login(true); } // mở cùng máy cũng phải là bản này
+    gone
 }
 
 // ---- bàn phím
@@ -146,8 +160,8 @@ unsafe fn key(k: &KeyEvent, down: bool) -> bool {
     true
 }
 /// Đường dẫn tệp chạy của cửa sổ này. Rỗng nếu không xem được
-unsafe fn program(front: Ptr) -> String {
-    let mut pid = 0; GetWindowThreadProcessId(front, &mut pid);
+unsafe fn program(front: Ptr) -> String { let mut pid = 0; GetWindowThreadProcessId(front, &mut pid); path(pid) }
+unsafe fn path(pid: u32) -> String {
     let p = OpenProcess(0x1000, 0, pid); if p.is_null() { return String::new(); }
     let (mut buf, mut n) = ([0u16; 1024], 1024);
     if QueryFullProcessImageNameW(p, 0, buf.as_mut_ptr(), &mut n) == 0 { n = 0; }

@@ -62,7 +62,7 @@ mod tests {
     use super::*;
     #[test]
     fn versions() {
-        for (a, b) in [("0.2.0", "0.1.9"), ("0.10.0", "0.9.0"), ("0.1.0", "0.1.0-alpha"), ("0.1.0-beta", "0.1.0-alpha"), ("0.1.1-alpha", "0.1.0")] { assert!(newer(a, b), "{a} {b}"); assert!(!newer(b, a), "{b} {a}"); }
+        for (a, b) in [("0.2.0", "0.1.9"), ("0.10.0", "0.9.0"), ("0.1.0", "0.1.0-alpha"), ("0.1.0-alpha.2", "0.1.0-alpha"), ("0.1.0-beta", "0.1.0-alpha"), ("0.1.1-alpha", "0.1.0")] { assert!(newer(a, b), "{a} {b}"); assert!(!newer(b, a), "{b} {a}"); }
         assert!(!newer("0.1.0-alpha", "0.1.0-alpha")); assert!(!newer("lạ", "0.1.0"));
         assert_eq!(tag("https://github.com/chuongmep/vilex/releases/tag/v0.2.0").as_deref(), Some("0.2.0"));
         assert_eq!(tag("https://github.com/chuongmep/vilex/releases"), None);

@@ -44,3 +44,27 @@ Tập test cũ:  Telex 99,72  VNI 99,69  bỏ mũ 94,97  không dấu 76,27  tr�
 Tập test mới: Telex 99,75  VNI 99,79  bỏ mũ 95,11  không dấu 77,62  trộn kiểu 90,08
 Tập dev cũ:   Telex 99,68  VNI 99,71  bỏ mũ 95,09  không dấu 76,48  trộn kiểu 89,32
 Tập dev mới:  Telex 99,73  VNI 99,84  bỏ mũ 95,23  không dấu 77,87  trộn kiểu 89,85
+
+
+Vòng hai, bản 0.1.0-alpha.2
+
+tổng: sai 37 trên 93008
+Anh Việt, mẫu để sửa, Telex cuối từ: câu sai 28 trên 4752, từ sai 28 trên 34996
+Anh Việt, mẫu để sửa, Telex giữa từ: câu sai 27 trên 4786, từ sai 27 trên 35250
+Anh Việt, mẫu để sửa, VNI: câu sai 16 trên 4765, từ sai 16 trên 35051
+Anh Việt, mẫu giữ kín, Telex cuối từ: câu sai 16 trên 1253, từ sai 16 trên 9932
+Anh Việt, mẫu giữ kín, Telex giữa từ: câu sai 7 trên 1252, từ sai 7 trên 9920
+Anh Việt, mẫu giữ kín, VNI: câu sai 4 trên 1250, từ sai 4 trên 9932
+Anh Việt: tổng câu sai 98 trên 18058
+Cấp 1, cụm từ: câu sai 0 trên 2475, từ sai 0 trên 5646, đúng 100.00%
+Cấp 2, câu tiếng Việt: câu sai 12 trên 3600, từ sai 12 trên 43056, đúng 99.97%
+Cấp 3, câu tiếng Việt ghép: câu sai 2 trên 14000, từ sai 2 trên 136977, đúng 100.00%
+Cấp 4, câu tiếng Anh: câu sai 0 trên 9228, từ sai 0 trên 100478, đúng 100.00%
+Cấp 5, câu trộn Anh Việt: câu sai 98 trên 19498, từ sai 98 trên 149697, đúng 99.93%
+Cấp 6, đoạn văn hai thứ tiếng: câu sai 6 trên 5500, từ sai 6 trên 177146, đúng 100.00%
+Cấp 7, gõ nhầm rồi sửa giữa đoạn: câu sai 8 trên 5500, từ sai 8 trên 176474, đúng 100.00%
+Theo cấp: 59801 ca, câu sai 126, từ đúng 99.984%
+
+Tin nhắn thật ViLexNorm, đúng theo từ
+Tập test: Telex 99,79  VNI 99,85  bỏ mũ 95,07  không dấu 77,69  trộn kiểu 90,22
+Tập dev:  Telex 99,83  VNI 99,93  bỏ mũ 95,26  không dấu 77,98  trộn kiểu 89,99

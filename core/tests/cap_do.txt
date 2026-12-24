@@ -1,0 +1,111 @@
+# Đề theo cấp độ cho tests/many.rs, tự soạn. "tên = ..." là nhóm từ, {tên} trong mẫu câu được thay bằng một từ trong nhóm.
+ai = tôi, em, anh, chị, mẹ, bố, ông bà, cô giáo, bạn tôi, mọi người, chúng tôi, chúng ta, anh ấy, cô ấy, họ, thầy, con gái, con trai, vợ chồng tôi, bác sĩ, kỹ sư, người dân, học sinh, nhân viên, khách hàng, giám đốc, hàng xóm, đồng nghiệp, bà ngoại, em trai
+khi = hôm nay, hôm qua, ngày mai, sáng nay, chiều nay, tối qua, tuần trước, tháng sau, năm ngoái, cuối tuần, mùa hè, mùa đông, lúc nãy, buổi trưa, thứ hai, chủ nhật, nửa đêm, dạo này, trước đây, sau giờ học
+lam = đi làm, nấu cơm, học bài, đọc sách, xem phim, nghe nhạc, chơi bóng đá, dọn nhà, giặt quần áo, trồng cây, viết thư, vẽ tranh, chụp ảnh, tập thể dục, mua sắm, uống trà, ăn phở, ngủ trưa, chạy bộ, sửa xe, nói chuyện điện thoại, trả lời tin nhắn, làm bài tập, đưa con đi học, đi chợ, câu cá, tưới rau, lái xe, họp với khách hàng, chuẩn bị tài liệu, kiểm tra hợp đồng, thanh toán hóa đơn, gửi báo cáo, tuyển dụng nhân viên, nghiên cứu thị trường, bảo vệ luận văn
+o = ở nhà, ở trường, ở công ty, trong bếp, ngoài vườn, trên xe buýt, dưới gốc cây, gần bờ sông, tại Hà Nội, tại Đà Nẵng, ở Huế, ở Cần Thơ, trong thư viện, ngoài đường, bên cạnh cửa sổ, ở quê, trong bệnh viện, tại sân bay, ở Quảng Ngãi, ở Đắk Lắk
+sao = rất vui vẻ, khá mệt mỏi, thật cẩn thận, hơi vội vàng, vô cùng chăm chỉ, không được tốt lắm, nhanh chóng, chậm rãi, lặng lẽ, ồn ào, đúng giờ, một mình, cùng nhau, hết sức nghiêm túc, chưa quen, xong hết rồi
+vat = cái bàn, chiếc điện thoại, quyển vở, bức tranh, cây bút, đôi giày, chiếc áo khoác, căn hộ, máy giặt, tủ lạnh, con mèo, ly cà phê, bát canh chua, tấm thiệp, chiếc xe đạp, bó hoa, cuốn tiểu thuyết, chìa khóa, cặp kính, ví tiền
+kieu = màu xanh, màu đỏ, rất đẹp, hơi cũ, đắt quá, rẻ bất ngờ, bị hỏng, còn mới, khó tìm, nhỏ xíu, to đùng, sạch sẽ, nặng trĩu, bền chắc, độc đáo
+en_who = the manager, my friend, our team, the teacher, a customer, your brother, the doctor, this company, everyone, the student, his boss, the driver, a new employee, the government, my family, the engineer
+en_do = wants to finish, needs to check, will prepare, has already sent, is looking for, forgot about, decided to change, cannot find, is working on, should improve, talked about, agreed with, would like to buy, tried to fix, is waiting for, asked me about
+en_what = the final report, a better solution, the wrong address, a cheap hotel, the new product, some important documents, the weekly meeting, a different color, the monthly budget, the last question, another example, the main idea, the holiday plan, a simple answer, the first chapter, the old computer
+en_when = this morning, last night, before lunch, after the weekend, next month, two days ago, every Friday, at the moment, in the afternoon, as soon as possible, by the end of the year, without any help, for the first time, because of the rain, in the office, on the phone
+
+[cụm]
+gia đình, đất nước, học tập, công việc, sức khỏe, thời tiết, môi trường, kinh tế, chính trị, văn hóa, lịch sử, địa lý, toán học, vật lý, hóa học, sinh viên, giáo viên, bệnh nhân, thuốc men, đường phố, nông thôn, thành thị, biển đảo, núi rừng, sông suối, mưa bão, nắng nóng, gió mùa, lũ lụt, hạn hán, động đất, tình yêu, hạnh phúc, buồn bã, giận dữ, lo lắng, sợ hãi, ngạc nhiên, tự hào, xấu hổ, thông minh, chăm chỉ, lười biếng, khiêm tốn, kiêu ngạo, dũng cảm, hèn nhát, trung thực, gian dối, khuỷu tay, khúc khuỷu, ngoằn ngoèo, khuếch trương, huênh hoang, loắt choắt, nguệch ngoạc, quạnh quẽ, xuề xòa, tuềnh toàng, ngoan ngoãn, nghiêng ngả, chuếnh choáng, khoảnh khắc, quyển truyện, chuyển khoản, ngân hàng, chứng khoán, bất động sản, xuất khẩu, nhập khẩu, thuế thu nhập, bảo hiểm xã hội, hợp đồng lao động, quyết định, nghị quyết, thông tư, công văn, biên bản, giấy phép, quyền sở hữu, trí tuệ nhân tạo, học máy, dữ liệu lớn, an ninh mạng, phần mềm, phần cứng, cơ sở dữ liệu, giao diện, người dùng, trải nghiệm, thuật toán, mạng nơ ron, xử lý ngôn ngữ, bánh mì, bún chả, phở bò, gỏi cuốn, nước mắm, cà phê sữa đá, chè đậu xanh, xôi gấc, bánh chưng, giò lụa, thịt kho tàu, cá kho tộ, rau muống xào tỏi, canh rau ngót, Nguyễn Văn Vĩnh, Trần Thị Hạnh, Phạm Quỳnh, Huỳnh Thúc Kháng, Võ Nguyên Giáp, Hồ Xuân Hương, Đoàn Thị Điểm, Lê Quý Đôn, Quảng Ninh, Thừa Thiên Huế, Bà Rịa Vũng Tàu, Buôn Ma Thuột, Phú Quốc, Khánh Hòa, Thái Nguyên, Lạng Sơn, Điện Biên Phủ, Sóc Trăng, Bạc Liêu, Kiên Giang
+
+[câu]
+trời hôm nay đẹp quá nên cả nhà ra công viên chơi
+con mèo nhà hàng xóm cứ kêu suốt đêm làm tôi mất ngủ
+đường Nguyễn Văn Vĩnh đang sửa nên anh phải đi vòng
+nếu trời không mưa thì chiều nay chúng ta sẽ đi đá bóng
+em đã học tiếng Việt được hai năm nhưng phát âm vẫn chưa chuẩn
+bác sĩ dặn phải uống thuốc đúng giờ và ngủ đủ giấc
+giá xăng tăng khiến nhiều người chuyển sang đi xe buýt
+hội đồng quản trị vừa thông qua kế hoạch tài chính quý ba
+bên bán có trách nhiệm giao hàng đúng thời hạn ghi trong hợp đồng
+quyền và nghĩa vụ của các bên được quy định tại điều năm
+các nhà khoa học vừa công bố kết quả nghiên cứu về biến đổi khí hậu
+đứa bé khóc òa lên khi thấy mẹ bước vào
+ông cụ chống gậy bước chậm rãi trên con đường làng khúc khuỷu
+tiếng ve kêu râm ran báo hiệu mùa hè đã đến
+cô ấy nguệch ngoạc vài chữ rồi vội vã chạy ra ngoài
+học phí năm nay tăng gấp rưỡi so với năm ngoái
+thuật toán này giúp giảm thời gian xử lý xuống còn một nửa
+hệ thống tự động khởi động lại khi phát hiện sự cố
+người dùng có thể đăng nhập bằng số điện thoại hoặc thư điện tử
+chúng tôi xin lỗi vì sự bất tiện này và sẽ khắc phục sớm nhất
+trăm năm trong cõi người ta chữ tài chữ mệnh khéo là ghét nhau
+công cha như núi Thái Sơn nghĩa mẹ như nước trong nguồn chảy ra
+ăn quả nhớ kẻ trồng cây
+gần mực thì đen gần đèn thì sáng
+một cây làm chẳng nên non ba cây chụm lại nên hòn núi cao
+đừng quên tắt bếp và khóa cửa trước khi ra khỏi nhà
+quý khách vui lòng xếp hàng và giữ trật tự
+tổng doanh thu sáu tháng đầu năm đạt mức kỷ lục
+bệnh nhân được chuyển lên tuyến trên trong tình trạng nguy kịch
+cảnh sát giao thông đã xử phạt hơn một nghìn trường hợp vi phạm
+đội tuyển Việt Nam giành chiến thắng nhờ bàn thắng ở phút cuối
+chị bán hàng cười tươi rồi gói thêm cho tôi mấy quả ổi
+căn phòng nhỏ xíu nhưng ngăn nắp và thoáng mát
+tôi thích nghe tiếng mưa rơi trên mái tôn vào ban đêm
+những chiếc thuyền thúng dập dềnh trên mặt biển lúc hoàng hôn
+điều quan trọng nhất là giữ bình tĩnh và suy nghĩ thấu đáo
+thưa quý vị và các bạn, sau đây là bản tin thời tiết
+vui lòng kiểm tra kỹ thông tin trước khi chuyển khoản
+lớp chúng mình sẽ tổ chức liên hoan vào tối thứ bảy
+muốn giỏi thì phải luyện tập mỗi ngày
+anh kỹ sư trẻ thiết kế cây cầu bắc qua sông Hàn
+em bé đang tập đi, thỉnh thoảng lại ngã nhưng không khóc
+nhiều doanh nghiệp vừa và nhỏ gặp khó khăn về nguồn vốn
+quán phở đầu ngõ mở cửa từ năm giờ sáng
+mẹ dặn đi đường cẩn thận, đến nơi thì gọi về
+chiếc áo dài trắng thướt tha trong gió
+việc bảo tồn di sản văn hóa cần sự chung tay của cả cộng đồng
+kính gửi ban giám hiệu nhà trường
+trân trọng cảm ơn sự quan tâm và hỗ trợ của quý công ty
+đề nghị các phòng ban nộp báo cáo trước ngày ba mươi
+
+[anh]
+we should talk about the project before the end of the week
+the weather is really nice today so let us go outside
+could you please send me the latest version of the document
+she has been working here for more than ten years
+I do not think that is a good idea at all
+there are too many people waiting in front of the store
+he was late because his car broke down on the highway
+the children were playing in the garden when it started to rain
+our main goal is to make the system faster and easier to use
+if you have any questions feel free to contact me at any time
+this function returns an error when the input is empty
+most users never change the default settings
+the price includes breakfast and free parking
+I would rather stay home and read a book tonight
+they moved to a bigger house near the beach last summer
+please read the instructions carefully before you begin
+the results show a clear difference between the two groups
+it takes about half an hour to get there by bus
+he asked whether the door was open or not
+we need more time to test every part of the program
+
+[câu trộn]
+code này chạy local thì ổn mà lên server lại lỗi
+team mình vừa release version mới, mọi người update app nhé
+chị ơi cho em xin link meeting chiều nay với
+bug này khó reproduce lắm, phải xem log mới biết
+khách hàng feedback là trang login load quá chậm
+anh review giúp em cái pull request trước giờ nghỉ trưa
+hôm nay deadline mà slide vẫn chưa xong
+mình nghĩ nên refactor lại module này cho dễ test
+sếp muốn có demo trước thứ sáu để show cho partner
+cuối tuần này có event ở quận một, ai đi thì join group
+nhớ backup database trước khi chạy script
+em mới học Python được ba tháng, đang làm project đầu tiên
+cái laptop này pin yếu quá, chắc phải mua cái mới
+bạn check mail chưa, HR gửi offer rồi đó
+tối nay livestream lúc tám giờ, cả nhà nhớ vào xem
+thuê server trên cloud thì đỡ phải lo phần cứng
+content tuần này nên tập trung vào video ngắn
+model này train mất hai ngày mà accuracy vẫn thấp
+startup của bạn tôi vừa gọi vốn thành công
+em apply vào vị trí business analyst nhưng chưa thấy reply
