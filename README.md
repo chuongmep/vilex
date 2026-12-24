@@ -34,7 +34,7 @@ python3 -m http.server 8000 --directory page
 | cai.sh, cai.ps1 | Bộ cài một dòng lệnh |
 | model | ship.bin (mô hình 4 MB), vilex_core.wasm (lõi đã build), nhat-loi-cu.wasm (lõi tiếng Nhật và các kiểu gõ cũ để so) |
 | docs | So sánh, mô hình và bản nghiên cứu |
-| page | Trang gõ thử. go.js chỉ là cầu nối tới lõi Rust, app.js lo phần giao diện. Các tệp .txt là base64 của mô hình và wasm |
+| page | Trang gõ thử. go.js chỉ là cầu nối tới lõi Rust, app.js lo phần giao diện, en.js là bản tiếng Anh. Các tệp .txt là base64 của mô hình và wasm |
 | tests | Kiểm tra trang web bằng Node. Kiểm tra lớp gõ nằm ở core/tests |
 | results | Kết quả đo trên văn bản giữ riêng |
 

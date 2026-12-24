@@ -7,6 +7,7 @@ const w=d.window,$=i=>w.document.getElementById(i),ta=$('ta');for(let i=0;i<60&&
 console.log('mo dau:',ta.value,'|',$('old').textContent);
 const ev=(t,type,data)=>{const e=new w.InputEvent('beforeinput',{inputType:type,data,cancelable:true,bubbles:true});t.dispatchEvent(e);return e.defaultPrevented};
 const go=(t,s)=>{for(const c of s)ev(t,c==='\n'?'insertLineBreak':'insertText',c)};const shift=t=>{t.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Shift',bubbles:true}));t.dispatchEvent(new w.KeyboardEvent('keyup',{key:'Shift',bubbles:true}))};
+$('clr').click();go(ta,'bij tes ');console.log('tes sau cau mau:',ta.value.trim()==='bị té'?'dung':'SAI '+ta.value);
 $('clr').click();go(ta,'mix ddoof uoongs, sex ');console.log(ta.value,'|',$('tell').textContent,[...$('alt').children].map(b=>b.textContent).join('/'));shift(ta);console.log('shift ->',ta.value,$('note').textContent);
 $('alt').children[0]?.click();console.log('bam goi y ->',ta.value);ev(ta,'deleteContentBackward');ev(ta,'deleteContentBackward');console.log('xoa 2 ->',JSON.stringify(ta.value));$('und').click();console.log('hoan tac ->',ta.value);
 for(const b of w.document.querySelectorAll('.ex button')){b.click();console.log(b.firstChild.textContent,'=>',ta.value.trim(),'| can:',b.lastChild.textContent)}
