@@ -54,7 +54,7 @@ GO_TEST=/duong/dan/van-ban-do/ node go_thu.mjs
 NODE_DIR=/thu-muc-co-jsdom node trang.mjs
 ```
 
-core/tests/typing.rs có 81 ca khó, hiện đúng 74. Bảy ca còn sai được ghi tên trong bài kiểm tra, không che. Dùng cargo test thường, vì cargo test --release lỗi liên kết khi bật LTO cùng cdylib.
+core/tests/typing.rs có 81 ca khó, hiện đúng 75. Sáu ca còn sai được ghi tên trong bài kiểm tra, không che. Dùng cargo test thường, vì cargo test --release lỗi liên kết khi bật LTO cùng cdylib.
 
 Văn bản để đo và để huấn luyện không nằm trong repo vì giấy phép riêng của từng nguồn.
 

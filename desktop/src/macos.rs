@@ -219,8 +219,8 @@ pub fn window(url: &str, (w, h): (u32, u32)) { unsafe {
     let app = msg!(class(c"NSApplication"), c"sharedApplication");
     msg!(app, c"setActivationPolicy:", 1 => isize);
     let r = Rect { x: 0.0, y: 0.0, w: w as f64, h: h as f64 };
-    // có tiêu đề, đóng, thu xuống, kéo giãn
-    let win = msg!(msg!(class(c"NSWindow"), c"alloc"), c"initWithContentRect:styleMask:backing:defer:", r => Rect, 15 => usize, 2 => usize, 0 => i8);
+    // có tiêu đề, đóng, thu xuống. Không cho kéo giãn hay phóng to, vì chỉ có hai cỡ cố định
+    let win = msg!(msg!(class(c"NSWindow"), c"alloc"), c"initWithContentRect:styleMask:backing:defer:", r => Rect, 7 => usize, 2 => usize, 0 => i8);
     msg!(win, c"setTitle:", string("Vilex") => Ptr); msg!(win, c"setReleasedWhenClosed:", 0 => i8);
     let web = msg!(msg!(class(c"WKWebView"), c"alloc"), c"initWithFrame:", r => Rect);
     msg!(web, c"loadRequest:", msg!(class(c"NSURLRequest"), c"requestWithURL:", msg!(class(c"NSURL"), c"URLWithString:", string(url) => Ptr) => Ptr) => Ptr);
@@ -236,7 +236,7 @@ pub fn window(url: &str, (w, h): (u32, u32)) { unsafe {
 unsafe extern "C" fn on_close(_: Ptr, _: Ptr, _: Ptr) { std::process::exit(0) }
 unsafe extern "C" fn on_window_timer(_: Ptr, _: Ptr) {
     if CLOSE.load(Relaxed) { std::process::exit(0) }
-    if RESIZE.swap(false, Relaxed) { let (w, h) = ui::size(WIDE.load(Relaxed)); msg!(BUTTON.get(), c"setContentSize:", Size { w: w as f64, h: h as f64 } => Size); }
+    if RESIZE.swap(false, Relaxed) { let (w, h) = ui::size(WIDE.load(Relaxed)); msg!(BUTTON.get(), c"setContentSize:", Size { w: w as f64, h: h as f64 } => Size); msg!(BUTTON.get(), c"center"); }
 }
 
 // ---- mở cùng máy

@@ -56,7 +56,7 @@ const EN = {
   'Từ Việt bị hiểu thành tiếng Anh': 'Vietnamese words read as English', 'Khoảng 0,17% số từ Việt trong tin nhắn ra sai khi gõ đủ dấu.': 'About 0.17% of Vietnamese words in chat messages come out wrong when all marks are typed.',
   'Xoá lùi rồi gõ tiếp thì hỏng': 'Typing after backspace breaks the word', 'Xoá theo chữ đang thấy, phím cũ của chữ đó cũng bị quên.': 'Backspace removes the letter you see, and its old keys are forgotten too.',
   'Gõ tắt và tiếng lóng': 'Shortcuts and slang', 'ko, dc, vkl giữ nguyên. khphá chưa gõ được, và chưa có bảng gõ tắt.': 'ko, dc and vkl stay as typed. khphá cannot be typed yet, and there is no shortcut table.',
-  'Mã, đường dẫn bị thêm dấu': 'Marks added to code and paths', 'Đúng 17 trên 18 ca khó. max-width bị đổi thành mã-width.': '17 of 18 hard cases are right. max-width is changed to mã-width.',
+  'Mã, đường dẫn bị thêm dấu': 'Marks added to code and paths', 'Đúng cả 18 ca khó đã thử.': 'All 18 hard cases tried are right.',
   'Chữ nước ngoài có dấu (Suárez)': 'Foreign words with accents (Suárez)', 'Chưa có cách gõ.': 'No way to type them yet.',
   'Ô địa chỉ trình duyệt nhân đôi chữ': 'Browser address bars double letters', 'Do trình duyệt tự điền. Bản cài phải xử lý riêng từng trình duyệt.': 'Caused by autofill. The installed app must handle each browser separately.',
   'Terminal và công cụ AI rối chữ': 'Garbled text in terminals and AI tools', 'Bản cài chỉ nên đưa ra chữ đã xong, không xoá rồi gõ lại.': 'The installed app should send only finished text instead of deleting and retyping.',

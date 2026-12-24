@@ -5,7 +5,7 @@ Dự án có hai loại tệp trong model: dữ liệu đã huấn luyện (ship
 | Tệp | Là gì | Từ đâu ra | Ai dùng | Tạo lại được không |
 | --- | --- | --- | --- | --- |
 | ship.bin (4 MB) | Mô hình đoán chữ | Huấn luyện bằng core/src/bin/train.rs | Desktop và trang web | Được nếu có dữ liệu, nhưng có thể không giống hệt |
-| vilex_core.wasm (219 KB) | Lõi gõ cho trình duyệt | Build từ thư mục core | Trang web và tests | Được, bản build lại giống từng byte |
+| vilex_core.wasm (224 KB) | Lõi gõ cho trình duyệt | Build từ thư mục core | Trang web và tests | Được, bản build lại giống từng byte |
 | nhat-loi-cu.wasm (230 KB) | Lõi của bản thử trước, có tiếng Nhật, Gõ Tâm và Gõ Kết | Build từ mã Rust cũ | Gõ tiếng Nhật trên trang web, và tests/ung_vien.mjs | Chưa, mã nguồn cũ không có trong repo |
 
 Trang web không đọc thẳng thư mục model mà đọc bản base64 trong page:

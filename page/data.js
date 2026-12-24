@@ -52,7 +52,7 @@ const VAN_DE = [
   ['Từ Việt bị hiểu thành tiếng Anh', B, 'Khoảng 0,17% số từ Việt trong tin nhắn ra sai khi gõ đủ dấu.'],
   ['Xoá lùi rồi gõ tiếp thì hỏng', X, 'Xoá theo chữ đang thấy, phím cũ của chữ đó cũng bị quên.'],
   ['Gõ tắt và tiếng lóng', B, 'ko, dc, vkl giữ nguyên. khphá chưa gõ được, và chưa có bảng gõ tắt.'],
-  ['Mã, đường dẫn bị thêm dấu', B, 'Đúng 17 trên 18 ca khó. max-width bị đổi thành mã-width.'],
+  ['Mã, đường dẫn bị thêm dấu', B, 'Đúng cả 18 ca khó đã thử.'],
   ['Chữ nước ngoài có dấu (Suárez)', C, 'Chưa có cách gõ.'],
   ['Ô địa chỉ trình duyệt nhân đôi chữ', C, 'Do trình duyệt tự điền. Bản cài phải xử lý riêng từng trình duyệt.'],
   ['Terminal và công cụ AI rối chữ', C, 'Bản cài chỉ nên đưa ra chữ đã xong, không xoá rồi gõ lại.'],

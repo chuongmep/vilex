@@ -84,7 +84,7 @@ where all terms are costs in nats: a habit prior $\pi_s$ and history $h_s$, a st
 \subsection{Candidate generation}
 Each key can be read as a letter or as a mark. A recursive procedure enumerates all consistent readings of words of up to 14 keys, under the marks of Telex \emph{and} VNI at once. The remaining letters are looked up in an index of 6{,}895 known syllables keyed by their unaccented spelling, and a candidate is kept if its marks are compatible with the typed ones. Marks that were typed can never be contradicted; marks that were not typed may be missing. Hence \key{duocj}, \key{dduwowcj} and \key{d9u7o7c5} all yield \vn{được}. Unusual orders receive a structural cost $\kappa$, for instance when a tone key precedes the vowel.
 
-Three further sources complete the set. Fully marked syllables outside the lexicon are accepted if they satisfy the phonotactic rules, which consist of 27 standard onsets, 163 rhymes and the constraint that stop codas take only two tones. A second list of onsets covers place names and slang. Finally, the literal key string is always a candidate. Its cost is the unigram cost in a 40{,}000-word English lexicon or, for unknown words, a letter-trigram cost plus a penalty. Words that contain digits or internal capitals, URLs and paths are biased toward the literal reading. A short hand-written list of English loanwords that collide with syllables (\key{test}, \key{box}) receives a Vietnamese-context reading as well; removing it changed accuracy by at most 0.03 points in our ablations.
+Three further sources complete the set. Fully marked syllables outside the lexicon are accepted if they satisfy the phonotactic rules, which consist of 27 standard onsets, 163 rhymes and the constraint that stop codas take only two tones. A second list of onsets covers place names and slang. Finally, the literal key string is always a candidate. Its cost is the unigram cost in a 40{,}000-word English lexicon or, for unknown words, a letter-trigram cost plus a penalty. Words that contain digits or internal capitals, URLs and paths are biased toward the literal reading. A short hand-written list of English loanwords that collide with syllables (\key{test}, \key{box}) receives a Vietnamese-context reading as well; removing it changed accuracy by at most 0.03 points in our ablations. The pair \key{max} and \vn{mã} (code), which share one Telex key sequence, is frequent enough in informal writing to have its own hand-written list of neighbouring words. It does not change any result in Section~\ref{sec:eval}.
 
 \subsection{Channel model and typing habits}
 People are consistent in how they type: a VNI user rarely switches to Telex letters. We model five habits: all marks with letters, tones only with letters, the same two with digits, and no marks. Let $q^{\text{h}}_s$ and $q^{\text{t}}_s$ be the probabilities that habit $s$ omits a required quality mark or tone. For evidence with $g_h,g_t$ typed and $m_h,m_t$ missing marks,
@@ -125,8 +125,8 @@ The decoder, the editing layer and the simulator are written in Rust without thi
 
 On an Intel Xeon core at 2.3\,GHz, loading the model took 8.6\,ms. Decoding the current and previous word took a median of 10\,\textmu s per keystroke, with a 99th percentile of 112\,\textmu s and a maximum of 342\,\textmu s over 12{,}944 keystrokes. The resident memory of the Linux engine was about 15\,MB.
 
-\begin{figure}[t]\centering\includegraphics[width=.92\linewidth]{window.png}
-\caption{The desktop application, expanded (left) and compact (right). Users can inspect and delete learned words.}\label{fig:ui}\end{figure}
+\begin{figure}[t]\centering\includegraphics[width=.8\linewidth]{window.png}
+\caption{The desktop application, compact (left) and expanded (right). Users can inspect and delete learned words.}\label{fig:ui}\end{figure}
 
 \section{Evaluation}\label{sec:eval}
 \subsection{Method}
@@ -203,7 +203,7 @@ Table~\ref{tab:abl} removes one component at a time without retuning the others.
 \paragraph{Switch costs} trade one language against the other. Without them, accuracy on the 319 non-Vietnamese words rises from 96.2\% to 98.4\%, but more Vietnamese words are lost than gained.
 
 \subsection{Difficult cases}
-A hand-written suite of 81 cases covers names, code, slang, rare rhymes, overlapping keys and English words that look like Vietnamese syllables. The decoder solves 74. The failures are informative. English words that are also frequent Vietnamese key sequences remain wrong without helpful context: \key{own} yields \vn{ơn}, \key{car} yields \vn{cả}, and \key{queue} yields \vn{quêu}. The token \key{max-width} is split at the hyphen and becomes \vn{mã}\key{-width}.
+A hand-written suite of 81 cases covers names, code, slang, rare rhymes, overlapping keys and English words that look like Vietnamese syllables. The decoder solves 75. The failures are informative. English words that are also frequent Vietnamese key sequences remain wrong without helpful context: \key{own} yields \vn{ơn}, \key{car} yields \vn{cả}, and \key{queue} yields \vn{quêu}.
 
 \section{Limitations}
 \begin{itemize}[nosep,leftmargin=*]

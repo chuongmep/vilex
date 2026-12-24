@@ -9,6 +9,21 @@ pub enum Lang { Vi, En, Neutral }
 pub struct P { pub lam: f32, pub a2: f32, pub a3: f32, pub stay: f32, pub hop_ve: f32, pub hop_ev: f32, pub start_en: f32, pub oov: f32, pub en_bias: f32, pub skip: f32, pub mid: f32, pub cap: f32, pub over: f32, pub half: f32, pub loan: f32, pub slang: f32, pub tone_skip_hat: f32, pub bare_given: f32, pub chan: f32, pub free: f32, pub pre: f32, pub cancel: f32, pub decay: f32, pub prior: [f32; 5], pub fix: f32, /** phạt khi tự bù dấu mũ cho một từ đã gõ thanh và đã đủ nghĩa */ pub lit: f32, /** như trên, khi chưa có từ nào phía trước */ pub lit_first: f32, pub beam: usize }
 impl Default for P { fn default() -> Self { P { lam: 0.85, a2: 0.96, a3: 0.576, stay: 0.045, hop_ve: 4.5, hop_ev: 2.1, start_en: 1.9, oov: 6.0, en_bias: 0.0, skip: 0.003, mid: 3.75, cap: 11.0, over: 3.0, half: 3.1, loan: 6.5, slang: 13.0, tone_skip_hat: 0.56, bare_given: 0.058, chan: 3.2, free: 2.0, pre: 7.8, cancel: 4.4, decay: 0.92, prior: [0.7, 2.75, 1.9, 3.0, 1.12], fix: 5.0, lit: 1.0, lit_first: 2.0, beam: 40 } } }
 
+/// Chữ vừa là từ mượn vừa là cách gõ Telex đúng của một từ Việt rất hay gặp, nên phải nhìn từ bên cạnh mới biết.
+/// Mô hình đếm từ Wikipedia nên không biết "giá max" hay "chơi max". Danh sách tự soạn.
+struct Hint { raw: &'static str, /** đứng trước từ mượn */ before: &'static str, /** đứng sau từ mượn */ after: &'static str, /** đứng sau từ Việt */ vi_after: &'static str }
+const HINTS: [Hint; 1] = [Hint {
+    raw: "max", // max hay mã
+    before: " giá độ mức chơi lên bật lượng loa hình ngon đẹp rẻ vui gắng điểm trị nâng đạt ưu lương giảm đến tới min pro full size cày đánh hay nhanh mạnh to cao sáng nóng lạnh chậm khỏe khoẻ tầm khoảng là phê xinh đỉnh đắt chất đông volume ",
+    after: " điểm giá tốc level ping size speed cấp lương min pro lực công damage dame hp ",
+    vi_after: " số vạch nguồn hóa hoá giảm xác này đó kia đây của là lỗi code otp qr pin zip khách nhân hàng sản đơn bưu độc gì nào mới cũ đúng sai bảo truy đăng khuyến ưu vùng tỉnh máy lớp học lệnh chứng cổ thẻ tài giao và có không bị ",
+}];
+const HINT: f32 = 6.0;
+/// Chưa có từ nào bên cạnh thì nghiêng về đúng những phím đã gõ, từ kế tiếp vẫn đổi lại được
+const HINT_ALONE: f32 = 2.0;
+fn digits(w: &str) -> bool { w.bytes().all(|c| c.is_ascii_digit()) }
+fn listed(list: &str, w: &str) -> bool { list.contains(&format!(" {} ", w.to_lowercase())) }
+
 /// Từ mượn tiếng Anh hay chen vào câu tiếng Việt và trùng phím với một âm tiết. Danh sách tự soạn.
 const LOAN: &str = " app box bug case chat check class clip code cool course deal demo design dev error ex file fix flex food form free game gas gym how inbox jeans job last laser less like link list live look mail max meet menu mess message mix mobile most next now offer order out owner page paper park part party pass past paste per plus poster post power pro push queen reset resort review robot room rose router sale server setup sex sexy ship shop show sir six size slow smart software sort source spa staff star start status step stock store story stress style super support tax taxi team test text tips top tour toxic trend type user vest video view virus visa vs wax web week wow zoom ";
 
@@ -99,6 +114,7 @@ impl Engine {
         if l.first().map_or(false, |c| c.is_uppercase()) { let mut c = t.chars(); return c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str()); }
         t
     }
+    pub fn is_loan(&self, raw: &str) -> bool { listed(LOAN, raw) }
     pub fn analyze(&self, raw0: &str) -> Vec<Cand> {
         let raw: String = if raw0.is_ascii() { raw0.to_string() } else { to_keys(raw0) };
         let mut o: Vec<Cand> = vec![]; let low = raw.to_ascii_lowercase(); let l: Vec<char> = low.chars().collect();
@@ -168,20 +184,34 @@ impl Engine {
                 for c in c.iter_mut().filter(|c| c.ev.gt > 0) { if c.ev.sh > (c.text.to_lowercase().starts_with('đ') && c.ev.gh == 0) as u8 { c.cost += q; } }
             }
             c }).collect();
+        // điểm cộng cho từng cặp (từ trước, từ này), chỉ tính khi có một chữ trong HINTS
+        let hints: Vec<Vec<f32>> = (0..n).map(|i| {
+            let find = |k: usize| HINTS.iter().find(|h| h.raw.eq_ignore_ascii_case(toks[k]));
+            let (this, last) = (find(i), i.checked_sub(1).and_then(find)); if this.is_none() && last.is_none() { return vec![]; }
+            let outside = [self.m.words.get(cx.v as usize).map_or(String::new(), |w| compose(&w.base.iter().collect::<String>(), w.tone, false))];
+            let before: Vec<&str> = if i == 0 { vec![&outside[0]] } else { cs[i - 1].iter().map(|c| c.text.as_str()).collect() };
+            before.iter().flat_map(|b| cs[i].iter().map(move |x| {
+                let mut s = 0.0;
+                if let Some(h) = this { if x.text.eq_ignore_ascii_case(h.raw) { if i == 0 && matches!(cx.v, NO | S) { s += HINT_ALONE } else if listed(h.before, b) { s += HINT + 2.0 } } }
+                if let Some(h) = last { if b.eq_ignore_ascii_case(h.raw) { if listed(h.after, &x.text) { s += HINT } else if digits(&x.text) && x.text.len() < 4 { s += HINT / 2.0 } } else if listed(h.vi_after, &x.text) || digits(&x.text) && x.text.len() > 3 { s += HINT } }
+                s
+            })).collect()
+        }).collect();
         // chi phí tốt nhất đi qua từng ứng viên, gộp mọi thói quen gõ
         let mut via: Vec<Vec<f32>> = cs.iter().map(|c| vec![f32::MAX; c.len()]).collect(); let (mut best, mut path) = (f32::MAX, vec![0usize; n]);
         for s in 0..STYLES {
             let mut beams: Vec<Vec<Hyp>> = Vec::with_capacity(n + 1); beams.push(vec![Hyp { c: self.hist[s] + p.prior[s], u: cx.u, v: cx.v, lang: cx.lang, from: 0, cand: 0 }]);
-            for c in &cs {
+            for (step, c) in cs.iter().enumerate() {
                 let prev = beams.last().unwrap(); let mut nx: Vec<Hyp> = Vec::with_capacity(prev.len() * c.len());
                 let em: Vec<f32> = c.iter().map(|x| x.cost + self.emit(s, &x.ev)).collect();
+                let bonus = &hints[step];
                 for (hi, h) in prev.iter().enumerate() { for (ci, x) in c.iter().enumerate() {
                     let (t, u, v, lang) = match x.lang {
                         Lang::Neutral => (0.0, NO, NO, h.lang),
                         Lang::Vi => ({ let l = p.lam * self.m.lm(h.u, h.v, x.id, (p.a2, p.a3)); if x.ev.letters + x.ev.digits > 0 && x.ev.sh + x.ev.st == 0 { l.min(p.cap) } else { l } } + match h.lang { Lang::Vi => p.stay, Lang::En => p.hop_ev, _ => 0.35 }, h.v, x.id, Lang::Vi),
                         Lang::En => (match h.lang { Lang::En => p.stay, Lang::Vi => p.hop_ve, _ => p.start_en }, h.v, x.id, Lang::En),
                     };
-                    let c = h.c + em[ci] + t; if let Some(y) = if n <= 4 { None } else { nx.iter_mut().find(|y| y.u == u && y.v == v && y.lang == lang && y.cand == ci) } { if c < y.c { y.c = c; y.from = hi; } } else { nx.push(Hyp { c, u, v, lang, from: hi, cand: ci }); }
+                    let c = h.c + em[ci] + t - if bonus.is_empty() { 0.0 } else { bonus[h.cand * c.len() + ci] }; if let Some(y) = if n <= 4 { None } else { nx.iter_mut().find(|y| y.u == u && y.v == v && y.lang == lang && y.cand == ci) } { if c < y.c { y.c = c; y.from = hi; } } else { nx.push(Hyp { c, u, v, lang, from: hi, cand: ci }); }
                 } }
                 nx.sort_by(|a, b| a.c.total_cmp(&b.c)); nx.truncate(if n <= 4 { p.beam * 3 } else { p.beam }); beams.push(nx);
             }

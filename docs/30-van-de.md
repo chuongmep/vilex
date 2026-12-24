@@ -34,7 +34,7 @@ Telex lấy chữ cái làm dấu, VNI lấy chữ số làm dấu, nên một p
 | 17 | Từ Việt bị hiểu thành tiếng Anh: sẽ thành sex | Một lần sửa làm giữ đúng từ Anh tụt [từ 92,8% xuống 87,5%](https://github.com/bamboo-vi/bamboo-core/issues/31) | Bớt được. Sai khoảng 0,17% số từ khi gõ đủ dấu |
 | 18 | Xoá một chữ nhưng máy chỉ quên một phím | chuws, xoá, ajk ra chuwajk | Đã xong. Xoá theo chữ đang thấy |
 | 19 | Gõ tắt, tiếng lóng bị sửa | [qc thành quảng cáo](https://github.com/khaphanspace/gonhanh.org/issues/360) | Bớt được. ko, dc giữ nguyên, chưa có bảng gõ tắt |
-| 20 | Mã, đường dẫn bị thêm dấu | useEffect | Bớt được. Đúng 17 trên 18 ca, max-width còn sai |
+| 20 | Mã, đường dẫn bị thêm dấu | useEffect | Bớt được. Đúng cả 18 ca thử |
 | 21 | Không gõ được chữ như Suárez | Khoảng 0,2% số từ trên Wikipedia (Tim Sen) | Còn nguyên |
 
 ## Do hệ điều hành và ứng dụng

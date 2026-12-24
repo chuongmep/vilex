@@ -35,13 +35,15 @@ pub fn run() {
     let Ok(l) = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)) else { eprintln!("Không mở được cổng trên máy."); return };
     let s: &'static Server = Box::leak(Box::new(Server { port: l.local_addr().map_or(0, |a| a.port()), door: Mutex::new(Some(secret())), token: secret(), id: secret(), end: Mutex::new(Instant::now() + IDLE) }));
     let url = format!("http://127.0.0.1:{}/?k={}", s.port, s.door.lock().unwrap().as_deref().unwrap_or(""));
-    let config = Config::load(); config.claim_window(&s.id);
+    let mut config = Config::load(); config.claim_window(&s.id);
+    // lần nào mở cũng bắt đầu ở cỡ thu nhỏ
+    if config.wide { config.wide = false; config.save(); os::changed(); }
     std::thread::spawn(move || for c in l.incoming().flatten() { std::thread::spawn(move || s.serve(c)); });
-    #[cfg(target_os = "macos")] return os::window(&url, size(config.wide));
-    #[cfg(not(target_os = "macos"))] s.wait(&url, size(config.wide));
+    #[cfg(target_os = "macos")] return os::window(&url, size(false));
+    #[cfg(not(target_os = "macos"))] s.wait(&url, size(false));
 }
-/// Cỡ cửa sổ lúc thu nhỏ và mở rộng
-pub fn size(wide: bool) -> (u32, u32) { if wide { (940, 720) } else { (340, 560) } }
+/// Hai cỡ cố định của phần nội dung: thu nhỏ và mở rộng. Kể cả viền cửa sổ thì không chiều nào quá 500, để vừa màn hình 13 inch. Trang giữ cùng hai số này trong SIZE
+pub fn size(wide: bool) -> (u32, u32) { if wide { (480, 460) } else { (300, 430) } }
 
 impl Server {
     #[cfg(not(target_os = "macos"))]

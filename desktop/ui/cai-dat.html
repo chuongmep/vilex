@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" translate="no">
+<html lang="vi" translate="no" class="small">
 <head>
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
@@ -15,65 +15,85 @@
 :root.off{--side:#4b4341;--lip:#2a2423;--letter:#4b4341}
 @media(prefers-color-scheme:dark){:root{--bg:#140e0d;--ink:#f6efec;--mut:#b8aaa5;--rim:#3b2d2a;--soft:#221816;--acc:#ff8b7e;--glow:#ff8b7e38;--sw:#5d4c48;--son:#d5483c;--side:#8e1e16;--lip:#54100a}:root.off{--side:#2b2321;--lip:#120d0c}}
 *{box-sizing:border-box;margin:0;min-width:0}
-body{background:var(--bg);color:var(--ink);font:400 15px/1.5 BVP,system-ui,sans-serif;display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr);min-height:100vh}
+body{background:var(--bg);color:var(--ink);font:400 14px/1.5 BVP,system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;overflow:hidden}
 button,textarea{font:inherit;color:inherit}button{cursor:pointer}
-:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 h1,h2,b{font-weight:600}
 
-/* bên trái: công tắc chính là một phím */
-aside{background:var(--side);color:#fff;padding:26px 28px 22px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;min-height:500px;transition:background .25s}
+/* công tắc chính là một phím */
+aside{background:var(--side);color:#fff;transition:background .25s}
 aside :focus-visible{outline-color:#fff}
-aside header{display:flex;justify-content:space-between;align-items:center;gap:12px}
-#lang{display:flex;margin-right:-10px}
-#lang button{border:0;background:none;border-radius:8px;min-height:32px;padding:4px 10px;font-size:13px;color:rgb(255 255 255/.84)}
+#lang{display:flex}
+#lang button{border:0;background:none;border-radius:8px;min-height:30px;padding:3px 9px;font-size:13px;color:rgb(255 255 255/.84)}
 #lang button:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
 #lang button[aria-pressed=true]{background:rgb(255 255 255/.18);color:#fff;font-weight:600;text-decoration:none}
-aside h1{font-size:17px;letter-spacing:-.01em}
-.mid{margin:auto 0}
-#power{display:block;width:132px;height:132px;border:0;border-radius:30px;background:#fff;color:var(--letter);font-size:82px;font-weight:600;line-height:1;box-shadow:0 14px 0 var(--lip);transition:transform .09s,box-shadow .09s,color .25s}
-#power:hover{transform:translateY(2px);box-shadow:0 12px 0 var(--lip)}
-#power:active{transform:translateY(12px);box-shadow:0 2px 0 var(--lip)}
+#power{--k:104px;--lift:11px;display:block;width:var(--k);height:var(--k);padding:0;border:0;border-radius:calc(var(--k)*.23);background:#fff;color:var(--letter);font-size:calc(var(--k)*.62);font-weight:600;line-height:1;box-shadow:0 var(--lift) 0 var(--lip);transition:transform .09s,box-shadow .09s,color .25s}
+#power:hover{transform:translateY(1px);box-shadow:0 calc(var(--lift) - 1px) 0 var(--lip)}
+#power:active{transform:translateY(calc(var(--lift) - 2px));box-shadow:0 2px 0 var(--lip)}
 /* tạm dừng: hai vạch thay cho chữ */
-.pause #power{font-size:0}.pause #power::before{content:"";display:block;width:18px;height:58px;margin:auto;border:solid var(--letter);border-width:0 16px}
-#say{font-size:26px;font-weight:600;line-height:1.2;letter-spacing:-.02em;margin-top:36px}
-#tip{margin-top:8px;min-height:3em;color:rgb(255 255 255/.86)}
-aside footer{display:grid;gap:10px}
-aside footer p{font-size:13px;color:rgb(255 255 255/.84)}
-aside footer button{min-height:44px;padding:8px 14px;border:1px solid rgb(255 255 255/.5);border-radius:10px;background:none;font-weight:600;text-align:left}
+.pause #power{font-size:0}.pause #power::before{content:"";display:block;width:calc(var(--k)*.14);height:calc(var(--k)*.44);margin:auto;border:solid var(--letter);border-width:0 calc(var(--k)*.125)}
+#say{font-weight:600;line-height:1.25;letter-spacing:-.015em}
+#tip{color:rgb(255 255 255/.86)}
+aside footer button{min-height:38px;padding:6px 12px;border:1px solid rgb(255 255 255/.5);border-radius:9px;background:none;font-weight:600;text-align:left}
 aside footer button:hover{background:rgb(255 255 255/.12);border-color:#fff}
 aside footer #allow,aside footer #pause[aria-pressed=true]{background:#fff;color:#171210;border-color:#fff}
-/* thu nhỏ: chỉ còn công tắc */
-.small body{display:block}.small main{display:none}.small aside{min-height:100vh;height:auto}
 
-main{padding:32px clamp(24px,4vw,44px) 40px;max-width:760px}
-section+section,#foot{margin-top:36px}
-#foot{font-size:14px;line-height:1.7}#foot a{color:var(--acc);font-weight:600;text-underline-offset:3px}
-h2{font-size:18px;letter-spacing:-.01em;margin-bottom:6px}
-.hint{color:var(--mut)}
-#try{display:block;width:100%;height:84px;margin-top:10px;padding:14px 16px;resize:vertical;font-size:20px;line-height:1.4;background:var(--soft);border:1px solid var(--rim);border-radius:12px;outline:0}
+/* thu nhỏ, 300 x 430: chỉ có công tắc. Cửa sổ lỡ to hơn, ví dụ mở trong một thẻ trình duyệt, thì khối này đứng giữa */
+.small main{display:none}
+.small aside{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;padding:max(16px,50vh - 199px) max(22px,50vw - 128px) max(12px,50vh - 203px)}
+.small aside header{display:flex;justify-content:space-between;align-items:center}
+.small aside h1{font-size:16px}
+.small .mid{margin:auto 0;padding:10px 0 8px}
+.small #say{font-size:22px;margin-top:26px}
+.small #tip{margin-top:4px;min-height:3em}
+.small aside footer{display:grid;gap:8px}
+#ver{font-size:12px;min-height:3em;color:rgb(255 255 255/.84)}
+
+/* mở rộng, 480 x 460: công tắc thành một dải ở trên, phần chỉnh nằm dưới, không phải cuộn */
+html:not(.small) aside,html:not(.small) main{width:100%;padding-inline:max(20px,50vw - 220px)}
+html:not(.small) aside{display:grid;grid-template-columns:auto 1fr auto;column-gap:14px;align-items:center;padding-block:12px}
+html:not(.small) :is(aside header,.mid){display:contents}
+html:not(.small) :is(aside h1,#ver){display:none}
+html:not(.small) #power{--k:48px;--lift:5px;grid-area:1/1/3/2;align-self:start}
+html:not(.small) #say{grid-area:1/2;font-size:18px}
+html:not(.small) #lang{grid-area:1/3}
+html:not(.small) #tip{grid-area:2/2/3/4;font-size:13px}
+html:not(.small) aside footer{grid-column:1/-1;display:flex;gap:8px;margin-top:11px}
+html:not(.small) aside footer button{flex:1 1 auto;min-height:32px;padding:4px 12px;font-size:13px;text-align:center}
+
+main{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;padding-block:8px 8px}
+.tabs{display:flex;gap:20px;border-bottom:1px solid var(--rim)}
+.tabs button{border:0;background:none;padding:6px 0 7px;margin-bottom:-1px;font-weight:600;color:var(--mut);border-bottom:2px solid transparent}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{color:var(--acc);border-color:var(--acc)}
+main section{flex:1;min-height:0;display:flex;flex-direction:column;padding-top:10px}
+.hint{color:var(--mut);font-size:12px}
+#try{display:block;flex:none;width:100%;height:40px;padding:7px 12px;resize:none;font-size:16px;line-height:1.5;background:var(--soft);border:1px solid var(--rim);border-radius:10px;outline:0;overflow:hidden}
 #try:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--glow)}
 #try::placeholder{color:var(--mut);opacity:1}
+#help{margin-top:4px}
 
-.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 24px;align-items:center;padding:14px 0;border-bottom:1px solid var(--rim)}
-.row b{display:block}.row p{color:var(--mut);font-size:14px}
-.sw{position:relative;width:52px;height:30px;border:0;border-radius:15px;background:var(--sw);transition:background .18s}
-.sw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .18s}
-.sw[aria-checked=true]{background:var(--son)}.sw[aria-checked=true]::after{transform:translateX(22px)}
-.two{display:flex;gap:8px}
-.two button{min-width:92px;min-height:44px;padding:4px 14px 7px;border:1px solid var(--rim);border-radius:9px;background:var(--bg);box-shadow:inset 0 -3px 0 var(--rim);font-weight:600}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:center;min-height:47px;padding:4px 0;border-top:1px solid var(--rim)}
+#help+.row{border:0}
+.row b{display:block;line-height:1.35}.row p{color:var(--mut);font-size:12px;line-height:1.35}
+.sw{position:relative;width:46px;height:26px;border:0;border-radius:13px;background:var(--sw);transition:background .18s}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .18s}
+.sw[aria-checked=true]{background:var(--son)}.sw[aria-checked=true]::after{transform:translateX(20px)}
+.two{display:flex;gap:6px}
+.two button{min-width:74px;min-height:34px;padding:2px 10px 5px;border:1px solid var(--rim);border-radius:8px;background:var(--bg);box-shadow:inset 0 -3px 0 var(--rim);font-size:13px;font-weight:600}
 .two button:hover{border-color:var(--mut)}
 .two button[aria-checked=true]{border-color:var(--acc);color:var(--acc);box-shadow:inset 0 -3px 0 var(--acc)}
 
-.top{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
-.flat{border:0;background:none;color:var(--acc);font-weight:600;padding:6px 0;min-height:32px}.flat:hover{text-decoration:underline;text-underline-offset:3px}
-#words{list-style:none;padding:0;margin-top:6px;max-height:320px;overflow:auto}
-#words li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:16px;align-items:center;padding:5px 0;border-bottom:1px solid var(--rim)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:28px}
+.flat{flex:none;border:0;background:none;color:var(--acc);font-weight:600;padding:3px 0;min-height:28px;font-size:13px}.flat:hover{text-decoration:underline;text-underline-offset:3px}
+#words{list-style:none;padding:0 4px 0 0;margin:2px -12px 0 0;flex:1 1 0;min-height:0;overflow-y:scroll}
+#words::-webkit-scrollbar{width:8px}#words::-webkit-scrollbar-thumb{background:var(--rim);border-radius:4px}
+#words li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:14px;align-items:center;padding:2px 0;border-bottom:1px solid var(--rim)}
 #words span{overflow-wrap:anywhere}#words .raw{color:var(--mut)}#words .out{font-weight:600}
-#lost{position:fixed;inset:auto 0 0 0;padding:14px 20px;background:var(--ink);color:var(--bg);text-align:center}
+#foot{flex:none;display:flex;justify-content:space-between;gap:12px;white-space:nowrap;padding-top:6px}
+#foot a{color:var(--acc);font-weight:600;text-underline-offset:3px}
+#lost{position:fixed;inset:auto 0 0 0;padding:12px 20px;background:var(--ink);color:var(--bg);text-align:center}
 [hidden]{display:none!important}
-
-@media(max-width:700px){html:not(.small) body{display:block}html:not(.small) aside{position:static;height:auto;min-height:0;gap:24px}}
-@media(max-width:480px){.row{grid-template-columns:1fr auto}.row:has(.two){grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -93,24 +113,20 @@ h2{font-size:18px;letter-spacing:-.01em;margin-bottom:6px}
   </footer>
 </aside>
 <main>
-  <section>
-    <h2 data-t="try"></h2>
+  <div class="tabs" role="tablist"><button role="tab" id="t1" aria-controls="p1" data-t="how"></button><button role="tab" id="t2" aria-controls="p2" data-t="words"></button></div>
+  <section id="p1" role="tabpanel" aria-labelledby="t1">
+    <textarea id="try" rows="1" spellcheck="false"></textarea>
     <p class="hint" id="help"></p>
-    <textarea id="try" spellcheck="false"></textarea>
-  </section>
-  <section>
-    <h2 data-t="how"></h2>
     <div class="row"><div><b data-t="guess" id="l2"></b><p id="d2"></p></div><button class="sw" data-i="2" role="switch" aria-labelledby="l2" aria-describedby="d2"></button></div>
     <div class="row"><div><b data-t="key" id="l4"></b><p data-t="keyD"></p></div><div class="two" data-i="4" role="radiogroup" aria-labelledby="l4"><button role="radio">Shift</button><button role="radio">Ctrl</button></div></div>
     <div class="row"><div><b data-t="style" id="l3"></b><p data-t="styleD"></p></div><div class="two" data-i="3" role="radiogroup" aria-labelledby="l3"><button role="radio">hòa, thúy</button><button role="radio">hoà, thuý</button></div></div>
     <div class="row" id="login"><div><b data-t="login" id="l5"></b><p data-t="loginD"></p></div><button class="sw" data-i="5" role="switch" aria-labelledby="l5"></button></div>
   </section>
-  <section>
-    <div class="top"><h2 data-t="words"></h2><button class="flat" id="all"></button></div>
-    <p class="hint" id="none"></p>
+  <section id="p2" role="tabpanel" aria-labelledby="t2" hidden>
+    <div class="top"><p class="hint" id="none"></p><button class="flat" id="all"></button></div>
     <ul id="words"></ul>
   </section>
-  <footer id="foot" class="hint"><p id="about"></p><p>Copyright 2026 <a href="https://github.com/chuongmep" data-m="github">@chuongmep</a></p><p><span data-t="contact"></span> <a href="mailto:chuongpqvn@gmail.com" data-m="email">chuongpqvn@gmail.com</a></p></footer>
+  <footer id="foot" class="hint"><p><span id="about"></span>, copyright 2026 <a href="https://github.com/chuongmep" data-m="github">@chuongmep</a></p><p><a href="mailto:chuongpqvn@gmail.com" data-m="email">chuongpqvn@gmail.com</a></p></footer>
 </main>
 <p id="lost" role="alert" hidden></p>
 <script>
@@ -119,34 +135,50 @@ const KEY='__KHOA__',$=i=>document.getElementById(i),set=(e,t)=>{if(e.textConten
 history.replaceState(0,'','/?k='+KEY);
 const TEXT={
 vi:{
-  allow:'Cho phép Vilex nhận phím',try:'Gõ thử',how:'Cách gõ',guess:'Tự thêm dấu còn thiếu',key:'Phím đổi từ',keyD:'Đoán sai thì chạm nhanh phím này, từ vừa gõ đổi sang cách hiểu khác',
-  style:'Vị trí dấu thanh',styleD:'Chỉ khác nhau ở các vần oa, oe, uy',login:'Mở cùng máy',loginD:'Bật máy lên là gõ được ngay',words:'Từ bạn đã đổi',contact:'Liên hệ',
+  allow:'Cho phép Vilex nhận phím',how:'Cách gõ',guess:'Tự thêm dấu còn thiếu',key:'Phím đổi từ',keyD:'Chạm nhanh để đổi từ vừa đoán sai',
+  style:'Vị trí dấu thanh',styleD:'Chỉ khác nhau ở các vần oa, oe, uy',login:'Mở cùng máy',loginD:'Bật máy lên là gõ được ngay',words:'Từ đã đổi',
   power:'Gõ tiếng Việt',box:'Ô gõ thử',ph:'tooi ddang hocj, hoặc to6i d9ang hoc5',
   on:'Đang gõ tiếng Việt',off:'Đang tắt',paused:'Đang tạm dừng',
   tipOn:'Bấm phím này hoặc nhấn Ctrl+Shift để tắt.',tipOff:'Bấm phím này hoặc nhấn Ctrl+Shift để bật.',tipPaused:'Mọi phím đi thẳng tới bộ gõ của máy.',tipAllow:'macOS cần bạn cho phép một lần, rồi gõ được ngay.',
-  pause:'Tạm dừng, dùng bộ gõ của máy',resume:'Gõ lại bằng Vilex',more:'Mở rộng để chỉnh cách gõ',less:'Thu nhỏ',
+  pause:'Tạm dừng, dùng bộ gõ của máy',resume:'Gõ lại bằng Vilex',more:'Chỉnh cách gõ',less:'Thu nhỏ',
   guessOn:'Gõ toi di hoc cũng ra tôi đi học',guessOff:'Gõ sao ra vậy: tooi ddi hocj mới ra tôi đi học',
   forgetAll:'Quên hết',sure:'Bấm lần nữa để quên hết',forget:'Quên',forgetX:x=>'Quên từ '+x,typed:x=>'gõ '+x,
-  some:'Vilex nhớ các từ này và lần sau ra đúng ngay.',none:k=>`Chưa có từ nào. Khi bạn chạm ${k} để đổi một từ, Vilex sẽ nhớ và ghi ở đây.`,
-  about:v=>`Vilex ${v}. Chạy hoàn toàn trên máy bạn, không gửi gì ra ngoài.`,
+  some:'Vilex nhớ các từ này và lần sau ra đúng ngay.',none:k=>`Chưa có từ nào. Chạm ${k} để đổi một từ, Vilex sẽ nhớ và ghi ở đây.`,
+  about:v=>`Vilex ${v}`,
   lost:'Cửa sổ này đã mất kết nối. Hãy đóng lại rồi mở lại từ biểu tượng Vilex.',newer:'Vilex đã mở ở một cửa sổ mới. Bạn đóng cửa sổ này được rồi.',
-  help:{windows:'Gõ như ở mọi ứng dụng khác. Chữ V màu đỏ nằm ở khay, cạnh đồng hồ.',macos:'Gõ như ở mọi ứng dụng khác. Chữ V nằm trên thanh trình đơn.',linux:'Cần thêm Tiếng Việt (Vilex) trong cài đặt bàn phím của máy, rồi chọn nó làm bàn phím đang dùng.'},
+  help:{windows:'Gõ như ở mọi ứng dụng khác. Chữ V màu đỏ nằm ở khay, cạnh đồng hồ.',macos:'Gõ như ở mọi ứng dụng khác. Chữ V nằm trên thanh trình đơn.',linux:'Thêm Tiếng Việt (Vilex) trong cài đặt bàn phím rồi chọn nó.'},
   home:{windows:'Đóng cửa sổ này, Vilex vẫn chạy ở khay cạnh đồng hồ.',macos:'Đóng cửa sổ này, Vilex vẫn chạy trên thanh trình đơn.',linux:'Đóng cửa sổ này, Vilex vẫn gõ bình thường.'}},
 en:{
-  allow:'Let Vilex receive keys',try:'Try it',how:'Typing',guess:'Add missing marks',key:'Switch key',keyD:'Wrong guess? Tap this key and the last word changes to its next reading',
-  style:'Tone mark position',styleD:'Only differs in oa, oe and uy',login:'Open at login',loginD:'Ready to type as soon as the computer starts',words:'Words you changed',contact:'Contact',
+  allow:'Let Vilex receive keys',how:'Typing',guess:'Add missing marks',key:'Switch key',keyD:'Tap it to change a wrong guess',
+  style:'Tone mark position',styleD:'Only differs in oa, oe and uy',login:'Open at login',loginD:'Ready to type as soon as the computer starts',words:'Changed words',
   power:'Type Vietnamese',box:'Try typing here',ph:'tooi ddang hocj, or to6i d9ang hoc5',
   on:'Typing Vietnamese',off:'Turned off',paused:'Paused',
   tipOn:'Click this key or press Ctrl+Shift to turn off.',tipOff:'Click this key or press Ctrl+Shift to turn on.',tipPaused:'Every key goes straight to the system input.',tipAllow:'macOS needs your permission once, then you can type.',
-  pause:'Pause, use the system input',resume:'Type with Vilex again',more:'Expand to change settings',less:'Collapse',
+  pause:'Pause, use the system input',resume:'Type with Vilex again',more:'Typing settings',less:'Collapse',
   guessOn:'Typing toi di hoc also gives tôi đi học',guessOff:'Only what you type: tooi ddi hocj gives tôi đi học',
   forgetAll:'Forget all',sure:'Click again to forget all',forget:'Forget',forgetX:x=>'Forget '+x,typed:x=>'typed '+x,
   some:'Vilex remembers these words and gets them right next time.',none:k=>`No words yet. When you tap ${k} to change a word, Vilex remembers it and lists it here.`,
-  about:v=>`Vilex ${v}. Runs entirely on your computer and sends nothing out.`,
+  about:v=>`Vilex ${v}`,
   lost:'This window lost its connection. Close it and open Vilex again from its icon.',newer:'Vilex is open in a newer window. You can close this one.',
-  help:{windows:'Type as you would in any app. The red V sits in the tray, next to the clock.',macos:'Type as you would in any app. The V sits in the menu bar.',linux:'Add Vietnamese (Vilex) in your keyboard settings, then choose it as the current keyboard.'},
+  help:{windows:'Type as in any app. The red V sits in the tray, next to the clock.',macos:'Type as you would in any app. The V sits in the menu bar.',linux:'Add Vietnamese (Vilex) in your keyboard settings, then select it.'},
   home:{windows:'Close this window and Vilex keeps running in the tray.',macos:'Close this window and Vilex keeps running in the menu bar.',linux:'Close this window and Vilex keeps working.'}}};
 let L=TEXT.vi,wide=null,shown='',misses=0,sure=0,turn=0;
+// hai cỡ cố định của phần nội dung, khớp với size() trong ui.rs
+const SIZE={small:[300,430],wide:[480,460]};let mac=true,steps=0,grow=0,calm=0;
+// Edge và Chrome bỏ qua cỡ lúc mở nếu trình duyệt đang chạy sẵn, và luôn cho kéo giãn, nên trang tự đưa cửa sổ về đúng cỡ.
+// macOS thì tiến trình lo, cửa sổ ở đó không kéo giãn được
+function fit(){
+  if(mac)return;
+  const [w,h]=SIZE[wide?'wide':'small'],bar=[outerWidth-innerWidth,outerHeight-innerHeight];
+  const to=[Math.min(w+bar[0],screen.availWidth),Math.min(h+bar[1],screen.availHeight)];
+  if(Math.abs(to[0]-outerWidth)<2&&Math.abs(to[1]-outerHeight)<2){
+    const l=screen.availLeft||0,t=screen.availTop||0,x=Math.max(l,Math.min(screenX,l+screen.availWidth-outerWidth)),y=Math.max(t,Math.min(screenY,t+screen.availHeight-outerHeight));
+    if(x!==screenX||y!==screenY)moveTo(x,y);return}
+  if(steps++<5)resizeTo(...to); // thẻ trình duyệt thường không cho đổi cỡ, nên chỉ thử vài lần
+}
+// lúc mở rộng, chờ cửa sổ to ra rồi mới hiện phần cài đặt để không chớp bố cục hẹp
+const mode=()=>document.documentElement.classList.toggle('small',!wide||innerWidth<440&&Date.now()<grow);
+addEventListener('resize',()=>{mode();clearTimeout(calm);calm=setTimeout(()=>{fit();calm=setTimeout(()=>steps=0,1000)},150)});
 async function run(cmd){
   const mine=++turn;
   try{
@@ -162,14 +194,13 @@ function draw(s){
   for(const b of $('lang').children)b.setAttribute('aria-pressed',b.dataset.l===lang);
   $('power').setAttribute('aria-label',L.power);$('try').setAttribute('aria-label',L.box);$('try').placeholder=L.ph;if(!sure)set($('all'),L.forgetAll);
   const on1=s.bat&&!s.nghi,root=document.documentElement.classList;
-  root.toggle('off',!on1);root.toggle('small',!s.rong);root.toggle('pause',s.nghi);
-  // cửa sổ kiểu ứng dụng của Edge và Chrome cho đổi cỡ, macOS thì tiến trình tự đổi
-  if(wide!==null&&wide!==s.rong&&s.he!=='macos')resizeTo(...(s.rong?[940,720]:[340,560]));
-  wide=s.rong;
+  root.toggle('off',!on1);root.toggle('pause',s.nghi);
+  if(wide!==s.rong){grow=wide===null?0:Date.now()+400;wide=s.rong;mac=s.he==='macos';steps=0;fit();setTimeout(mode,420)}
+  mode();
   $('power').setAttribute('aria-checked',on1);set($('power'),on1?'V':'E');
   set($('say'),s.nghi?L.paused:s.bat?L.on:L.off);
-  set($('tip'),s.quyen===false?L.tipAllow:s.nghi?L.tipPaused:s.bat?L.tipOn:L.tipOff);
-  $('allow').hidden=s.quyen!==false;
+  set($('tip'),s.nghi?L.tipPaused:s.quyen===false?L.tipAllow:s.bat?L.tipOn:L.tipOff);
+  $('allow').hidden=s.quyen!==false||s.nghi;$('pause').hidden=!$('allow').hidden; // chưa có quyền thì chưa có gì để tạm dừng
   $('pause').setAttribute('aria-pressed',s.nghi);set($('pause'),s.nghi?L.resume:L.pause);
   set($('size'),s.rong?L.less:L.more);
   set($('ver'),L.home[s.he]||'');set($('about'),L.about(s.ban));set($('help'),L.help[s.he]||'');
@@ -183,7 +214,7 @@ function draw(s){
   $('words').replaceChildren(...s.tu.map(([raw,out])=>{
     const li=document.createElement('li'),mk=(t,c,x)=>{const e=document.createElement(t);e.className=c;e.textContent=x;li.append(e);return e};
     mk('span','raw',L.typed(raw));mk('span','out',out);const b=mk('button','flat',L.forget);b.setAttribute('aria-label',L.forgetX(out));
-    b.onclick=()=>{const next=(li.nextElementSibling||li.previousElementSibling)?.dataset.raw;run('quen '+raw).then(()=>{([...$('words').children].find(l=>l.dataset.raw===next)?.lastChild||$('try')).focus()})};
+    b.onclick=()=>{const next=(li.nextElementSibling||li.previousElementSibling)?.dataset.raw;run('quen '+raw).then(()=>{([...$('words').children].find(l=>l.dataset.raw===next)?.lastChild||$('t2')).focus()})};
     li.dataset.raw=raw;return li}));
 }
 // cửa sổ trên macOS không tự mở liên kết ra ngoài, nên nhờ tiến trình mở bằng ứng dụng mặc định
@@ -195,6 +226,9 @@ for(const g of document.querySelectorAll('.two')){
   g.onclick=e=>{const b=e.target.closest('button');if(b)pick(b)};
   g.onkeydown=e=>{if(/^Arrow/.test(e.key)){e.preventDefault();pick([...g.children].find(b=>b!==document.activeElement))}};
 }
+const TABS=[$('t1'),$('t2')],tab=k=>TABS.forEach((b,i)=>{b.setAttribute('aria-selected',i===k);b.tabIndex=i===k?0:-1;$('p'+(i+1)).hidden=i!==k});tab(0);
+TABS.forEach((b,i)=>{b.onclick=()=>tab(i);b.onkeydown=e=>{if(/^Arrow(Left|Right)/.test(e.key)){tab(1-i);TABS[1-i].focus()}}});
+$('try').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.target.value=''}}; // ô một dòng, Enter để gõ câu khác
 $('all').onclick=()=>{ // bấm hai lần mới xoá hết
   if(!sure){set($('all'),L.sure);sure=setTimeout(()=>{sure=0;set($('all'),L.forgetAll)},4000);return}
   clearTimeout(sure);sure=0;set($('all'),L.forgetAll);run('quen-het')};

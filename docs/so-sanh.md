@@ -40,7 +40,7 @@ Mỗi từ gõ đứng một mình, chạy từ mã trong repo.
 | car | cả | cả | car | cả (sai) |
 | own | ơn | ơn | own | ơn (sai) |
 | queue | quêu | quêu | queue | quêu (sai) |
-| max-width | mẵ-idth | max-width | max-width | mã-width (sai) |
+| max-width | mẵ-idth | max-width | max-width | max-width |
 
 ## Tốt và chưa tốt
 
@@ -61,6 +61,7 @@ Dự án từng xét hai kiểu mới. Tính cả dấu cách, Gõ Kết ít ph�
 - Số đo trên Wikipedia không đưa vào bảng, vì mô hình cũng học từ Wikipedia.
 - Các bảng trên đo trước khi sửa lỗi tes ra tế. Đo lại riêng phần thay đổi trên tập test của ViLexNorm, tách câu theo cách khác nên số không so thẳng với bảng: Telex 99,71% thành 99,72%, bỏ dấu mũ giữ 94,97%. Người gõ bỏ dấu mũ mà Vilex chưa kịp quen thì giảm từ 93,45% còn 92,85%.
 - Thử bỏ từng phần của mô hình cho thấy bảng bộ ba âm tiết, chiếm 55% dung lượng, không giúp tin nhắn mà còn làm giảm 0,05 tới 1,7 điểm. Chưa đo trên loại văn bản khác nên bản hiện tại vẫn giữ. Chi tiết trong [bài nghiên cứu](../paper/vilex.pdf).
+- max và mã gõ cùng dãy phím trong Telex. Vilex nhìn từ đứng trước và đứng sau để chọn: giá max, mã giảm giá. Đứng một mình thì ra max, gõ tiếp số thì thành mã số. Câu không có gợi ý rõ vẫn có thể sai, khi đó chạm Shift.
 - Cách tạo tập câu trộn Việt Anh chưa được ghi lại.
 
 Đo lại: `MAX=100000 ./target/release/bench ../model/ship.bin Telex,Vni,Tone,Bare,Mixed <các tệp văn bản>` trong thư mục core.

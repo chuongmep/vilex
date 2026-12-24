@@ -105,10 +105,10 @@ fn unknown_text_is_left_alone() {
     assert_eq!(t.edit_backspace(), None); assert_eq!(t.edit_switch(&mut e), None);
 }
 
-/// Các ca cố ý làm khó. Bảy ca còn sai được ghi tên ở đây, không che. Sửa được ca nào thì bỏ khỏi danh sách.
+/// Các ca cố ý làm khó. Sáu ca còn sai được ghi tên ở đây, không che. Sửa được ca nào thì bỏ khỏi danh sách.
 #[test]
 fn hard_cases() {
-    const KNOWN: [&str; 7] = ["max-width: 100px", "nghe nhacj too quas", "queue ddaayf", "own", "nhaf cos car", "khphas", "okie nha"];
+    const KNOWN: [&str; 6] = ["nghe nhacj too quas", "queue ddaayf", "own", "nhaf cos car", "khphas", "okie nha"];
     let mut e = engine(); let (mut ok, mut all, mut wrong) = (0, 0, vec![]);
     for (group, cases) in CASES {
         let (mut a, mut b) = (0, 0);
@@ -204,3 +204,14 @@ thasng|tháng
 hojc|học
 tuyeen|tuyên"#),
 ];
+
+/// max và mã gõ cùng một dãy phím trong Telex, chỉ từ bên cạnh mới phân biệt được
+#[test]
+fn max_or_ma() {
+    let mut e = engine();
+    for (keys, want) in [
+        ("max ", "max "), ("gias max ", "giá max "), ("chowi max ", "chơi max "), ("tooi chir cos max 3 ngayf ", "tôi chỉ có max 3 ngày "), ("max ddieemr ", "max điểm "),
+        ("max soos ", "mã số "), ("max giamr gias ", "mã giảm giá "), ("quets max ", "quét mã "), ("nhaapj max xacs nhaanj ", "nhập mã xác nhận "), ("guwir max cho em ", "gửi mã cho em "),
+        ("max-width ", "max-width "), ("max(a, b) ", "max(a, b) "), ("Math.max(a) ", "Math.max(a) "), ("ma4 ", "mã "), ("tooi xem hamf(x) ", "tôi xem hàm(x) "),
+    ] { assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "gõ {keys:?}"); }
+}

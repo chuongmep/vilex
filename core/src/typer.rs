@@ -225,7 +225,8 @@ impl Typer {
         let ja = std::mem::take(&mut self.ja);
         if let Some(mut c) = self.cur.take() {
             let joined = self.last.take().filter(|l| l.joined); let all = c.keys();
-            let code_after = matches!(sep, '@' | '_' | '\\');
+            // max-width, max(a, b): từ mượn dính liền với dấu của mã thì để nguyên phím
+            let code_after = matches!(sep, '@' | '_' | '\\') || (matches!(sep, '-' | '(' | '[' | '=') && e.is_loan(&all));
             if self.kind != Kind::Vilex {
                 if !c.code { let t = self.classic(e, &all, true); self.put(&mut c, &t); }
                 c.lang = Lang::Neutral;
