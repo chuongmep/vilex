@@ -1,0 +1,6 @@
+{
+  // Trang gõ thử, chỉ có tệp tĩnh. Deploy: npx wrangler deploy
+  "name": "vilex",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./page" }
+}

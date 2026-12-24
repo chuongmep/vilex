@@ -67,6 +67,12 @@ Vì sao làm cách này: hook bàn phím trên Windows và event tap trên macOS
 
 ## Build lõi và trang web
 
+Đưa trang gõ thử lên Cloudflare, cấu hình ở wrangler.jsonc:
+
+```
+npx wrangler deploy
+```
+
 Lệnh build wasm và cập nhật trang web nằm ở [docs/mo-hinh.md](docs/mo-hinh.md#vilex_corewasm).
 
 ## Kiểm tra
