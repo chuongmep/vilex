@@ -96,7 +96,7 @@ Cài xong Vilex tự mở và gõ được ngay. Chạy lại lệnh trên để
 | --- | --- | --- |
 | Windows | Không có | Thoát Vilex, xoá thư mục %LOCALAPPDATA%\Programs\Vilex |
 | macOS 11 trở lên | Bấm nút Cho phép trong cửa sổ Vilex, bật Vilex trong mục Trợ năng | Thoát Vilex, xoá Vilex.app |
-| Linux có IBus | GNOME: nhấn Super+Space để chọn Vilex. Máy khác: thêm Tiếng Việt (Vilex) trong cài đặt bàn phím | Chạy cai-dat.sh --go trong gói tải về |
+| Linux có IBus | GNOME: nhấn Super+Space để chọn Vilex. Máy khác: thêm Tiếng Việt (Vilex) trong cài đặt bàn phím | Chạy setup.sh --go trong gói tải về |
 
 Một tệp chạy khoảng 4,6 MB, đã gồm mô hình và giao diện. Không cần mạng, không gửi gì đi.
 
@@ -121,7 +121,7 @@ Cửa sổ là một tiến trình riêng của cùng tệp chạy, chỉ sống
 ```
 cd desktop
 cargo build --release      # Windows, Linux. Linux cần gói libibus-1.0-dev
-./linux/cai-dat.sh         # Linux: build rồi cài
+./linux/setup.sh         # Linux: build rồi cài
 ./macos/dong-goi.sh        # macOS: tạo target/Vilex.app
 ```
 

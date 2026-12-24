@@ -26,7 +26,7 @@ main() {
   [ -n "$want" ] && [ "${got%% *}" = "$want" ] || die "Tệp tải về không khớp mã kiểm tra, không cài."
   tar -xzf "$tmp/$file" -C "$tmp"
 
-  if [ "$file" = vilex-linux-x64.tar.gz ]; then "$tmp/vilex/cai-dat.sh"; return; fi
+  if [ "$file" = vilex-linux-x64.tar.gz ]; then "$tmp/vilex/setup.sh"; return; fi
 
   dir=/Applications; [ -w "$dir" ] || { dir="$HOME/Applications"; mkdir -p "$dir"; }
   if [ -d "$dir/Vilex.app" ]; then

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Cài Vilex cho IBus. Gỡ: ./cai-dat.sh --go
+# Cài Vilex cho IBus. Gỡ: ./setup.sh --go
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 root=""

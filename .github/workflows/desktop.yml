@@ -33,7 +33,7 @@ jobs:
         run: |
           cd desktop && mkdir dist
           case ${{ matrix.name }} in
-            linux) cargo build --release; cp target/release/vilex linux/cai-dat.sh ui/vilex.svg dist/ ;;
+            linux) cargo build --release; cp target/release/vilex linux/setup.sh ui/vilex.svg dist/ ;;
             windows) RUSTFLAGS="-C target-feature=+crt-static" cargo build --release; cp target/release/vilex.exe dist/ ;;
             macos) ./macos/dong-goi.sh; cp -R "target/Vilex.app" dist/ ;;
           esac

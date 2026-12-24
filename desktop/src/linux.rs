@@ -49,7 +49,7 @@ pub fn run(arg: Option<&str>) {
         Some("--ibus") => unsafe { serve() },
         Some("--xml") => print!("{}", component()),
         None => ui::run(),
-        _ => println!("Vilex chạy qua IBus. Cài bằng cai-dat.sh, rồi thêm Vilex trong phần cài đặt bàn phím.\n\n  --cai-dat   mở cửa sổ cài đặt, cũng là việc khi không ghi gì thêm\n  --ibus   do IBus tự gọi\n  --xml    in tệp khai báo cho IBus\n  --thu    gõ thử, mỗi dòng nhập là một chuỗi phím"),
+        _ => println!("Vilex chạy qua IBus. Cài bằng setup.sh, rồi thêm Vilex trong phần cài đặt bàn phím.\n\n  --cai-dat   mở cửa sổ cài đặt, cũng là việc khi không ghi gì thêm\n  --ibus   do IBus tự gọi\n  --xml    in tệp khai báo cho IBus\n  --thu    gõ thử, mỗi dòng nhập là một chuỗi phím"),
     }
 }
 
