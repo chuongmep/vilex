@@ -30,24 +30,55 @@ python3 -m http.server 8000 --directory page
 | Thư mục | Nội dung |
 | --- | --- |
 | core | Lõi Rust, không dùng thư viện ngoài. typer.rs là lớp gõ dùng chung cho web và ba hệ máy, engine.rs đoán chữ, syl.rs là luật âm tiết, model.rs đọc mô hình, api.rs là cổng wasm, sim.rs và bin/bench.rs để đo, bin/train.rs để huấn luyện |
-| desktop | Bộ gõ cài được cho Windows, macOS và Linux. app.rs là phần chung, windows.rs, macos.rs và linux.rs nối với từng hệ máy |
+| desktop | Bộ gõ cài được cho Windows, macOS và Linux. app.rs là phần chung, windows.rs, macos.rs và linux.rs nối với từng hệ máy, ui.rs và ui/cai-dat.html là cửa sổ |
+| cai.sh, cai.ps1 | Bộ cài một dòng lệnh |
 | model | ship.bin (mô hình 4 MB), vilex_core.wasm (lõi đã build), nhat-loi-cu.wasm (lõi tiếng Nhật và các kiểu gõ cũ để so) |
 | docs | So sánh, mô hình và bản nghiên cứu |
 | page | Trang gõ thử. go.js chỉ là cầu nối tới lõi Rust, app.js lo phần giao diện. Các tệp .txt là base64 của mô hình và wasm |
 | tests | Kiểm tra trang web bằng Node. Kiểm tra lớp gõ nằm ở core/tests |
 | results | Kết quả đo trên văn bản giữ riêng |
 
-## Dùng trên máy tính
+## Cài trên máy tính
 
-Một tệp chạy khoảng 4,5 MB, đã gồm mô hình. Không cần mạng, không gửi gì đi.
+macOS và Linux:
 
-| Hệ máy | Cài | Ghi chú |
+```
+curl -fsSL https://raw.githubusercontent.com/chuongmep/vilex/main/cai.sh | sh
+```
+
+Windows 10 trở lên, trong cmd hoặc PowerShell:
+
+```
+curl.exe -fsSL https://raw.githubusercontent.com/chuongmep/vilex/main/cai.ps1 | powershell -NoProfile -Command -
+```
+
+Cài xong Vilex tự mở và gõ được ngay. Chạy lại lệnh trên để cập nhật. Hai lệnh này chỉ chạy cho mọi người khi repo để công khai. Khi repo còn riêng tư, hãy tải tệp ở trang Releases.
+
+| Hệ máy | Việc phải làm một lần | Gỡ |
 | --- | --- | --- |
-| Windows | Mở vilex.exe | Biểu tượng V ở khay. Bấm trái để bật tắt, bấm phải để mở trình đơn |
-| macOS 11 trở lên | Mở Vilex.app, cấp quyền Trợ năng | Chữ V trên thanh trình đơn. Bản này chưa ký với Apple nên lần đầu phải cho phép trong phần Quyền riêng tư và bảo mật |
-| Linux có IBus | Chạy cai-dat.sh, rồi thêm Tiếng Việt (Vilex) trong cài đặt bàn phím | Đã thử trên X11, chưa thử trên Wayland. Gỡ bằng cai-dat.sh --go |
+| Windows | Không có | Thoát Vilex, xoá thư mục %LOCALAPPDATA%\Programs\Vilex |
+| macOS 11 trở lên | Bấm nút Cho phép trong cửa sổ Vilex, bật Vilex trong mục Trợ năng | Thoát Vilex, xoá Vilex.app |
+| Linux có IBus | GNOME: nhấn Super+Space để chọn Vilex. Máy khác: thêm Tiếng Việt (Vilex) trong cài đặt bàn phím | Chạy cai-dat.sh --go trong gói tải về |
 
-Khi GitHub Actions chạy được, tệp cho cả ba hệ máy nằm ở mục Artifacts của mỗi lần chạy. Tự build:
+Một tệp chạy khoảng 4,6 MB, đã gồm mô hình và giao diện. Không cần mạng, không gửi gì đi.
+
+## Dùng
+
+| Thao tác | Việc |
+| --- | --- |
+| Chạm Shift | Đổi từ vừa gõ sang cách hiểu kế tiếp. Có thể chuyển sang phím Ctrl |
+| Ctrl+Shift | Bật tắt |
+| Bấm biểu tượng V | Windows: bấm để bật tắt, bấm đúp để mở cửa sổ, bấm phải để mở trình đơn. macOS và Linux: mở trình đơn |
+| Đóng cửa sổ | Vilex vẫn chạy ở khay hoặc thanh trình đơn |
+| Tạm dừng | Vilex không nhận phím nào nữa, kể cả Shift và Ctrl+Shift, để bạn dùng bộ gõ khác của máy. Mở lại Vilex thì hết tạm dừng |
+
+Khi máy chuyển sang bộ gõ Trung, Nhật, Hàn, Vilex tự nhường và tự trở lại khi bạn chuyển về, không cần bấm Tạm dừng.
+
+Cửa sổ và trình đơn có tiếng Việt và tiếng Anh, đổi ở góc trên của cửa sổ.
+
+Cửa sổ là một tiến trình riêng của cùng tệp chạy, chỉ sống khi đang mở. Cài đặt và các từ bạn đã tự đổi nằm trong thư mục vilex ở %APPDATA%, ~/Library/Application Support hoặc ~/.config.
+
+## Tự build bản máy tính
 
 ```
 cd desktop
@@ -55,13 +86,6 @@ cargo build --release      # Windows, Linux. Linux cần gói libibus-1.0-dev
 ./linux/cai-dat.sh         # Linux: build rồi cài
 ./macos/dong-goi.sh        # macOS: tạo target/Vilex.app
 ```
-
-| Phím | Việc |
-| --- | --- |
-| Chạm Shift | Đổi từ vừa gõ sang cách hiểu kế tiếp. Có thể chuyển sang phím Ctrl trong trình đơn |
-| Ctrl+Shift | Bật tắt |
-
-Cài đặt và các từ bạn đã tự đổi nằm trong thư mục vilex ở %APPDATA%, ~/Library/Application Support hoặc ~/.config.
 
 Vì sao làm cách này: hook bàn phím trên Windows và event tap trên macOS chỉ cần một tiến trình. TSF nạp bộ gõ vào từng ứng dụng, nên muốn nhẹ thì phải tách thêm một tiến trình phục vụ, để dành cho bản sau.
 
@@ -93,10 +117,14 @@ Văn bản để đo và để huấn luyện không nằm trong repo vì giấy
 ## Giới hạn
 
 - Mọi số đo là mô phỏng. Chưa có người thật nào gõ thử.
-- Bản Windows mới thử trên Wine, bản Linux mới thử với IBus và GTK 3 trên X11. Bản macOS mới qua bước kiểm tra kiểu của trình biên dịch, chưa build và chưa chạy trên máy Mac nào.
+- Bản Windows mới thử trên Wine, bản Linux mới thử với IBus và GTK 3 trên X11. Bản macOS được build chéo từ Linux, ký tạm, và chưa chạy trên máy Mac nào. Việc tự nhường cho bộ gõ Trung, Nhật, Hàn chưa thử với bộ gõ thật.
 - Windows và macOS sửa chữ bằng cách xoá lùi rồi gõ lại. Ô địa chỉ trình duyệt có tự điền, terminal, và Notepad mới của Windows 11 có thể rối chữ. Gặp thì bấm Ctrl+Shift để tắt tạm.
 - Trên Windows, bộ gõ không nhận phím trong ứng dụng chạy quyền quản trị, và không biết đâu là ô mật khẩu. Hãy tắt khi gõ mật khẩu. Linux nhận ra ô mật khẩu khi ứng dụng có báo.
 - Chưa có bản Fcitx5 và bản iPhone. Bản desktop không gồm tiếng Nhật.
 - Chưa xem được trang trên iPhone thật. Trang mới được kiểm tra bằng trình duyệt giả lập, không có hình.
 - Không đánh dấu gì thì tin nhắn chỉ đúng khoảng 77%.
 - Telex và VNI để so là bản viết lại theo luật cũ, không phải UniKey hay Gõ Nhanh.
+
+## Liên hệ
+
+Copyright 2026 [@chuongmep](https://github.com/chuongmep). Liên hệ: chuongpqvn@gmail.com

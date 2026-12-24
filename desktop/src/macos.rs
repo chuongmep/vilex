@@ -1,7 +1,7 @@
 //! macOS: event tap để nhận phím và sửa chữ, chữ V hoặc E trên thanh trình đơn. Cần quyền Trợ năng.
-use crate::app::{with, App, Item, Key, Mod, Tap};
+use crate::{app::{with, App, Item, Key, Mod, Mode, Tap}, ui};
 use vilex_core::typer::Edit;
-use std::{cell::Cell, ffi::{c_char, c_void, CStr, CString}, mem::transmute, path::PathBuf, ptr::null_mut};
+use std::{cell::Cell, sync::atomic::{AtomicBool, Ordering::Relaxed}, ffi::{c_char, c_void, CStr, CString}, mem::transmute, path::PathBuf, ptr::null_mut};
 
 type Ptr = *mut c_void;
 type TapProc = unsafe extern "C" fn(Ptr, u32, Ptr, Ptr) -> Ptr;
@@ -24,6 +24,7 @@ extern "C" {
 #[link(name = "CoreFoundation", kind = "framework")]
 extern "C" {
     fn CFRelease(x: Ptr);
+    fn CFEqual(a: Ptr, b: Ptr) -> u8;
     fn CFMachPortCreateRunLoopSource(a: Ptr, port: Ptr, order: isize) -> Ptr;
     fn CFRunLoopGetMain() -> Ptr;
     fn CFRunLoopAddSource(l: Ptr, s: Ptr, mode: Ptr);
@@ -33,7 +34,16 @@ extern "C" {
     fn CFAbsoluteTimeGetCurrent() -> f64;
     static kCFRunLoopCommonModes: Ptr;
 }
+#[link(name = "Carbon", kind = "framework")]
+extern "C" {
+    fn TISCopyCurrentKeyboardInputSource() -> Ptr;
+    fn TISGetInputSourceProperty(s: Ptr, key: Ptr) -> Ptr;
+    static kTISPropertyInputSourceType: Ptr;
+    static kTISPropertyInputModeID: Ptr;
+    static kTISTypeKeyboardLayout: Ptr;
+}
 #[link(name = "AppKit", kind = "framework")] extern "C" {}
+#[link(name = "WebKit", kind = "framework")] extern "C" {}
 #[link(name = "objc")]
 extern "C" {
     fn objc_getClass(n: *const c_char) -> Ptr;
@@ -65,11 +75,12 @@ thread_local! {
     static MENU: Cell<Ptr> = const { Cell::new(null_mut()) };
 }
 
-pub fn run(_: Option<&str>) { unsafe { start() } }
+/// --an: mở cùng máy, không hiện cửa sổ
+pub fn run(arg: Option<&str>) { unsafe { start(arg != Some("--an")) } }
 unsafe fn class(n: &CStr) -> Ptr { objc_getClass(n.as_ptr()) }
 unsafe fn string(s: &str) -> Ptr { let c = CString::new(s).unwrap_or_default(); msg!(class(c"NSString"), c"stringWithUTF8String:", c.as_ptr() => *const c_char) }
 
-unsafe fn start() {
+unsafe fn start(show: bool) {
     let pool = objc_autoreleasePoolPush();
     with(|_| ()); // nạp mô hình trước phím đầu tiên
     let app = msg!(class(c"NSApplication"), c"sharedApplication");
@@ -81,6 +92,7 @@ unsafe fn start() {
         AXIsProcessTrustedWithOptions(msg!(class(c"NSDictionary"), c"dictionaryWithObject:forKey:", yes => Ptr, kAXTrustedCheckOptionPrompt => Ptr));
         CFRunLoopAddTimer(CFRunLoopGetMain(), CFRunLoopTimerCreate(null_mut(), CFAbsoluteTimeGetCurrent() + 2.0, 2.0, 0, 0, on_timer, null_mut()), kCFRunLoopCommonModes);
     }
+    if show { ui::open(); }
     objc_autoreleasePoolPop(pool);
     msg!(app, c"run");
 }
@@ -97,8 +109,18 @@ unsafe fn listen() -> bool {
     CGEventTapEnable(tap, true); TAP.set(tap); true
 }
 
+/// Máy đang chọn một bộ gõ như Pinyin hay Kotoeri chứ không phải bố cục phím thường. Chế độ Romaji của bộ gõ Nhật thì vẫn là gõ thường
+unsafe fn other_ime() -> bool {
+    let s = TISCopyCurrentKeyboardInputSource(); if s.is_null() { return false; }
+    let (kind, id) = (TISGetInputSourceProperty(s, kTISPropertyInputSourceType), TISGetInputSourceProperty(s, kTISPropertyInputModeID));
+    let plain = kind.is_null() || CFEqual(kind, kTISTypeKeyboardLayout) != 0 || (!id.is_null() && msg!(id, c"isEqualToString:", string("com.apple.inputmethod.Roman") => Ptr) as usize & 0xff != 0);
+    CFRelease(s); !plain
+}
+
 // ---- bàn phím
 unsafe extern "C" fn on_event(proxy: Ptr, kind: u32, e: Ptr, _: Ptr) -> Ptr {
+    let y = other_ime();
+    if with(|a| a.sync() | a.yield_to_system(y)) { refresh(); } // cửa sổ vừa đổi gì đó, hoặc máy vừa đổi bộ gõ
     match kind {
         KEY_DOWN => if key(proxy, e) { return null_mut(); },
         FLAGS => modifier(proxy, e),
@@ -151,37 +173,80 @@ unsafe extern "C" fn on_choose(_: Ptr, _: Ptr, sender: Ptr) {
     let Some(i) = Item::from_id(msg!(sender, c"tag") as usize) else { return };
     match i {
         Item::Quit => { with(App::save_words); std::process::exit(0) }
-        Item::Login => set_login(!login()),
+        Item::Settings => return ui::open(),
+        Item::Login => set_login(login() == Some(false)),
         i => with(|a| a.toggle(i)),
     }
     refresh();
 }
+/// Bấm đúp Vilex.app khi nó đang chạy
+unsafe extern "C" fn on_reopen(_: Ptr, _: Ptr, _: Ptr, _: i8) -> i8 { ui::open(); 1 }
 unsafe fn build_menu() {
     let c = objc_allocateClassPair(class(c"NSObject"), c"VilexMenu".as_ptr(), 0);
     let choose = sel_registerName(c"chon:".as_ptr());
-    class_addMethod(c, choose, on_choose as *const c_void, c"v@:@".as_ptr()); objc_registerClassPair(c);
-    let target = msg!(c, c"new"); let menu = msg!(class(c"NSMenu"), c"new");
+    class_addMethod(c, choose, on_choose as *const c_void, c"v@:@".as_ptr());
+    class_addMethod(c, sel_registerName(c"applicationShouldHandleReopen:hasVisibleWindows:".as_ptr()), on_reopen as *const c_void, c"c@:@c".as_ptr()); objc_registerClassPair(c);
+    let target = msg!(c, c"new"); msg!(msg!(class(c"NSApplication"), c"sharedApplication"), c"setDelegate:", target => Ptr); let menu = msg!(class(c"NSMenu"), c"new");
     for i in Item::ALL {
-        if i == Item::Quit { msg!(menu, c"addItem:", msg!(class(c"NSMenuItem"), c"separatorItem") => Ptr); }
-        let it = msg!(menu, c"addItemWithTitle:action:keyEquivalent:", string(i.label()) => Ptr, choose => Ptr, string("") => Ptr);
+        if matches!(i, Item::On | Item::Guess | Item::Quit) { msg!(menu, c"addItem:", msg!(class(c"NSMenuItem"), c"separatorItem") => Ptr); }
+        let it = msg!(menu, c"addItemWithTitle:action:keyEquivalent:", string(i.label(false)) => Ptr, choose => Ptr, string("") => Ptr);
         msg!(it, c"setTarget:", target => Ptr); msg!(it, c"setTag:", i as isize => isize);
     }
     let item = msg!(msg!(msg!(class(c"NSStatusBar"), c"systemStatusBar"), c"statusItemWithLength:", -1.0 => f64), c"retain");
     msg!(item, c"setMenu:", menu => Ptr); MENU.set(menu); BUTTON.set(msg!(item, c"button"));
 }
 unsafe fn refresh() {
-    let on = with(|a| a.is_on());
-    msg!(BUTTON.get(), c"setTitle:", string(if TAP.get().is_null() && AXIsProcessTrustedWithOptions(null_mut()) == 0 { "V: chờ quyền" } else if on { "V" } else { "E" }) => Ptr);
+    let (mode, english) = with(|a| (a.mode(), a.english()));
+    msg!(BUTTON.get(), c"setTitle:", string(if TAP.get().is_null() && AXIsProcessTrustedWithOptions(null_mut()) == 0 { if english { "V: allow" } else { "V: chờ quyền" } } else { match mode { Mode::Viet => "V", Mode::Off => "E", Mode::Paused => if english { "V paused" } else { "V nghỉ" } } }) => Ptr);
     for i in Item::ALL {
-        let v = if i == Item::Login { login() } else { with(|a| a.checked(i)) };
-        msg!(msg!(MENU.get(), c"itemWithTag:", i as isize => isize), c"setState:", v as isize => isize);
+        let v = if i == Item::Login { login() == Some(true) } else { with(|a| a.checked(i)) };
+        let it = msg!(MENU.get(), c"itemWithTag:", i as isize => isize);
+        msg!(it, c"setTitle:", string(i.label(english)) => Ptr); msg!(it, c"setState:", v as isize => isize);
     }
+}
+
+// ---- cửa sổ, chạy trong tiến trình riêng: một WKWebView của hệ thống
+#[repr(C)] #[derive(Clone, Copy)] struct Rect { x: f64, y: f64, w: f64, h: f64 }
+#[repr(C)] #[derive(Clone, Copy)] struct Size { w: f64, h: f64 }
+static WIDE: AtomicBool = AtomicBool::new(false);
+static RESIZE: AtomicBool = AtomicBool::new(false);
+static CLOSE: AtomicBool = AtomicBool::new(false);
+pub fn resize(wide: bool) { WIDE.store(wide, Relaxed); RESIZE.store(true, Relaxed); }
+pub fn close() { CLOSE.store(true, Relaxed); }
+/// Hiện trang trong cửa sổ và chạy tới khi người dùng đóng
+pub fn window(url: &str, (w, h): (u32, u32)) { unsafe {
+    let pool = objc_autoreleasePoolPush();
+    let app = msg!(class(c"NSApplication"), c"sharedApplication");
+    msg!(app, c"setActivationPolicy:", 1 => isize);
+    let r = Rect { x: 0.0, y: 0.0, w: w as f64, h: h as f64 };
+    // có tiêu đề, đóng, thu xuống, kéo giãn
+    let win = msg!(msg!(class(c"NSWindow"), c"alloc"), c"initWithContentRect:styleMask:backing:defer:", r => Rect, 15 => usize, 2 => usize, 0 => i8);
+    msg!(win, c"setTitle:", string("Vilex") => Ptr); msg!(win, c"setReleasedWhenClosed:", 0 => i8);
+    let web = msg!(msg!(class(c"WKWebView"), c"alloc"), c"initWithFrame:", r => Rect);
+    msg!(web, c"loadRequest:", msg!(class(c"NSURLRequest"), c"requestWithURL:", msg!(class(c"NSURL"), c"URLWithString:", string(url) => Ptr) => Ptr) => Ptr);
+    msg!(win, c"setContentView:", web => Ptr); msg!(win, c"center");
+    let c = objc_allocateClassPair(class(c"NSObject"), c"VilexWindow".as_ptr(), 0);
+    class_addMethod(c, sel_registerName(c"windowWillClose:".as_ptr()), on_close as *const c_void, c"v@:@".as_ptr()); objc_registerClassPair(c);
+    msg!(win, c"setDelegate:", msg!(c, c"new") => Ptr); BUTTON.set(win);
+    CFRunLoopAddTimer(CFRunLoopGetMain(), CFRunLoopTimerCreate(null_mut(), CFAbsoluteTimeGetCurrent(), 0.1, 0, 0, on_window_timer, null_mut()), kCFRunLoopCommonModes);
+    msg!(win, c"makeKeyAndOrderFront:", null_mut() => Ptr); msg!(app, c"activateIgnoringOtherApps:", 1 => i8);
+    objc_autoreleasePoolPop(pool);
+    msg!(app, c"run");
+} }
+unsafe extern "C" fn on_close(_: Ptr, _: Ptr, _: Ptr) { std::process::exit(0) }
+unsafe extern "C" fn on_window_timer(_: Ptr, _: Ptr) {
+    if CLOSE.load(Relaxed) { std::process::exit(0) }
+    if RESIZE.swap(false, Relaxed) { let (w, h) = ui::size(WIDE.load(Relaxed)); msg!(BUTTON.get(), c"setContentSize:", Size { w: w as f64, h: h as f64 } => Size); }
 }
 
 // ---- mở cùng máy
 fn agent() -> Option<PathBuf> { std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/LaunchAgents/vilex.plist")) }
-fn login() -> bool { agent().is_some_and(|p| p.exists()) }
-fn set_login(on: bool) {
+pub fn login() -> Option<bool> { agent().map(|p| p.exists()) }
+/// Bộ gõ tự thấy tệp đổi ở phím hoặc cú bấm chuột kế tiếp
+pub fn changed() {}
+pub fn allowed() -> Option<bool> { Some(unsafe { AXIsProcessTrustedWithOptions(null_mut()) } != 0) }
+pub fn ask_permission() { let _ = std::process::Command::new("open").arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility").status(); }
+pub fn set_login(on: bool) {
     let (Some(p), Ok(exe)) = (agent(), std::env::current_exe()) else { return };
     if !on { let _ = std::fs::remove_file(p); return; }
     let exe = exe.display().to_string().replace('&', "&amp;").replace('<', "&lt;");
@@ -189,7 +254,7 @@ fn set_login(on: bool) {
     let _ = std::fs::write(p, format!(r#"<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>Label</key><string>vilex</string>
-<key>ProgramArguments</key><array><string>{exe}</string></array>
+<key>ProgramArguments</key><array><string>{exe}</string><string>--an</string></array>
 <key>RunAtLoad</key><true/>
 </dict></plist>
 "#));

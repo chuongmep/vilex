@@ -59,6 +59,7 @@ Dự án từng xét hai kiểu mới. Tính cả dấu cách, Gõ Kết ít ph�
 - Tham số chỉnh trên tập dev, không chạm tập test.
 - Kết quả gốc trong [results](../results): test_cu.txt (Telex, VNI), test_thuan.txt (Vilex), ung_vien.txt (Gõ Tâm, Gõ Kết), pha.txt (81 ca khó).
 - Số đo trên Wikipedia không đưa vào bảng, vì mô hình cũng học từ Wikipedia.
+- Các bảng trên đo trước khi sửa lỗi tes ra tế. Đo lại riêng phần thay đổi trên tập test của ViLexNorm, tách câu theo cách khác nên số không so thẳng với bảng: Telex 99,71% thành 99,72%, bỏ dấu mũ giữ 94,97%. Người gõ bỏ dấu mũ mà Vilex chưa kịp quen thì giảm từ 93,45% còn 92,85%.
 - Cách tạo tập câu trộn Việt Anh chưa được ghi lại.
 
 Đo lại: `MAX=100000 ./target/release/bench ../model/ship.bin Telex,Vni,Tone,Bare,Mixed <các tệp văn bản>` trong thư mục core.

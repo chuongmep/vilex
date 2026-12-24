@@ -5,9 +5,12 @@
   <key>CFBundleIdentifier</key><string>io.github.chuongmep.vilex</string>
   <key>CFBundleName</key><string>Vilex</string>
   <key>CFBundleExecutable</key><string>vilex</string>
+  <key>CFBundleIconFile</key><string>vilex</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+  <key>NSHumanReadableCopyright</key><string>Copyright 2026 @chuongmep</string>
   <key>LSUIElement</key><true/>
 </dict>
 </plist>

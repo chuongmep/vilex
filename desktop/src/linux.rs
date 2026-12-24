@@ -1,5 +1,5 @@
 //! Linux: một engine IBus, chạy trên cả X11 lẫn Wayland. Từ đang gõ nằm trong vùng chữ tạm nên không cần xoá lùi trong ứng dụng.
-use crate::app::{with, App, Item, Key, Mod, Tap};
+use crate::{app::{with, App, Item, Key, Mod, Mode, Tap}, ui};
 use std::{cell::Cell, ffi::{c_char, c_int, c_uint, c_void, CStr, CString}, ptr::null_mut};
 
 type Ptr = *mut c_void;
@@ -34,7 +34,7 @@ const PIN: c_uint = 9;
 const RELEASE: c_uint = 1 << 30;
 /// Ctrl, Alt, Super (hai cách ghi), Hyper, Meta
 const SHORTCUT: c_uint = 1 << 2 | 1 << 3 | 1 << 6 | 1 << 26 | 1 << 27 | 1 << 28;
-const ITEMS: [Item; 4] = [Item::On, Item::Guess, Item::NewStyle, Item::CtrlSwitch];
+const ITEMS: [Item; 6] = [Item::Settings, Item::On, Item::Pause, Item::Guess, Item::NewStyle, Item::CtrlSwitch];
 
 thread_local! {
     static CONN: Cell<Ptr> = const { Cell::new(null_mut()) };
@@ -48,9 +48,18 @@ pub fn run(arg: Option<&str>) {
     match arg {
         Some("--ibus") => unsafe { serve() },
         Some("--xml") => print!("{}", component()),
-        _ => println!("Vilex chạy qua IBus. Cài bằng desktop/linux/cai-dat.sh, rồi thêm Vilex trong phần cài đặt bàn phím.\n\n  --ibus   do IBus tự gọi\n  --xml    in tệp khai báo cho IBus\n  --thu    gõ thử, mỗi dòng nhập là một chuỗi phím"),
+        None => ui::run(),
+        _ => println!("Vilex chạy qua IBus. Cài bằng cai-dat.sh, rồi thêm Vilex trong phần cài đặt bàn phím.\n\n  --cai-dat   mở cửa sổ cài đặt, cũng là việc khi không ghi gì thêm\n  --ibus   do IBus tự gọi\n  --xml    in tệp khai báo cho IBus\n  --thu    gõ thử, mỗi dòng nhập là một chuỗi phím"),
     }
 }
+
+// IBus tự mở bộ gõ cùng máy, nên không có mục này
+pub fn login() -> Option<bool> { None }
+pub fn set_login(_: bool) {}
+/// Bộ gõ tự thấy tệp đổi ở phím kế tiếp
+pub fn changed() {}
+pub fn allowed() -> Option<bool> { None }
+pub fn ask_permission() {}
 
 /// Khai báo để IBus biết bộ gõ này nằm ở đâu
 fn component() -> String {
@@ -64,7 +73,7 @@ fn component() -> String {
   <version>{}</version>
   <author>chuongmep</author>
   <license>MIT</license>
-  <homepage>https://github.com/chuongmep/go-thuan</homepage>
+  <homepage>https://github.com/chuongmep/vilex</homepage>
   <textdomain>vilex</textdomain>
   <engines>
     <engine>
@@ -130,20 +139,22 @@ unsafe fn flush(e: Ptr) {
     show(e, String::new()); commit(e, &s); with(|a| a.typer.forget());
 }
 unsafe fn properties(e: Ptr) {
-    let list = ibus_prop_list_new();
+    let (list, english) = (ibus_prop_list_new(), with(|a| a.english()));
     for i in ITEMS {
         let key = CString::new((i as usize).to_string()).unwrap();
-        ibus_prop_list_append(list, ibus_property_new(key.as_ptr(), 1, text(i.label()), c"".as_ptr(), text(""), 1, 1, with(|a| a.checked(i)) as c_uint, null_mut()));
+        let kind = (i != Item::Settings) as c_uint; // 0: nút bấm, 1: bật tắt
+        ibus_prop_list_append(list, ibus_property_new(key.as_ptr(), kind, text(i.label(english)), c"".as_ptr(), text(""), 1, 1, with(|a| a.checked(i)) as c_uint, null_mut()));
     }
     ibus_engine_register_properties(e, list);
 }
 
-unsafe extern "C" fn on_focus_in(e: Ptr, _: Ptr) { SHOWN.take(); with(|a| a.typer.forget()); properties(e); }
+unsafe extern "C" fn on_focus_in(e: Ptr, _: Ptr) { SHOWN.take(); with(|a| { a.typer.forget(); a.sync(); }); properties(e); }
 /// Ứng dụng tự nhận nốt chữ tạm (COMMIT_ON_LEAVE), ở đây chỉ cần quên
 unsafe extern "C" fn on_leave(_: Ptr, _: Ptr) { SHOWN.take(); with(|a| { a.typer.forget(); a.save_words(); }); }
 unsafe extern "C" fn on_content(_: Ptr, purpose: c_uint, _: c_uint, _: Ptr) { SECRET.set(matches!(purpose, PASSWORD | PIN)); }
 unsafe extern "C" fn on_property(e: Ptr, name: *const c_char, _: c_uint, _: Ptr) {
     let Some(i) = CStr::from_ptr(name).to_str().ok().and_then(|s| s.parse().ok()).and_then(Item::from_id) else { return };
+    if i == Item::Settings { return ui::open(); }
     flush(e); with(|a| a.toggle(i)); properties(e);
 }
 
@@ -151,6 +162,7 @@ unsafe extern "C" fn on_key(e: Ptr, keyval: c_uint, _code: c_uint, state: c_uint
 /// true: đã nhận phím, ứng dụng không thấy phím đó nữa
 unsafe fn key(e: Ptr, keyval: c_uint, state: c_uint) -> bool {
     let down = state & RELEASE == 0;
+    if down && with(App::sync) { flush(e); properties(e); } // cửa sổ cài đặt vừa đổi gì đó
     let m = match keyval { 0xffe1 | 0xffe2 => Some(Mod::Shift), 0xffe3 | 0xffe4 => Some(Mod::Ctrl), _ => None };
     if let Some(m) = m {
         match with(|a| a.mod_key(m, down)) {
@@ -162,7 +174,7 @@ unsafe fn key(e: Ptr, keyval: c_uint, state: c_uint) -> bool {
     }
     if !down { return false; }
     if (0xffe5..=0xffee).contains(&keyval) || keyval == 0xfe03 { with(App::not_a_tap); return false; } // CapsLock, Alt, Super, AltGr
-    if SECRET.get() || !with(|a| a.is_on()) { with(App::not_a_tap); return false; }
+    if SECRET.get() || with(|a| a.mode()) != Mode::Viet { with(App::not_a_tap); return false; }
     let writing = { let s = SHOWN.take(); let w = !s.is_empty(); SHOWN.set(s); w };
     let k = if state & SHORTCUT != 0 { Key::Other } else {
         match keyval {
