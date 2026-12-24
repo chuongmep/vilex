@@ -17,6 +17,10 @@ pub struct Model {
     p1: &'static [u8], t2: Table, t3: Table, pub en: HashMap<&'static str, f32>, tri: &'static [u8],
 }
 pub const F: u16 = 0; pub const S: u16 = 1; pub const NO: u16 = u16::MAX;
+/// Chi phí của dấu mở câu, không có trong bảng đơn
+const START: f32 = 2.7;
+/// Chừa chỗ cho sai số, vì bảng đơn trộn thêm phụ đề và wordfreq
+const SLACK: f32 = 2.0;
 impl Model {
     /// Chép dữ liệu ra một chỗ giữ tới hết chương trình
     pub fn load(d: &[u8]) -> Option<Model> { Model::load_static(d.to_vec().leak()) }
@@ -39,9 +43,18 @@ impl Model {
     pub fn uni(&self, w: u16) -> f32 { self.p1[w as usize] as f32 / 12.0 }
     pub fn lm(&self, u: u16, v: u16, w: u16, a: (f32, f32)) -> f32 {
         if v == NO { return self.uni(w); }
-        if u != NO { if let Some(c) = self.t3.get(2 << 60 | (u as u64) << 32 | (v as u64) << 16 | w as u64) { return c; } }
+        // Bảng chỉ giữ 16 bit của khoá nên cứ khoảng 1.000 lần tra có một lần trùng giả. Một cụm không thể gặp nhiều hơn chính từ w,
+        // tức p(w|v) <= p(w)/p(v). Điểm nào tốt hơn mức đó là trùng giả, bỏ qua
+        let own = |x: u16| if x == S { START } else { self.uni(x) };
+        let two = self.t2.get(1 << 60 | (v as u64) << 16 | w as u64).filter(|c| *c > self.uni(w) - own(v) - SLACK);
+        if u != NO { if let Some(c) = self.t3.get(2 << 60 | (u as u64) << 32 | (v as u64) << 16 | w as u64) {
+            // cũng vậy: cụm ba từ không thể gặp nhiều hơn cụm hai từ nằm trong nó
+            let pair = self.t2.get(1 << 60 | (u as u64) << 16 | v as u64).unwrap_or(self.uni(v) + a.0);
+            let part = self.uni(w).max(own(v) + two.unwrap_or(self.uni(w) + a.0));
+            if c > part - own(u) - pair - SLACK { return c; }
+        } }
         let b = if u != NO { a.1 } else { 0.0 };
-        if let Some(c) = self.t2.get(1 << 60 | (v as u64) << 16 | w as u64) { return c + b; }
+        if let Some(c) = two { return c + b; }
         self.uni(w) + a.0 + b
     }
     /// chi phí của một từ viết bằng chữ cái Latin, và có trong từ điển Anh hay không

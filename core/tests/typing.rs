@@ -205,6 +205,17 @@ hojc|học
 tuyeen|tuyên"#),
 ];
 
+/// Lỗi tìm ra nhờ tests/many.rs
+#[test]
+fn found_by_many_cases() {
+    let mut e = engine();
+    for (keys, want) in [
+        ("khoongr lof ", "khổng lồ "), ("roofng ", "rồng "), ("ddoongf troojng ", "đồng trộng "), ("KIMF ", "KÌM "), ("KHEENS ", "KHẾN "), ("TIE6NG1 VIE65T ", "TIẾNG VIỆT "),
+        ("d9u7a1 ", "đứa "), ("ddi d9u7a1 ", "đi đứa "), ("da6y ", "dây "), ("huxw ", "hữ "), ("cars ", "cars "), ("goes ", "goes "), ("usually kinh ", "usually kinh "), ("officess ", "offices "), ("maix<i ", "mãi "),
+        ("ua6y2 ", "uầy "), ("www.abc.vn/xanh-seems ", "www.abc.vn/xanh-seems "), ("A4 ", "A4 "), ("MP3 ", "MP3 "), ("U23 ", "U23 "), ("NASA ", "NASA "),
+    ] { assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "gõ {keys:?}"); }
+}
+
 /// max và mã gõ cùng một dãy phím trong Telex, chỉ từ bên cạnh mới phân biệt được
 #[test]
 fn max_or_ma() {

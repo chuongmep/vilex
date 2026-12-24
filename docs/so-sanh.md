@@ -60,6 +60,7 @@ Dự án từng xét hai kiểu mới. Tính cả dấu cách, Gõ Kết ít ph�
 - Kết quả gốc trong [results](../results): test_cu.txt (Telex, VNI), test_thuan.txt (Vilex), ung_vien.txt (Gõ Tâm, Gõ Kết), pha.txt (81 ca khó).
 - Số đo trên Wikipedia không đưa vào bảng, vì mô hình cũng học từ Wikipedia.
 - Các bảng trên đo trước khi sửa lỗi tes ra tế. Đo lại riêng phần thay đổi trên tập test của ViLexNorm, tách câu theo cách khác nên số không so thẳng với bảng: Telex 99,71% thành 99,72%, bỏ dấu mũ giữ 94,97%. Người gõ bỏ dấu mũ mà Vilex chưa kịp quen thì giảm từ 93,45% còn 92,85%.
+- Sau đó bộ ca tự sinh tìm ra thêm khoảng mười lỗi, trong đó có lỗi trùng mã trong bảng của mô hình. Sửa xong, trên cùng tập test: Telex 99,75%, VNI 99,79%, bỏ dấu mũ 95,11%, không dấu từ 76,27% lên 77,62%. Các bảng trên và bài nghiên cứu vẫn là số của bản trước.
 - Thử bỏ từng phần của mô hình cho thấy bảng bộ ba âm tiết, chiếm 55% dung lượng, không giúp tin nhắn mà còn làm giảm 0,05 tới 1,7 điểm. Chưa đo trên loại văn bản khác nên bản hiện tại vẫn giữ. Chi tiết trong [bài nghiên cứu](../paper/vilex.pdf).
 - max và mã gõ cùng dãy phím trong Telex. Vilex nhìn từ đứng trước và đứng sau để chọn: giá max, mã giảm giá. Đứng một mình thì ra max, gõ tiếp số thì thành mã số. Câu không có gợi ý rõ vẫn có thể sai, khi đó chạm Shift.
 - Cách tạo tập câu trộn Việt Anh chưa được ghi lại.

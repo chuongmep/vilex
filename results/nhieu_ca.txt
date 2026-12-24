@@ -1,0 +1,46 @@
+Bộ ca kiểm tra sinh tự động, core/tests/many.rs. Cột cũ là commit 4c7f36b, cột mới là bản sau khi sửa. Số là số ca sai.
+
+ngẫu nhiên	cũ 1	mới 0	trên 12000
+(Nhập nhằng, không tính)	cũ 4000	mới 4022	trên 13297
+Ba từ, mỗi từ một kiểu gõ	cũ 27	mới 10	trên 3937
+Chữ Việt sau từ Anh	cũ 24	mới 4	trên 2367
+Dấu câu dính liền	cũ 5	mới 0	trên 4138
+Gõ dư một chữ rồi xoá	cũ 0	mới 0	trên 1165
+Gõ nhầm thanh rồi gõ đè thanh đúng	cũ 0	mới 0	trên 750
+Gõ w hai lần cho ươ	cũ 0	mới 0	trên 51
+Gõ đôi phím cuối để huỷ dấu	cũ 63	mới 5	trên 1337
+Hai từ, có dấu ở giữa	cũ 0	mới 0	trên 1200
+Mã chữ và số (A4, B12)	cũ 0	mới 0	trên 900
+Mũ bằng chữ, thanh bằng số	cũ 95	mới 3	trên 5128
+Sau một từ đủ dấu	cũ 1	mới 1	trên 2330
+Số, ngày giờ, đơn vị	cũ 0	mới 0	trên 1000
+Telex, mũ cuối từ rồi thanh	cũ 8	mới 3	trên 4877
+Telex, thanh cuối từ	cũ 71	mới 3	trên 4881
+Telex, thanh ngay sau nguyên âm	cũ 73	mới 5	trên 4904
+Telex, thanh trước dấu mũ	cũ 103	mới 6	trên 4909
+Thẻ và nhắc tên	cũ 0	mới 0	trên 700
+Tên biến, lệnh	cũ 12	mới 0	trên 2800
+Tên tệp, đường dẫn	cũ 0	mới 0	trên 1400
+Từ Anh một mình	cũ 37	mới 3	trên 5649
+Từ Anh sau chữ Việt	cũ 4	mới 4	trên 1376
+Từ Anh viết hoa	cũ 37	mới 3	trên 5649
+VNI viết hoa cả từ	cũ 1036	mới 0	trên 1036
+VNI, mũ cuối từ rồi thanh	cũ 26	mới 11	trên 5181
+VNI, thanh cuối từ	cũ 26	mới 11	trên 5181
+VNI, thanh ngay sau nguyên âm	cũ 26	mới 11	trên 5181
+Viết hoa chữ đầu	cũ 71	mới 3	trên 4881
+Viết hoa cả từ	cũ 1004	mới 3	trên 4861
+Viết tắt, tên máy móc	cũ 4	mới 3	trên 106
+Xoá chữ cuối rồi gõ lại	cũ 1	mới 0	trên 963
+Xoá dấu cách rồi cách lại	cũ 0	mới 0	trên 1165
+Xoá hết rồi gõ lại	cũ 0	mới 0	trên 1165
+w một mình là ư (tw, nhw)	cũ 0	mới 0	trên 90
+Địa chỉ thư	cũ 0	mới 0	trên 700
+Địa chỉ web	cũ 0	mới 0	trên 1050
+tổng	cũ 2754	mới 92	trên 93008
+
+Độ chính xác theo từ trên ViLexNorm, đo bằng paper/experiments
+Tập test cũ:  Telex 99,72  VNI 99,69  bỏ mũ 94,97  không dấu 76,27  trộn kiểu 89,52
+Tập test mới: Telex 99,75  VNI 99,79  bỏ mũ 95,11  không dấu 77,62  trộn kiểu 90,08
+Tập dev cũ:   Telex 99,68  VNI 99,71  bỏ mũ 95,09  không dấu 76,48  trộn kiểu 89,32
+Tập dev mới:  Telex 99,73  VNI 99,84  bỏ mũ 95,23  không dấu 77,87  trộn kiểu 89,85

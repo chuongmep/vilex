@@ -26,6 +26,8 @@ pub struct Word {
     pub lang: Lang,
     /// địa chỉ, đường dẫn, mã: để nguyên phím
     pub code: bool,
+    /// raw suy ra từ chữ đã có dấu, phím thanh nằm cuối: chữ gõ thêm phải đứng trước phím đó
+    toned: bool,
     /// người gõ đã tự chọn, máy không sửa nữa
     pub locked: bool,
     /// chỉ cách từ kế tiếp đúng một dấu cách, nên còn sửa lùi được
@@ -36,7 +38,7 @@ pub struct Word {
 }
 impl Word {
     fn new(start: usize, raw: String, rest: String, out: Vec<char>, code: bool) -> Word {
-        Word { start, raw, rest, out, guess: String::new(), lang: Lang::Neutral, code, locked: false, joined: false, choices: vec![], pick: 0, ja: vec![] }
+        Word { start, raw, rest, out, guess: String::new(), lang: Lang::Neutral, toned: false, code, locked: false, joined: false, choices: vec![], pick: 0, ja: vec![] }
     }
     pub fn end(&self) -> usize { self.start + self.out.len() }
     pub fn keys(&self) -> String { format!("{}{}", self.raw, self.rest) }
@@ -71,6 +73,7 @@ fn is_mark(c: char) -> bool { ('\u{300}'..='\u{36f}').contains(&c) }
 fn is_letter(c: char) -> bool { c.is_alphabetic() || is_mark(c) }
 pub fn is_word(c: char) -> bool { is_letter(c) || c.is_ascii_digit() || c == '\'' }
 fn string(v: &[char]) -> String { v.iter().collect() }
+fn has_tone(s: &str) -> bool { s.chars().flat_map(char::to_lowercase).any(|c| TONED.iter().any(|r| r.0.contains(c) && r.1 != c)) }
 fn keys_of(s: &str) -> String { if s.is_ascii() { s.to_string() } else { to_keys(s) } }
 /// Bỏ hết dấu: "Đường" thành "Duong"
 fn bare(s: &str) -> String {
@@ -84,7 +87,9 @@ fn bare(s: &str) -> String {
 fn looks_like_code(run: &[char]) -> bool {
     let n = run.len();
     let Some(&end) = run.last() else { return false };
-    matches!(end, '@' | '_' | '\\' | '#')
+    // tên miền rồi tới đường dẫn: x.vn/bai-viet
+    let host = run.iter().position(|c| *c == '.').is_some_and(|i| run[0].is_ascii_alphabetic() && run.get(i + 1).is_some_and(|c| c.is_ascii_alphabetic()) && run[i..].contains(&'/'));
+    host || matches!(end, '@' | '_' | '\\' | '#')
         || run.windows(3).any(|w| w == [':', '/', '/'])
         || (n > 1 && run[0] == '/')
         || (end == '.' && n > 1 && run[n - 2] != '.')
@@ -126,7 +131,6 @@ impl Typer {
         Some(self.edit(|t| t.backspace()))
     }
     pub fn edit_switch(&mut self, e: &mut Engine) -> Option<Edit> {
-        if self.cur.is_none() && self.last.is_none() { return None; }
         let mut done = false; let r = self.edit(|t| done = t.switch(e, None).is_some()); done.then_some(r)
     }
     /// Tách phần đã chắc chắn, cần giao cho ứng dụng, và phần còn sửa được
@@ -197,14 +201,16 @@ impl Typer {
         }
         let (l, r) = (string(&self.text[start..self.pos]), string(&self.text[self.pos..end]));
         let k = |s: String| if code { s } else { keys_of(&s) };
-        Word::new(start, k(l), k(r), self.text[start..end].to_vec(), code)
+        let toned = !code && has_tone(&l); let mut w = Word::new(start, k(l), k(r), self.text[start..end].to_vec(), code); w.toned = toned; w
     }
 
     fn letter(&mut self, e: &Engine, ch: char) {
         let fits = |c: &Word| if c.rest.is_empty() { c.end() == self.pos } else { c.start <= self.pos };
         let mut c = match self.cur.take() { Some(c) if fits(&c) => c, _ => { self.save(); self.open() } };
-        if c.locked { c.locked = false; if c.text() == c.keys() { c.code = true } else { c.raw = keys_of(&c.text()) } }
-        c.raw.push(ch); c.choices.clear();
+        if c.locked { c.locked = false; if c.text() == c.keys() { c.code = true } else { c.raw = keys_of(&c.text()); c.toned = has_tone(&c.text()); } }
+        // mã rồi gõ i phải ra mãi, không phải maxi
+        if c.toned && !c.code && ch.is_alphabetic() && !matches!(ch.to_ascii_lowercase(), 's' | 'f' | 'r' | 'x' | 'j' | 'z') { let t = c.raw.pop(); c.raw.push(ch); c.raw.extend(t); } else { c.raw.push(ch); c.toned = false; }
+        c.choices.clear();
         // chỉ áp những dấu đã gõ, phần đoán chờ tới khi hết từ
         let all = c.keys(); let mut show = all.clone(); c.guess = all.clone();
         if c.code {}
@@ -261,7 +267,7 @@ impl Typer {
         match self.cur.take() {
             Some(mut c) if c.end() == self.pos && c.rest.is_empty() => {
                 self.pos -= 1; self.text.remove(self.pos); c.out.pop();
-                let s = c.text(); c.raw = if c.code { s.clone() } else { keys_of(&s) };
+                let s = c.text(); c.toned = !c.code && has_tone(&s); c.raw = if c.code { s.clone() } else { keys_of(&s) };
                 c.guess = s; c.locked = false; c.choices.clear();
                 if !c.out.is_empty() { self.cur = Some(c); }
                 return;
