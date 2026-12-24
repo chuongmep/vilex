@@ -29,8 +29,8 @@ main() {
   if [ "$file" = vilex-linux-x64.tar.gz ]; then "$tmp/vilex/setup.sh"; return; fi
 
   dir=/Applications; [ -w "$dir" ] || { dir="$HOME/Applications"; mkdir -p "$dir"; }
+  pkill -x vilex 2>/dev/null || true # kể cả bản đang chạy ở thư mục khác, để không có hai bộ gõ cùng lúc
   if [ -d "$dir/Vilex.app" ]; then
-    pkill -x vilex 2>/dev/null || true
     # quyền Trợ năng gắn với đúng bản cũ, phải xoá thì macOS mới hỏi lại cho bản mới
     tccutil reset Accessibility io.github.chuongmep.vilex >/dev/null 2>&1 || true
     rm -rf "$dir/Vilex.app"

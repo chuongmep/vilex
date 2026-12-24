@@ -6,6 +6,7 @@ mod app;
 #[cfg_attr(target_os = "linux", path = "linux.rs")]
 mod os;
 mod ui;
+mod update;
 
 fn main() {
     match std::env::args().nth(1).as_deref() {

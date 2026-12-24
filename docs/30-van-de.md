@@ -1,6 +1,6 @@
 # Telex và VNI hỏng ở đâu: 30 vấn đề
 
-Trong 30 vấn đề, 14 do kiểu gõ, 7 do phần mềm, 9 do hệ điều hành và ứng dụng. Vilex đã xong 9, bớt được 11, còn nguyên 10. Chưa tìm thấy thí nghiệm nào so Telex với VNI trên người thật.
+Trong 30 vấn đề, 14 do kiểu gõ, 7 do phần mềm, 9 do hệ điều hành và ứng dụng. Vilex đã xong 9, bớt được 12, còn nguyên 9. Chưa tìm thấy thí nghiệm nào so Telex với VNI trên người thật.
 
 Số của các dự án khác do chính tác giả tự đo, không so trực tiếp với nhau được. "Phiếu" là báo lỗi đếm từ 1.293 phiếu GitHub trong một phân tích trước của dự án, chưa có trong repo.
 
@@ -43,7 +43,7 @@ Phần lớn vì bộ gõ xoá chữ cũ rồi gõ lại, còn ứng dụng khô
 
 | Số | Vấn đề | Bằng chứng | Vilex |
 | --- | --- | --- | --- |
-| 22 | Ô địa chỉ trình duyệt nhân đôi chữ | 147 phiếu trong 12 tháng, nhiều nhất | Còn nguyên trên Windows và macOS. Tắt tạm bằng Ctrl+Shift |
+| 22 | Ô địa chỉ trình duyệt nhân đôi chữ | 147 phiếu trong 12 tháng, nhiều nhất | Bớt được. Đã sửa cho các trình duyệt phổ biến trên Windows và macOS. Chưa thử trên máy Mac thật |
 | 23 | Terminal và công cụ AI rối chữ | 69 phiếu | Bớt được. Linux đưa ra chữ đã xong, Windows và macOS còn gõ lại |
 | 24 | Notepad mới của Windows 11 nuốt chữ | [EVKey 85](https://github.com/lamquangminh/EVKey/issues/85): Telex có sẵn của Windows không bị | Còn nguyên. Cần đi qua TSF |
 | 25 | Quay lại thêm dấu sau dấu cách thì hỏng | [viettelex 40](https://github.com/ptrinh/viettelex/issues/40) | Bớt được. Trang web làm được, desktop thì chưa |

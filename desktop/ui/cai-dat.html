@@ -65,6 +65,7 @@ main{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;paddin
 .tabs{display:flex;gap:20px;border-bottom:1px solid var(--rim)}
 .tabs button{border:0;background:none;padding:6px 0 7px;margin-bottom:-1px;font-weight:600;color:var(--mut);border-bottom:2px solid transparent}
 .tabs button:hover{color:var(--ink)}
+.tabs #up{margin-left:auto;font-size:13px;color:var(--acc)}.tabs #up:hover{text-decoration:underline;text-underline-offset:3px}.tabs #up:disabled{color:var(--mut);cursor:default;text-decoration:none}
 .tabs button[aria-selected=true]{color:var(--acc);border-color:var(--acc)}
 main section{flex:1;min-height:0;display:flex;flex-direction:column;padding-top:10px}
 .hint{color:var(--mut);font-size:12px}
@@ -90,7 +91,7 @@ main section{flex:1;min-height:0;display:flex;flex-direction:column;padding-top:
 #words::-webkit-scrollbar{width:8px}#words::-webkit-scrollbar-thumb{background:var(--rim);border-radius:4px}
 #words li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:14px;align-items:center;padding:2px 0;border-bottom:1px solid var(--rim)}
 #words span{overflow-wrap:anywhere}#words .raw{color:var(--mut)}#words .out{font-weight:600}
-#foot{flex:none;display:flex;justify-content:space-between;gap:12px;white-space:nowrap;padding-top:6px}
+#foot{flex:none;display:flex;justify-content:space-between;gap:10px;font-size:11.5px;white-space:nowrap;padding-top:6px}
 #foot a{color:var(--acc);font-weight:600;text-underline-offset:3px}
 #lost{position:fixed;inset:auto 0 0 0;padding:12px 20px;background:var(--ink);color:var(--bg);text-align:center}
 [hidden]{display:none!important}
@@ -113,7 +114,7 @@ main section{flex:1;min-height:0;display:flex;flex-direction:column;padding-top:
   </footer>
 </aside>
 <main>
-  <div class="tabs" role="tablist"><button role="tab" id="t1" aria-controls="p1" data-t="how"></button><button role="tab" id="t2" aria-controls="p2" data-t="words"></button></div>
+  <div class="tabs" role="tablist"><button role="tab" id="t1" aria-controls="p1" data-t="how"></button><button role="tab" id="t2" aria-controls="p2" data-t="words"></button><button id="up" aria-live="polite"></button></div>
   <section id="p1" role="tabpanel" aria-labelledby="t1">
     <textarea id="try" rows="1" spellcheck="false"></textarea>
     <p class="hint" id="help"></p>
@@ -145,6 +146,7 @@ vi:{
   forgetAll:'Quên hết',sure:'Bấm lần nữa để quên hết',forget:'Quên',forgetX:x=>'Quên từ '+x,typed:x=>'gõ '+x,
   some:'Vilex nhớ các từ này và lần sau ra đúng ngay.',none:k=>`Chưa có từ nào. Chạm ${k} để đổi một từ, Vilex sẽ nhớ và ghi ở đây.`,
   about:v=>`Vilex ${v}`,
+  up:{'':'Cập nhật',xem:'Đang xem bản mới',moi:'Đã là bản mới nhất',cai:'Đang cài, Vilex sẽ tự mở lại',mang:'Chưa nối được GitHub, thử lại',chua:'Chưa có bản phát hành nào',loi:'Chưa cài được, thử lại'},
   lost:'Cửa sổ này đã mất kết nối. Hãy đóng lại rồi mở lại từ biểu tượng Vilex.',newer:'Vilex đã mở ở một cửa sổ mới. Bạn đóng cửa sổ này được rồi.',
   help:{windows:'Gõ như ở mọi ứng dụng khác. Chữ V màu đỏ nằm ở khay, cạnh đồng hồ.',macos:'Gõ như ở mọi ứng dụng khác. Chữ V nằm trên thanh trình đơn.',linux:'Thêm Tiếng Việt (Vilex) trong cài đặt bàn phím rồi chọn nó.'},
   home:{windows:'Đóng cửa sổ này, Vilex vẫn chạy ở khay cạnh đồng hồ.',macos:'Đóng cửa sổ này, Vilex vẫn chạy trên thanh trình đơn.',linux:'Đóng cửa sổ này, Vilex vẫn gõ bình thường.'}},
@@ -159,6 +161,7 @@ en:{
   forgetAll:'Forget all',sure:'Click again to forget all',forget:'Forget',forgetX:x=>'Forget '+x,typed:x=>'typed '+x,
   some:'Vilex remembers these words and gets them right next time.',none:k=>`No words yet. When you tap ${k} to change a word, Vilex remembers it and lists it here.`,
   about:v=>`Vilex ${v}`,
+  up:{'':'Update',xem:'Checking for updates',moi:'You have the latest version',cai:'Installing, Vilex will reopen',mang:'Could not reach GitHub, try again',chua:'No release available yet',loi:'Could not install, try again'},
   lost:'This window lost its connection. Close it and open Vilex again from its icon.',newer:'Vilex is open in a newer window. You can close this one.',
   help:{windows:'Type as in any app. The red V sits in the tray, next to the clock.',macos:'Type as you would in any app. The V sits in the menu bar.',linux:'Add Vietnamese (Vilex) in your keyboard settings, then select it.'},
   home:{windows:'Close this window and Vilex keeps running in the tray.',macos:'Close this window and Vilex keeps running in the menu bar.',linux:'Close this window and Vilex keeps working.'}}};
@@ -203,6 +206,7 @@ function draw(s){
   $('allow').hidden=s.quyen!==false||s.nghi;$('pause').hidden=!$('allow').hidden; // chưa có quyền thì chưa có gì để tạm dừng
   $('pause').setAttribute('aria-pressed',s.nghi);set($('pause'),s.nghi?L.resume:L.pause);
   set($('size'),s.rong?L.less:L.more);
+  set($('up'),L.up[s.cap]||L.up['']);$('up').disabled=s.cap==='xem'||s.cap==='cai';
   set($('ver'),L.home[s.he]||'');set($('about'),L.about(s.ban));set($('help'),L.help[s.he]||'');
   set($('d2'),s.them?L.guessOn:L.guessOff);
   const on={2:s.them,3:s.moi,4:s.ctrl,5:s.cung};
@@ -219,7 +223,7 @@ function draw(s){
 }
 // cửa sổ trên macOS không tự mở liên kết ra ngoài, nên nhờ tiến trình mở bằng ứng dụng mặc định
 for(const a of document.querySelectorAll('[data-m]'))a.onclick=e=>{e.preventDefault();run('mo '+a.dataset.m)};
-$('power').onclick=()=>run('doi 1');$('pause').onclick=()=>run('doi 8');for(const b of $('lang').children)b.onclick=()=>run('tieng '+b.dataset.l);$('allow').onclick=()=>run('quyen');$('size').onclick=()=>run('rong '+(wide?0:1));
+$('up').onclick=()=>run('cap-nhat');$('power').onclick=()=>run('doi 1');$('pause').onclick=()=>run('doi 8');for(const b of $('lang').children)b.onclick=()=>run('tieng '+b.dataset.l);$('allow').onclick=()=>run('quyen');$('size').onclick=()=>run('rong '+(wide?0:1));
 for(const b of document.querySelectorAll('.sw'))b.onclick=()=>run('doi '+b.dataset.i);
 for(const g of document.querySelectorAll('.two')){
   const pick=b=>{b.focus();if(b.getAttribute('aria-checked')!=='true')run('doi '+g.dataset.i)};

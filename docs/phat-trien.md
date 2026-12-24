@@ -8,7 +8,7 @@ Tài liệu cho người muốn sửa mã, tự build hoặc đo lại. Cách c�
 | --- | --- |
 | core | Lõi Rust, không dùng thư viện ngoài. typer.rs là lớp gõ dùng chung cho web và ba hệ máy, engine.rs đoán chữ, syl.rs là luật âm tiết, model.rs đọc mô hình, api.rs là cổng wasm, sim.rs và bin/bench.rs để đo, bin/train.rs để huấn luyện |
 | desktop | Bộ gõ cài được cho Windows, macOS và Linux. app.rs là phần chung, windows.rs, macos.rs và linux.rs nối với từng hệ máy, ui.rs và ui/cai-dat.html là cửa sổ |
-| cai.sh, cai.ps1 | Bộ cài một dòng lệnh |
+| cai.sh, cai.ps1 | Bộ cài một dòng lệnh, cũng được nhúng vào ứng dụng cho nút Cập nhật ở desktop/src/update.rs |
 | model | ship.bin (mô hình 4 MB), vilex_core.wasm (lõi đã build), nhat-loi-cu.wasm (lõi tiếng Nhật và các kiểu gõ cũ để so) |
 | docs | So sánh, mô hình, 30 vấn đề và ảnh |
 | paper | Bài nghiên cứu (vilex.tex, vilex.pdf) và mã thí nghiệm |
@@ -77,7 +77,7 @@ Cửa sổ là một tiến trình riêng của cùng tệp chạy, chỉ sống
 
 - Mọi số đo là mô phỏng. Chưa có người thật nào gõ thử.
 - Bản Windows mới thử trên Wine, bản Linux mới thử với IBus và GTK 3 trên X11. Bản macOS được build chéo từ Linux, ký tạm, và chưa chạy trên máy Mac nào. Việc tự nhường cho bộ gõ Trung, Nhật, Hàn chưa thử với bộ gõ thật.
-- Windows và macOS sửa chữ bằng cách xoá lùi rồi gõ lại. Ô địa chỉ trình duyệt có tự điền, terminal, và Notepad mới của Windows 11 có thể rối chữ. Gặp thì bấm Ctrl+Shift để tắt tạm.
+- Windows và macOS sửa chữ bằng cách xoá lùi rồi gõ lại. Với trình duyệt trong danh sách is_browser ở desktop/src/app.rs, Vilex gõ trước một dấu cách hẹp để phần tự điền biến mất rồi mới xoá, nên cos không còn ra coó. Ô có tự điền ở ứng dụng khác như Excel, terminal, và Notepad mới của Windows 11 vẫn có thể rối chữ. Gặp thì bấm Ctrl+Shift để tắt tạm.
 - Trên Windows, bộ gõ không nhận phím trong ứng dụng chạy quyền quản trị, và không biết đâu là ô mật khẩu. Hãy tắt khi gõ mật khẩu. Linux nhận ra ô mật khẩu khi ứng dụng có báo.
 - Chưa có bản Fcitx5 và bản iPhone. Bản desktop không gồm tiếng Nhật.
 - Chưa xem được trang trên iPhone thật. Trang mới được kiểm tra bằng trình duyệt giả lập, không có hình.

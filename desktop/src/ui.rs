@@ -140,6 +140,7 @@ fn run_command(cmd: &str, id: &str) -> String {
         "rong" => { c.wide = arg == "1"; c.save(); os::changed(); #[cfg(target_os = "macos")] os::resize(c.wide); }
         "tieng" => { c.english = arg == "en"; c.save(); os::changed(); }
         "mo" => match arg { "github" => open_link("https://github.com/chuongmep"), "email" => open_link("mailto:chuongpqvn@gmail.com"), _ => {} },
+        "cap-nhat" => crate::update::start(),
         "quyen" => os::ask_permission(),
         "quen" => { c.words.retain(|w| w.0 != arg); c.save_words(); os::changed(); }
         "quen-het" => { c.words.clear(); c.save_words(); os::changed(); }
@@ -149,8 +150,8 @@ fn run_command(cmd: &str, id: &str) -> String {
     #[cfg(target_os = "macos")] if old { os::close(); }
     let maybe = |b: Option<bool>| b.map_or("null".into(), |b| b.to_string());
     let words: Vec<String> = c.words.iter().rev().map(|(r, t)| format!("[{},{}]", quote(r), quote(t))).collect();
-    format!("{{\"he\":\"{}\",\"ban\":\"{}\",\"bat\":{},\"them\":{},\"moi\":{},\"ctrl\":{},\"cung\":{},\"nghi\":{},\"rong\":{},\"en\":{},\"quyen\":{},\"cu\":{},\"tu\":[{}]}}", std::env::consts::OS, env!("CARGO_PKG_VERSION"),
-        c.on, c.guess, c.new_style, c.ctrl_switch, maybe(os::login()), c.paused, c.wide, c.english, maybe(os::allowed()), old, words.join(","))
+    format!("{{\"he\":\"{}\",\"ban\":\"{}\",\"bat\":{},\"them\":{},\"moi\":{},\"ctrl\":{},\"cung\":{},\"nghi\":{},\"rong\":{},\"en\":{},\"quyen\":{},\"cu\":{},\"cap\":\"{}\",\"tu\":[{}]}}", std::env::consts::OS, env!("CARGO_PKG_VERSION"),
+        c.on, c.guess, c.new_style, c.ctrl_switch, maybe(os::login()), c.paused, c.wide, c.english, maybe(os::allowed()), old, crate::update::step(), words.join(","))
 }
 fn quote(s: &str) -> String {
     let mut o = String::from("\"");

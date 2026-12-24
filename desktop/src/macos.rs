@@ -1,5 +1,5 @@
 //! macOS: event tap để nhận phím và sửa chữ, chữ V hoặc E trên thanh trình đơn. Cần quyền Trợ năng.
-use crate::{app::{with, App, Item, Key, Mod, Mode, Tap}, ui};
+use crate::{app::{is_browser, with, App, Item, Key, Mod, Mode, Tap, CLEAR}, ui};
 use vilex_core::typer::Edit;
 use std::{cell::Cell, sync::atomic::{AtomicBool, Ordering::Relaxed}, ffi::{c_char, c_void, CStr, CString}, mem::transmute, path::PathBuf, ptr::null_mut};
 
@@ -155,6 +155,14 @@ unsafe fn key(proxy: Ptr, e: Ptr) -> bool {
     send(proxy, &x);
     !close // chữ sửa đi trước, rồi Enter hoặc Tab đi tiếp như thường
 }
+/// Mã của ứng dụng đang dùng, như com.apple.Safari
+unsafe fn front() -> String {
+    let pool = objc_autoreleasePoolPush();
+    let app = msg!(msg!(class(c"NSWorkspace"), c"sharedWorkspace"), c"frontmostApplication");
+    let s = msg!(msg!(app, c"bundleIdentifier"), c"UTF8String") as *const c_char; // gọi vào nil thì trả về nil
+    let name = if s.is_null() { String::new() } else { CStr::from_ptr(s).to_string_lossy().into_owned() };
+    objc_autoreleasePoolPop(pool); name
+}
 /// Phím gửi qua proxy tới ứng dụng trước phím đang xử lý, và không quay lại đây
 unsafe fn send(proxy: Ptr, x: &Edit) {
     let post = |code: u16, text: &[u16]| for down in [true, false] {
@@ -163,7 +171,9 @@ unsafe fn send(proxy: Ptr, x: &Edit) {
         if !text.is_empty() { CGEventKeyboardSetUnicodeString(e, text.len(), text.as_ptr()); }
         CGEventTapPostEvent(proxy, e); CFRelease(e);
     };
-    for _ in 0..x.delete { post(BACK as u16, &[]); }
+    let clear = x.delete > 0 && is_browser(&front());
+    if clear { post(0, &[CLEAR as u16]); }
+    for _ in 0..x.delete + clear as usize { post(BACK as u16, &[]); }
     // mỗi sự kiện chỉ chở được 20 đơn vị UTF-16
     for part in x.insert.encode_utf16().collect::<Vec<_>>().chunks(20) { post(0, part); }
 }

@@ -9,7 +9,7 @@
 [![Demo](docs/anh/badge/demo.svg)](https://vilex.chuongpqvn.workers.dev/)
 [![License: MIT](docs/anh/badge/license.svg)](LICENSE)
 [![Paper: PDF](docs/anh/badge/paper.svg)](paper/vilex.pdf)
-[![Version 0.1.0](docs/anh/badge/version.svg)](desktop/Cargo.toml)
+[![Version 0.1.0 alpha](docs/anh/badge/version.svg)](desktop/Cargo.toml)
 [![Model: 4 MB](docs/anh/badge/model.svg)](docs/mo-hinh.md)
 [![Platforms](docs/anh/badge/platform.svg)](#cài-đặt)
 
@@ -41,7 +41,7 @@ Windows 10 trở lên:
 curl.exe -fsSL https://raw.githubusercontent.com/chuongmep/vilex/main/cai.ps1 | powershell -NoProfile -Command -
 ```
 
-Chạy lại lệnh trên để cập nhật. Lệnh chỉ dùng được cho mọi người khi repo công khai và đã có bản phát hành.
+Khi có bản mới, bấm Cập nhật trong cửa sổ Vilex, hoặc chạy lại lệnh trên. Vilex chỉ nối mạng khi bạn bấm nút này. Lệnh chỉ dùng được cho mọi người khi repo công khai và đã có bản phát hành.
 
 | Hệ máy | Làm một lần sau khi cài | Gỡ |
 | --- | --- | --- |

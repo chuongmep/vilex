@@ -58,15 +58,15 @@ const EN = {
   'Gõ tắt và tiếng lóng': 'Shortcuts and slang', 'ko, dc, vkl giữ nguyên. khphá chưa gõ được, và chưa có bảng gõ tắt.': 'ko, dc and vkl stay as typed. khphá cannot be typed yet, and there is no shortcut table.',
   'Mã, đường dẫn bị thêm dấu': 'Marks added to code and paths', 'Đúng cả 18 ca khó đã thử.': 'All 18 hard cases tried are right.',
   'Chữ nước ngoài có dấu (Suárez)': 'Foreign words with accents (Suárez)', 'Chưa có cách gõ.': 'No way to type them yet.',
-  'Ô địa chỉ trình duyệt nhân đôi chữ': 'Browser address bars double letters', 'Do trình duyệt tự điền. Bản cài phải xử lý riêng từng trình duyệt.': 'Caused by autofill. The installed app must handle each browser separately.',
-  'Terminal và công cụ AI rối chữ': 'Garbled text in terminals and AI tools', 'Bản cài chỉ nên đưa ra chữ đã xong, không xoá rồi gõ lại.': 'The installed app should send only finished text instead of deleting and retyping.',
+  'Ô địa chỉ trình duyệt nhân đôi chữ': 'Browser address bars double letters', 'Do trình duyệt tự điền. Bản cài đã xử lý cho các trình duyệt phổ biến.': 'Caused by autofill. The installed app now handles the common browsers.',
+  'Terminal và công cụ AI rối chữ': 'Garbled text in terminals and AI tools', 'Linux đưa ra chữ đã xong. Windows và macOS còn xoá rồi gõ lại.': 'Linux sends only finished text. Windows and macOS still delete and retype.',
   'Notepad mới của Windows 11 nuốt chữ': 'The new Windows 11 Notepad drops letters', 'Bản cài đi qua TSF thì tránh được.': 'An app built on TSF avoids it.',
   'Quay lại thêm dấu sau dấu cách': 'Adding a mark after the space', 'Trong trang này được. Bản cài còn tuỳ ứng dụng có cho đọc chữ cũ hay không.': 'Works on this page. In the installed app it depends on whether other apps let it read earlier text.',
   'Linux Wayland không cho biết chữ quanh con trỏ': 'Linux Wayland hides the text around the cursor', 'Phải chờ các ứng dụng hỗ trợ.': 'Has to wait for apps to support it.',
   'macOS đổi bản làm bộ gõ ngừng chạy': 'macOS updates stop the keyboard', 'Đi qua InputMethodKit thì đỡ phải xin quyền Accessibility.': 'Using InputMethodKit avoids asking for the Accessibility permission.',
   'iPhone báo sai chữ đang có': 'iPhone reports the wrong current text', 'Bàn phím phải tự nhận ra và ngừng sửa.': 'The keyboard must notice this and stop correcting.',
   'Máy từ xa, máy ảo, iPhone Mirroring': 'Remote desktops, virtual machines, iPhone Mirroring', 'Kiểu gõ không can thiệp được.': 'A typing method cannot change this.',
-  'Enter vừa chốt chữ vừa gửi tin': 'Enter finishes the word and also sends the message', 'Bản cài phải chốt chữ trước rồi mới chuyển Enter đi.': 'The installed app must finish the word first, then pass Enter on.',
+  'Enter vừa chốt chữ vừa gửi tin': 'Enter finishes the word and also sends the message', 'Bản cài chốt chữ trước rồi mới chuyển Enter đi. Chưa thử với ứng dụng nhắn tin.': 'The installed app finishes the word first, then passes Enter on. Not yet tried in chat apps.',
 
   // phương án
   'Vì sao chọn cách không phải học lại': 'Why we chose a method with nothing to relearn', 'Các nghiên cứu về gõ phím cho thấy đổi vài phím quen cũng làm người ta chậm đi, còn máy đoán sai một từ mất khoảng 5,5 giây để sửa. Nên kiểu gõ mới giữ phím cũ, và dồn sức vào chỗ sửa sai cho nhanh.': 'Typing studies show that changing even a few familiar keys slows people down, and a wrongly guessed word takes about 5.5 seconds to fix. So Vilex keeps the old keys and focuses on making fixes fast.',

@@ -54,15 +54,15 @@ const VAN_DE = [
   ['Gõ tắt và tiếng lóng', B, 'ko, dc, vkl giữ nguyên. khphá chưa gõ được, và chưa có bảng gõ tắt.'],
   ['Mã, đường dẫn bị thêm dấu', B, 'Đúng cả 18 ca khó đã thử.'],
   ['Chữ nước ngoài có dấu (Suárez)', C, 'Chưa có cách gõ.'],
-  ['Ô địa chỉ trình duyệt nhân đôi chữ', C, 'Do trình duyệt tự điền. Bản cài phải xử lý riêng từng trình duyệt.'],
-  ['Terminal và công cụ AI rối chữ', C, 'Bản cài chỉ nên đưa ra chữ đã xong, không xoá rồi gõ lại.'],
+  ['Ô địa chỉ trình duyệt nhân đôi chữ', B, 'Do trình duyệt tự điền. Bản cài đã xử lý cho các trình duyệt phổ biến.'],
+  ['Terminal và công cụ AI rối chữ', B, 'Linux đưa ra chữ đã xong. Windows và macOS còn xoá rồi gõ lại.'],
   ['Notepad mới của Windows 11 nuốt chữ', C, 'Bản cài đi qua TSF thì tránh được.'],
   ['Quay lại thêm dấu sau dấu cách', B, 'Trong trang này được. Bản cài còn tuỳ ứng dụng có cho đọc chữ cũ hay không.'],
   ['Linux Wayland không cho biết chữ quanh con trỏ', C, 'Phải chờ các ứng dụng hỗ trợ.'],
   ['macOS đổi bản làm bộ gõ ngừng chạy', C, 'Đi qua InputMethodKit thì đỡ phải xin quyền Accessibility.'],
   ['iPhone báo sai chữ đang có', C, 'Bàn phím phải tự nhận ra và ngừng sửa.'],
   ['Máy từ xa, máy ảo, iPhone Mirroring', C, 'Kiểu gõ không can thiệp được.'],
-  ['Enter vừa chốt chữ vừa gửi tin', C, 'Bản cài phải chốt chữ trước rồi mới chuyển Enter đi.'],
+  ['Enter vừa chốt chữ vừa gửi tin', B, 'Bản cài chốt chữ trước rồi mới chuyển Enter đi. Chưa thử với ứng dụng nhắn tin.'],
 ];
 const CAU = ['Hôm nay trời đẹp nên tôi đi bộ đến chỗ làm', 'Bạn gửi giúp mình file báo cáo trước ba giờ nhé', 'Mình vừa update app xong mà vẫn còn lỗi cũ', 'Cuối tuần này cả nhà về quê thăm ông bà', 'Team đã review thiết kế và muốn đổi màu nút',
   'Chiều qua mưa to quá nên đường về ngập hết', 'Anh nhớ mua thêm sữa và bánh mì cho con', 'Khách muốn xem demo sản phẩm vào sáng thứ sáu', 'Quán này nấu ngon mà giá cũng dễ chịu lắm', 'Mình sẽ test lại trên iPhone rồi báo kết quả'];

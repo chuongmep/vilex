@@ -19,7 +19,7 @@
   $line = Get-Content $sums | Where-Object { $_ -match "\s$([regex]::Escape($file))$" }
   Remove-Item $sums
   if (-not $line -or ($line -split '\s+')[0] -ne (Get-FileHash $new -Algorithm SHA256).Hash) { Remove-Item $new; throw 'Tep tai ve khong khop ma kiem tra, khong cai.' }
-  Get-Process vilex -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
+  Get-Process vilex -ErrorAction SilentlyContinue | Where-Object { $_.Path -in $exe, $env:VILEX_DANG_CHAY } | Stop-Process -Force
   Start-Sleep -Milliseconds 500
   Move-Item -Force $new $exe
   $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Vilex.lnk'))

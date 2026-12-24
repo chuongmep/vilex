@@ -210,6 +210,21 @@ impl App {
     }
 }
 
+/// Thanh địa chỉ của trình duyệt tự điền tiếp phần gợi ý và bôi đen nó: gõ co thành co[ccoc.com]. Phím xoá đầu tiên khi đó
+/// chỉ xoá phần bôi đen, nên cos ra coó. Gõ trước một dấu cách hẹp để xoá gợi ý, rồi xoá luôn dấu cách đó
+#[allow(dead_code)]
+pub const CLEAR: char = '\u{202f}';
+/// name: tên tệp chạy trên Windows, mã ứng dụng trên macOS
+#[allow(dead_code)]
+pub fn is_browser(name: &str) -> bool {
+    let n = name.rsplit(['\\', '/']).next().unwrap_or("").to_ascii_lowercase();
+    if cfg!(target_os = "macos") {
+        ["com.apple.safari", "com.google.chrome", "org.chromium.", "com.microsoft.edgemac", "org.mozilla.", "com.brave.browser", "com.operasoftware.", "com.vivaldi.", "company.thebrowser.", "com.coccoc.", "app.zen-browser."].iter().any(|b| n.starts_with(b))
+    } else {
+        ["chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "browser", "chromium", "arc", "zen", "librewolf"].iter().any(|b| n.strip_suffix(".exe") == Some(b))
+    }
+}
+
 thread_local! { static APP: RefCell<Option<App>> = const { RefCell::new(None) }; }
 /// Mọi hàm gọi lại của hệ điều hành đều chạy trên luồng chính. Đừng gọi hệ điều hành bên trong f, vì nó có thể gọi ngược vào đây
 pub fn with<R>(f: impl FnOnce(&mut App) -> R) -> R { APP.with_borrow_mut(|a| f(a.get_or_insert_with(App::load))) }
@@ -283,6 +298,12 @@ mod tests {
             if by_system { a.yield_to_system(false); } else { a.toggle(Item::On); }
             assert_eq!((a.mode(), feed(&mut a, "vieetj ")), (Mode::Viet, "việt ".into()));
         }
+    }
+    #[test]
+    #[cfg(not(target_os = "macos"))]
+    fn browsers() {
+        for n in [r"C:\Program Files\Google\Chrome\Application\chrome.exe", r"C:\x\MSEDGE.EXE", r"C:\Users\a\CocCoc\browser.exe"] { assert!(is_browser(n), "{n}"); }
+        for n in [r"C:\Windows\notepad.exe", r"C:\chrome.exe\word.exe", "", "chrome"] { assert!(!is_browser(n), "{n}"); }
     }
     #[test]
     fn taps() {

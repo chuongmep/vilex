@@ -2,8 +2,37 @@
 # Cài Vilex cho IBus. Gỡ: ./setup.sh --go
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
-root=""
-[ "$(id -u)" = 0 ] || root=sudo
+
+# phần cần quyền quản trị, gom vào một lần gọi để chỉ hỏi mật khẩu một lần
+if [ "$1" = "--quyen-cai" ]; then
+  install -m 755 "$2" /usr/local/bin/vilex
+  /usr/local/bin/vilex --xml > /usr/share/ibus/component/vilex.xml
+  chmod 644 /usr/share/ibus/component/vilex.xml
+  # mục Vilex trong danh sách ứng dụng, để mở cửa sổ cài đặt
+  install -D -m 644 "$3" /usr/share/icons/hicolor/scalable/apps/vilex.svg
+  install -d /usr/share/applications
+  cat > /usr/share/applications/vilex.desktop <<EOF
+[Desktop Entry]
+Type=Application
+Name=Vilex
+Comment=Cài đặt bộ gõ tiếng Việt Vilex
+Exec=/usr/local/bin/vilex
+Icon=vilex
+Categories=Settings;Utility;
+EOF
+  chmod 644 /usr/share/applications/vilex.desktop
+  exit 0
+fi
+if [ "$1" = "--quyen-go" ]; then
+  rm -f /usr/local/bin/vilex /usr/share/ibus/component/vilex.xml /usr/share/applications/vilex.desktop /usr/share/icons/hicolor/scalable/apps/vilex.svg
+  exit 0
+fi
+# có terminal thì dùng sudo. Bấm nút Cập nhật thì không có, nên hỏi mật khẩu bằng cửa sổ của hệ thống
+as_root() {
+  if [ "$(id -u)" = 0 ]; then sh "$here/setup.sh" "$@"
+  elif (: </dev/tty) 2>/dev/null || ! command -v pkexec >/dev/null; then sudo sh "$here/setup.sh" "$@"
+  else pkexec sh "$here/setup.sh" "$@"; fi
+}
 
 # GNOME: tự thêm hoặc bớt Vilex trong danh sách bàn phím của người dùng này. Máy khác thì bỏ qua
 sources() { gsettings get org.gnome.desktop.input-sources sources 2>/dev/null || true; }
@@ -19,7 +48,7 @@ gnome() {
 }
 
 if [ "$1" = "--go" ]; then
-  $root rm -f /usr/local/bin/vilex /usr/share/ibus/component/vilex.xml /usr/share/applications/vilex.desktop /usr/share/icons/hicolor/scalable/apps/vilex.svg
+  as_root --quyen-go
   gnome bot || true
   ibus restart 2>/dev/null || true
   echo "Đã gỡ Vilex."
@@ -32,22 +61,9 @@ if [ ! -x "$src" ]; then
   (cd "$here/.." && cargo build --release)
   src="$here/../target/release/vilex"
 fi
-$root install -m 755 "$src" /usr/local/bin/vilex
-/usr/local/bin/vilex --xml | $root tee /usr/share/ibus/component/vilex.xml >/dev/null
-# mục Vilex trong danh sách ứng dụng, để mở cửa sổ cài đặt
 svg="$here/vilex.svg"
 [ -f "$svg" ] || svg="$here/../ui/vilex.svg"
-$root install -D -m 644 "$svg" /usr/share/icons/hicolor/scalable/apps/vilex.svg
-$root install -d /usr/share/applications
-$root tee /usr/share/applications/vilex.desktop >/dev/null <<EOF
-[Desktop Entry]
-Type=Application
-Name=Vilex
-Comment=Cài đặt bộ gõ tiếng Việt Vilex
-Exec=/usr/local/bin/vilex
-Icon=vilex
-Categories=Settings;Utility;
-EOF
+as_root --quyen-cai "$src" "$svg"
 ibus restart 2>/dev/null || true
 if gnome them; then
   echo "Đã cài. Nhấn Super+Space để chọn Vilex rồi gõ. Nếu chưa thấy, hãy đăng xuất rồi đăng nhập lại."

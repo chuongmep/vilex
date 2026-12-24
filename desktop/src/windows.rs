@@ -1,5 +1,5 @@
 //! Windows: hook bàn phím, sửa chữ bằng SendInput, biểu tượng ở khay. Một tiến trình duy nhất, không nạp gì vào ứng dụng khác.
-use crate::{app::{with, App, Item, Key, Mod, Mode, Tap}, ui};
+use crate::{app::{is_browser, with, App, Item, Key, Mod, Mode, Tap, CLEAR}, ui};
 use vilex_core::typer::Edit;
 use std::{cell::Cell, ffi::c_void, mem::{size_of, zeroed}, ptr::{null, null_mut}};
 
@@ -53,7 +53,8 @@ extern "system" {
 #[link(name = "imm32")] extern "system" { fn ImmGetDefaultIMEWnd(h: Ptr) -> Ptr; }
 #[link(name = "shell32")] extern "system" { fn Shell_NotifyIconW(op: u32, d: *const NotifyIcon) -> i32; }
 #[link(name = "kernel32")]
-extern "system" { fn GetModuleHandleW(n: *const u16) -> Ptr; fn CreateMutexW(a: Ptr, own: i32, n: *const u16) -> Ptr; fn GetLastError() -> u32; }
+extern "system" { fn GetModuleHandleW(n: *const u16) -> Ptr; fn CreateMutexW(a: Ptr, own: i32, n: *const u16) -> Ptr; fn GetLastError() -> u32;
+    fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Ptr; fn CloseHandle(h: Ptr) -> i32; fn QueryFullProcessImageNameW(p: Ptr, flags: u32, buf: *mut u16, n: *mut u32) -> i32; }
 #[link(name = "advapi32")]
 extern "system" {
     fn RegSetKeyValueW(k: usize, sub: *const u16, name: *const u16, kind: u32, data: *const u16, n: u32) -> i32;
@@ -77,6 +78,8 @@ const SIDE: usize = 32;
 thread_local! {
     static WINDOW: Cell<Ptr> = const { Cell::new(null_mut()) };
     static FRONT: Cell<Ptr> = const { Cell::new(null_mut()) };
+    /// cửa sổ đang dùng là trình duyệt
+    static BROWSER: Cell<bool> = const { Cell::new(false) };
     static TASKBAR: Cell<u32> = const { Cell::new(0) };
     static ICON: Cell<Ptr> = const { Cell::new(null_mut()) };
 }
@@ -134,13 +137,21 @@ unsafe fn key(k: &KeyEvent, down: bool) -> bool {
     if !down { return false; }
     if matches!(vk, 0x14 | 0x90 | 0x91) { with(App::not_a_tap); return false; } // CapsLock, NumLock, ScrollLock
     let front = GetForegroundWindow();
-    if FRONT.replace(front) != front { with(|a| a.typer.forget()); }
+    if FRONT.replace(front) != front { with(|a| a.typer.forget()); BROWSER.set(is_browser(&program(front))); }
     let shortcut = [0x11, 0x12, 0x5B, 0x5C].into_iter().any(|v| held(v));
     let what = match vk { _ if shortcut => Key::Other, BACK => Key::Backspace, TAB | ENTER => Key::Close, _ => typed(k, front).map_or(Key::Other, Key::Char) };
     let resend = matches!(what, Key::Close);
     let Some(e) = with(|a| a.press(what)) else { return false };
     send(&e, resend.then_some((vk, k.scan as u16)));
     true
+}
+/// Đường dẫn tệp chạy của cửa sổ này. Rỗng nếu không xem được
+unsafe fn program(front: Ptr) -> String {
+    let mut pid = 0; GetWindowThreadProcessId(front, &mut pid);
+    let p = OpenProcess(0x1000, 0, pid); if p.is_null() { return String::new(); }
+    let (mut buf, mut n) = ([0u16; 1024], 1024);
+    if QueryFullProcessImageNameW(p, 0, buf.as_mut_ptr(), &mut n) == 0 { n = 0; }
+    CloseHandle(p); String::from_utf16_lossy(&buf[..n as usize])
 }
 /// Ký tự mà phím này gõ ra theo bố cục bàn phím của cửa sổ đang dùng
 unsafe fn typed(k: &KeyEvent, front: Ptr) -> Option<char> {
@@ -154,8 +165,10 @@ unsafe fn typed(k: &KeyEvent, front: Ptr) -> Option<char> {
 }
 unsafe fn send(e: &Edit, then: Option<(u16, u16)>) {
     let key = |vk, scan, flags| Input { kind: 1, key: KeyInput { vk, scan, flags, time: 0, extra: MAGIC }, pad: [0; 8] };
-    let mut v = Vec::with_capacity(2 * (e.delete + e.insert.len() + 1));
-    for _ in 0..e.delete { v.extend([key(BACK, 0x0E, 0), key(BACK, 0x0E, 2)]); }
+    let mut v = Vec::with_capacity(2 * (e.delete + e.insert.len() + 3));
+    let clear = e.delete > 0 && BROWSER.get();
+    if clear { v.extend([key(0, CLEAR as u16, 4), key(0, CLEAR as u16, 4 | 2)]); }
+    for _ in 0..e.delete + clear as usize { v.extend([key(BACK, 0x0E, 0), key(BACK, 0x0E, 2)]); }
     for c in e.insert.encode_utf16() { v.extend([key(0, c, 4), key(0, c, 4 | 2)]); }
     if let Some((vk, scan)) = then { v.push(key(vk, scan, 0)); }
     SendInput(v.len() as u32, v.as_ptr(), size_of::<Input>() as i32);

@@ -211,7 +211,7 @@ A hand-written suite of 81 cases covers names, code, slang, rare rhymes, overlap
 \item \textbf{Provenance gaps.} The construction of the mixed set and the sizes of the frozen test sets were not archived, so Table~\ref{tab:main} has no intervals and cannot be reproduced exactly from the repository. The training program can read an optional file of spoken-language text; the records do not state whether it was used for the released model.
 \item \textbf{Reimplemented baselines.} Commercial and open-source input methods contain heuristics that our baselines lack.
 \item \textbf{Normalized chat.} We use the normalized side of ViLexNorm. Raw messages with abbreviations and slang are harder.
-\item \textbf{Platform coverage.} The Windows version was tested under Wine and the Linux version with IBus and GTK~3 on X11. The macOS version has been compiled but not yet run on Apple hardware. On Windows and macOS, text is revised by deleting and retyping, which can conflict with autocompletion in address bars and terminals.
+\item \textbf{Platform coverage.} The Windows version was tested under Wine and the Linux version with IBus and GTK~3 on X11. The macOS version has been compiled but not yet run on Apple hardware. On Windows and macOS, text is revised by deleting and retyping, which can conflict with autocompletion. For common browsers the application first types a narrow no-break space, which dismisses the inline suggestion; terminals and other autocompleting fields remain affected.
 \end{itemize}
 
 \section{Conclusion and Future Work}
