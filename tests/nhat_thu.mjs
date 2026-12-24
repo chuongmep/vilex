@@ -1,6 +1,6 @@
 import fs from 'fs';import zlib from 'zlib';import {createRequire} from 'module';const R=createRequire(import.meta.url);const {LoiNhat}=R('../page/nhat.js'),{LoiGo,BoGo}=R('../page/go.js');
 const inst=async p=>(await WebAssembly.instantiate(fs.readFileSync(p),{})).instance.exports;
-const loi=LoiGo(await inst(new URL('../model/go_thuan_core.wasm',import.meta.url)));loi.load(fs.readFileSync(new URL('../model/ship.bin',import.meta.url)));loi.opts(2);
+const loi=LoiGo(await inst(new URL('../model/vilex_core.wasm',import.meta.url)));loi.load(fs.readFileSync(new URL('../model/ship.bin',import.meta.url)));loi.opts(2);
 const nh=LoiNhat(await inst(new URL('../model/nhat-loi-cu.wasm',import.meta.url)));console.log(nh.load((Buffer.from(fs.readFileSync(new URL('../page/nhat-tu-dien.txt',import.meta.url),'utf8'),'base64'))));
 const run=s=>{loi.reset();const g=new BoGo(loi);g.nhat=x=>nh.doi(x);for(const c of s)g.phim(c);return g.text};
 for(const s of ['hom nay minh co kaigi voi sensei luc 9h ','arigatou nhes ','tooi hocj nihongo owr toukyou ','konnichiwa ','minh an ramen va sushi ','tanaka san oi ','kyou wa ii tenki desu ','ganbatte nhe ban '])console.log(s,'->',run(s));

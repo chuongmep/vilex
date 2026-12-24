@@ -1,0 +1,56 @@
+name: desktop
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: linux }
+          - { os: windows-latest, name: windows }
+          - { os: macos-latest, name: macos }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.name == 'linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libibus-1.0-dev
+      - name: Kiểm tra lõi
+        run: cd core && cargo test
+      - name: Kiểm tra bản desktop
+        run: cd desktop && cargo test
+      - name: Đóng gói
+        run: |
+          cd desktop && mkdir dist
+          case ${{ matrix.name }} in
+            linux) cargo build --release; cp target/release/vilex linux/cai-dat.sh dist/ ;;
+            windows) RUSTFLAGS="-C target-feature=+crt-static" cargo build --release; cp target/release/vilex.exe dist/ ;;
+            macos) ./macos/dong-goi.sh; cp -R "target/Vilex.app" dist/ ;;
+          esac
+          tar -czf vilex-${{ matrix.name }}.tar.gz -C dist .
+      - name: Chạy thử tệp đã đóng gói
+        run: |
+          cd desktop/dist
+          exe=$(find . -type f \( -name vilex -o -name vilex.exe \))
+          out=$(echo 'Tooi ddang hocj tieng viet ' | "$exe" --thu | tr -d '\r')
+          echo "$out"
+          [ "$out" = "Tôi đang học tiếng việt " ]
+          if [ "${{ matrix.name }}" != linux ]; then
+            "$exe" & pid=$!; sleep 4; kill -0 $pid; kill $pid
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vilex-${{ matrix.name }}
+          path: desktop/vilex-${{ matrix.name }}.tar.gz

@@ -5,8 +5,8 @@ const VI_DU = [
   { h: 'Sai thì chạm Shift', p: 'Chạm Shift, hoặc phím Đổi trên điện thoại, để đổi cả từ vừa gõ. Chạm tiếp để xem cách khác. Tiếng Anh xen giữa thường không cần chạm.', e: [['nghe nhacj too ^loud ', 'nghe nhạc too loud'], ['minhf cos meeting vois team ', 'mình có meeting với team'], ['mix ddoof uoongs ', 'mix đồ uống']] },
 ];
 const COT = [
-  { h: 'Từ tiếng Anh bị đổi, trong 100 từ', max: 45.1, r: [['Telex thuần', 45.1, '45,1'], ['Telex có kiểm tra âm tiết', 13.4, '13,4'], ['Gõ Thuận', .25, '0,25', 1], ['VNI', 0, '0']] },
-  { h: 'Số phím cho mỗi chữ trong tin nhắn', max: 4.46, r: [['Telex', 4.46, '4,46'], ['VNI', 4.46, '4,46'], ['Gõ Thuận, gõ đủ dấu', 4.46, '4,46', 1], ['Gõ Thuận, bỏ dấu mũ', 3.91, '3,91', 1]] },
+  { h: 'Từ tiếng Anh bị đổi, trong 100 từ', max: 45.1, r: [['Telex thuần', 45.1, '45,1'], ['Telex có kiểm tra âm tiết', 13.4, '13,4'], ['Vilex', .25, '0,25', 1], ['VNI', 0, '0']] },
+  { h: 'Số phím cho mỗi chữ trong tin nhắn', max: 4.46, r: [['Telex', 4.46, '4,46'], ['VNI', 4.46, '4,46'], ['Vilex, gõ đủ dấu', 4.46, '4,46', 1], ['Vilex, bỏ dấu mũ', 3.91, '3,91', 1]] },
 ];
 const DOAN = [
   ['Đủ dấu, kiểu Telex', '99,9%', '99,5%', '99,7%', '4,46'],
@@ -21,7 +21,7 @@ const PHUONG_AN = [
   ['Gõ Tâm', '5,55', 'gần 0', '5 điều', 'Tay ở hàng giữa, nhưng F và J ngược với Telex'],
   ['Gõ Kết', '4,40', '0,12%', '7 phím kết', 'Ít phím nhất, phải học lại nhiều nhất'],
   ['Gõ không dấu hoàn toàn', 'khoảng 4,2', '0,25%', 'không', 'Tin nhắn sai gần một phần tư số từ'],
-  ['Gõ Thuận', '5,04 tới 5,67', '0,25%', '1 phím', 'Được chọn'],
+  ['Vilex', '5,04 tới 5,67', '0,25%', '1 phím', 'Được chọn'],
 ];
 const X = 'Đã xong', B = 'Bớt được', C = 'Còn nguyên';
 const VAN_DE = [

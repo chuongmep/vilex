@@ -1,6 +1,6 @@
 // Các ca cố ý làm khó. Lần chạy đầu đúng 64/81: 7 ca do viết sai mong muốn (đã sửa ở đây), 4 lỗi thật đã sửa trong lõi, còn lại để nguyên. Dấu | ngăn phím và chữ mong muốn.
 import fs from 'fs';import {createRequire} from 'module';const {LoiGo,BoGo}=createRequire(import.meta.url)('../page/go.js');
-const loi=LoiGo((await WebAssembly.instantiate(fs.readFileSync(process.env.WASM||new URL('../model/go_thuan_core.wasm',import.meta.url)),{})).instance.exports);loi.load(fs.readFileSync(process.env.MODEL||new URL('../model/ship.bin',import.meta.url)));loi.opts(2);
+const loi=LoiGo((await WebAssembly.instantiate(fs.readFileSync(process.env.WASM||new URL('../model/vilex_core.wasm',import.meta.url)),{})).instance.exports);loi.load(fs.readFileSync(process.env.MODEL||new URL('../model/ship.bin',import.meta.url)));loi.opts(2);
 const G={'Tên riêng, địa danh':`DDawks Lawks|Đắk Lắk
 Krông Buks|Krông Búk
 Bawcs Kanj|Bắc Kạn

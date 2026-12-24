@@ -1,5 +1,5 @@
 //! Chỉnh tham số trên tập dev. Không bao giờ chạm vào tập test.
-use go_thuan_core::{engine::*, model::Model, sim::*, syl::*};
+use vilex_core::{engine::*, model::Model, sim::*, syl::*};
 fn norm(w: &str) -> String { match parse(&w.to_lowercase()) { Some((b, t)) if t > 0 => compose(&b, t, false), _ => w.to_lowercase() } }
 fn main() {
     let a: Vec<String> = std::env::args().collect(); let d = std::fs::read(&a[1]).unwrap(); let max: usize = a[2].parse().unwrap(); let secs: u64 = a[3].parse().unwrap(); let t0 = std::time::Instant::now();

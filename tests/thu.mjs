@@ -1,5 +1,5 @@
 import fs from 'fs';
-const ex=(await WebAssembly.instantiate(fs.readFileSync(new URL('../model/go_thuan_core.wasm',import.meta.url)),{})).instance.exports,E=new TextEncoder,D=new TextDecoder;
+const ex=(await WebAssembly.instantiate(fs.readFileSync(new URL('../model/vilex_core.wasm',import.meta.url)),{})).instance.exports,E=new TextEncoder,D=new TextDecoder;
 const wr=b=>{const p=ex.gt_alloc(b.length);new Uint8Array(ex.memory.buffer).set(b,p);return p};
 export const call=(f,s,...a)=>{const b=E.encode(s),p=wr(b),n=f(p,b.length,...a);ex.gt_free(p,b.length);return n?D.decode(new Uint8Array(ex.memory.buffer).slice(ex.gt_out(),ex.gt_out()+n)):''};
 const m=fs.readFileSync(process.env.M||new URL('../model/ship.bin',import.meta.url));let p=wr(m);let t=performance.now();if(!ex.gt_load(p,m.length))throw 1;console.log('nap ms',(performance.now()-t).toFixed(0));ex.gt_free(p,m.length);

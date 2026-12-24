@@ -2,8 +2,8 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>Gõ Thuận</title>
-<meta name="claude:search" content="Trang gõ thử một kiểu gõ tiếng Việt mới, tên tạm Gõ Thuận: gõ Telex, VNI hay trộn đều được, thiếu dấu mũ máy tự bù, tiếng Anh không cần chuyển, đoán sai thì chạm Shift. Có bàn phím ngay trên trang cho điện thoại, số đo so với Telex và VNI, bảng 30 vấn đề, và bài tự đo tốc độ. Nền đỏ gạch và trắng.">
+<title>Vilex</title>
+<meta name="claude:search" content="Trang gõ thử một kiểu gõ tiếng Việt mới tên Vilex: gõ Telex, VNI hay trộn đều được, thiếu dấu mũ máy tự bù, tiếng Anh không cần chuyển, đoán sai thì chạm Shift. Có bàn phím ngay trên trang cho điện thoại, số đo so với Telex và VNI, bảng 30 vấn đề, và bài tự đo tốc độ. Nền đỏ gạch và trắng.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;800&display=swap">
 <style>
@@ -70,7 +70,7 @@ select{font:500 16px/1.2 "Be Vietnam Pro",system-ui,sans-serif;min-height:44px;b
 </head>
 <body>
 <header class="band hero">
-<h1>Gõ Thuận</h1>
+<h1>Vilex</h1>
 <p class="say">Gõ Telex, VNI hay trộn cả hai, xen tiếng Anh thoải mái. Máy hiểu sai từ nào, chạm Shift để đổi từ đó.</p>
 <div class="paper">
 <div style="position:relative"><div id="mark" aria-hidden="true"></div><textarea id="ta" aria-label="Khung gõ thử" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Đang nạp bộ gõ" readonly></textarea></div>
@@ -108,7 +108,7 @@ select{font:500 16px/1.2 "Be Vietnam Pro",system-ui,sans-serif;min-height:44px;b
 <h2>30 vấn đề, 9 đã xong, 9 bớt được, 12 còn nguyên</h2>
 <p>Bấm vào từng ô để lọc. Phần lớn chỗ còn nguyên nằm ở hệ điều hành và ứng dụng, kiểu gõ nào cũng không tự chữa được. Bằng chứng cho từng vấn đề ở <a href="https://claude.ai/artifact/Awkz66MCyRwBKyKbKBsvbp">bản nghiên cứu</a>.</p>
 <div class="tally" id="tally"></div>
-<table class="stack" id="tb2"><thead><tr><th>Vấn đề</th><th>Tình trạng</th><th>Gõ Thuận làm gì, còn thiếu gì</th></tr></thead><tbody></tbody></table>
+<table class="stack" id="tb2"><thead><tr><th>Vấn đề</th><th>Tình trạng</th><th>Vilex làm gì, còn thiếu gì</th></tr></thead><tbody></tbody></table>
 </section>
 
 <section class="band" id="phuong-an">
@@ -119,21 +119,21 @@ select{font:500 16px/1.2 "Be Vietnam Pro",system-ui,sans-serif;min-height:44px;b
 
 <section class="band soft" id="tu-do">
 <h2>Tự đo trong khoảng năm phút</h2>
-<p>Bạn gõ 5 câu bằng luật cũ và 5 câu bằng Gõ Thuận, thứ tự do máy bốc. Trang chỉ tính trên máy bạn và không gửi gì đi.</p>
+<p>Bạn gõ 5 câu bằng luật cũ và 5 câu bằng Vilex, thứ tự do máy bốc. Trang chỉ tính trên máy bạn và không gửi gì đi.</p>
 <div id="td"></div>
 </section>
 
 <section class="band" id="ban-cai">
-<h2>Muốn thành bộ gõ cài được thì còn những việc này</h2>
+<h2>Đã có bản đầu cho máy tính, còn những việc này</h2>
 <ul>
-<li><b>Windows:</b> làm bản TSF, là đường chính thức cho bộ gõ, thay cho cách xóa rồi gõ lại đang làm hỏng chữ trong Notepad mới.</li>
-<li><b>macOS:</b> dùng InputMethodKit, nhớ riêng từng ứng dụng nào không cho sửa chữ đã gõ.</li>
-<li><b>Linux:</b> đi qua Fcitx5 và IBus, vì ứng dụng Wayland thường không cho biết chữ quanh con trỏ.</li>
+<li><b>Windows:</b> bản đầu xoá rồi gõ lại, một tiến trình nên nhẹ, nhưng có thể rối chữ trong Notepad mới. Bản sau cần đi qua TSF, là đường chính thức cho bộ gõ.</li>
+<li><b>macOS:</b> bản đầu cần quyền Trợ năng. Bản sau nên dùng InputMethodKit, nhớ riêng từng ứng dụng nào không cho sửa chữ đã gõ.</li>
+<li><b>Linux:</b> bản đầu đi qua IBus, chữ đang gõ nằm trong vùng chữ tạm. Còn thiếu Fcitx5.</li>
 <li><b>iPhone:</b> làm bàn phím riêng như bàn phím trên trang này. Khi chữ iPhone báo về không khớp thì ngừng tự sửa cho tới từ sau.</li>
-<li><b>Phím Shift:</b> chạm năm lần liên tiếp trên Windows sẽ bật hộp thoại Sticky Keys, nên bản cài cần cho đổi sang phím khác.</li>
+<li><b>Phím Shift:</b> chạm năm lần liên tiếp trên Windows sẽ bật hộp thoại Sticky Keys, nên bản cài cho đổi sang phím Ctrl.</li>
 <li><b>Người thật:</b> cần 16 tới 24 người, một nửa quen Telex, một nửa quen VNI, gõ ba buổi khác ngày. Chưa làm bước này thì chưa thể nói nó dễ hơn Telex.</li>
 </ul>
-<p class="note">Mô hình học từ Wikipedia tiếng Việt (viwik18), tần suất phụ đề phim (FrequencyWords) và wordfreq, đều theo giấy phép CC BY-SA. Từ điển Nhật là Mozc, BSD. Câu dùng để đo lấy từ Tatoeba (CC BY) và ViLexNorm (CC BY-NC-SA, chỉ để đo). Tên Gõ Thuận chỉ là tên tạm.</p>
+<p class="note">Mô hình học từ Wikipedia tiếng Việt (viwik18), tần suất phụ đề phim (FrequencyWords) và wordfreq, đều theo giấy phép CC BY-SA. Từ điển Nhật là Mozc, BSD. Câu dùng để đo lấy từ Tatoeba (CC BY) và ViLexNorm (CC BY-NC-SA, chỉ để đo).</p>
 </section>
 </main>
 <script src="go.js"></script>

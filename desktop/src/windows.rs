@@ -1,0 +1,207 @@
+//! Windows: hook bàn phím, sửa chữ bằng SendInput, biểu tượng ở khay. Một tiến trình duy nhất, không nạp gì vào ứng dụng khác.
+use crate::app::{with, App, Item, Key, Mod, Tap};
+use vilex_core::typer::Edit;
+use std::{cell::Cell, ffi::c_void, mem::{size_of, zeroed}, ptr::{null, null_mut}};
+
+type Ptr = *mut c_void;
+type Proc = unsafe extern "system" fn(i32, usize, isize) -> isize;
+type WndProc = unsafe extern "system" fn(Ptr, u32, usize, isize) -> isize;
+
+#[repr(C)] struct KeyEvent { vk: u32, scan: u32, flags: u32, time: u32, extra: usize }
+#[repr(C)] #[derive(Clone, Copy)] struct KeyInput { vk: u16, scan: u16, flags: u32, time: u32, extra: usize }
+/// INPUT của Windows. Phần đuôi cho đủ cỡ của nhánh chuột
+#[repr(C)] #[derive(Clone, Copy)] struct Input { kind: u32, key: KeyInput, pad: [u8; 8] }
+#[repr(C)] struct Point { x: i32, y: i32 }
+#[repr(C)] struct Msg { hwnd: Ptr, msg: u32, w: usize, l: isize, time: u32, pt: Point, private: u32 }
+#[repr(C)] struct WndClass { style: u32, proc: WndProc, cls_extra: i32, wnd_extra: i32, inst: Ptr, icon: Ptr, cursor: Ptr, brush: Ptr, menu: *const u16, name: *const u16 }
+#[repr(C)] struct NotifyIcon {
+    size: u32, hwnd: Ptr, id: u32, flags: u32, callback: u32, icon: Ptr, tip: [u16; 128], state: u32, state_mask: u32,
+    info: [u16; 256], version: u32, title: [u16; 64], info_flags: u32, guid: [u32; 4], balloon: Ptr,
+}
+
+#[link(name = "user32")]
+extern "system" {
+    fn SetWindowsHookExW(id: i32, f: Proc, inst: Ptr, thread: u32) -> Ptr;
+    fn CallNextHookEx(h: Ptr, code: i32, w: usize, l: isize) -> isize;
+    fn SendInput(n: u32, p: *const Input, size: i32) -> u32;
+    fn GetAsyncKeyState(vk: i32) -> i16;
+    fn GetKeyState(vk: i32) -> i16;
+    fn GetForegroundWindow() -> Ptr;
+    fn GetWindowThreadProcessId(h: Ptr, pid: *mut u32) -> u32;
+    fn GetKeyboardLayout(thread: u32) -> Ptr;
+    fn ToUnicodeEx(vk: u32, scan: u32, state: *const u8, buf: *mut u16, n: i32, flags: u32, layout: Ptr) -> i32;
+    fn RegisterClassW(c: *const WndClass) -> u16;
+    fn CreateWindowExW(ex: u32, class: *const u16, name: *const u16, style: u32, x: i32, y: i32, w: i32, h: i32, parent: Ptr, menu: Ptr, inst: Ptr, p: Ptr) -> Ptr;
+    fn DefWindowProcW(h: Ptr, m: u32, w: usize, l: isize) -> isize;
+    fn GetMessageW(m: *mut Msg, h: Ptr, a: u32, b: u32) -> i32;
+    fn DispatchMessageW(m: *const Msg) -> isize;
+    fn PostMessageW(h: Ptr, m: u32, w: usize, l: isize) -> i32;
+    fn PostQuitMessage(code: i32);
+    fn RegisterWindowMessageW(s: *const u16) -> u32;
+    fn CreateIcon(inst: Ptr, w: i32, h: i32, planes: u8, bpp: u8, and: *const u8, xor: *const u8) -> Ptr;
+    fn DestroyIcon(i: Ptr) -> i32;
+    fn CreatePopupMenu() -> Ptr;
+    fn AppendMenuW(m: Ptr, flags: u32, id: usize, s: *const u16) -> i32;
+    fn TrackPopupMenu(m: Ptr, flags: u32, x: i32, y: i32, r: i32, h: Ptr, rect: Ptr) -> i32;
+    fn DestroyMenu(m: Ptr) -> i32;
+    fn SetForegroundWindow(h: Ptr) -> i32;
+    fn GetCursorPos(p: *mut Point) -> i32;
+    fn MessageBoxW(h: Ptr, text: *const u16, title: *const u16, flags: u32) -> i32;
+}
+#[link(name = "shell32")] extern "system" { fn Shell_NotifyIconW(op: u32, d: *const NotifyIcon) -> i32; }
+#[link(name = "kernel32")]
+extern "system" { fn GetModuleHandleW(n: *const u16) -> Ptr; fn CreateMutexW(a: Ptr, own: i32, n: *const u16) -> Ptr; fn GetLastError() -> u32; }
+#[link(name = "advapi32")]
+extern "system" {
+    fn RegSetKeyValueW(k: usize, sub: *const u16, name: *const u16, kind: u32, data: *const u16, n: u32) -> i32;
+    fn RegDeleteKeyValueW(k: usize, sub: *const u16, name: *const u16) -> i32;
+    fn RegGetValueW(k: usize, sub: *const u16, name: *const u16, flags: u32, kind: *mut u32, data: Ptr, n: *mut u32) -> i32;
+}
+
+/// Đánh dấu phím do chính bộ gõ gửi ra, để không xử lý lại
+const MAGIC: usize = 0x6774_6875;
+const WM_TRAY: u32 = 0x8001;
+const WM_TAP: u32 = 0x8002;
+const HKCU: usize = 0x8000_0001u32 as i32 as usize;
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+const TITLE: &str = "Vilex";
+const BACK: u16 = 8;
+const TAB: u16 = 9;
+const ENTER: u16 = 13;
+const SIDE: usize = 32;
+
+thread_local! {
+    static WINDOW: Cell<Ptr> = const { Cell::new(null_mut()) };
+    static FRONT: Cell<Ptr> = const { Cell::new(null_mut()) };
+    static TASKBAR: Cell<u32> = const { Cell::new(0) };
+    static ICON: Cell<Ptr> = const { Cell::new(null_mut()) };
+}
+fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
+
+pub fn run(_: Option<&str>) { unsafe { start() } }
+unsafe fn start() {
+    CreateMutexW(null_mut(), 0, wide("vilex-mot-ban").as_ptr());
+    if GetLastError() == 183 { return; } // đã có một bản đang chạy
+    with(|_| ()); // nạp mô hình trước phím đầu tiên
+    let (inst, class) = (GetModuleHandleW(null()), wide("Vilex"));
+    RegisterClassW(&WndClass { style: 0, proc: on_message, cls_extra: 0, wnd_extra: 0, inst, icon: null_mut(), cursor: null_mut(), brush: null_mut(), menu: null(), name: class.as_ptr() });
+    WINDOW.set(CreateWindowExW(0, class.as_ptr(), class.as_ptr(), 0, 0, 0, 0, 0, null_mut(), null_mut(), inst, null_mut()));
+    TASKBAR.set(RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()));
+    tray(0);
+    if SetWindowsHookExW(13, on_key, inst, 0).is_null() || SetWindowsHookExW(14, on_mouse, inst, 0).is_null() {
+        MessageBoxW(null_mut(), wide("Không bắt được bàn phím. Hãy tắt bộ gõ khác rồi mở lại.").as_ptr(), wide(TITLE).as_ptr(), 0x10);
+        tray(2); return;
+    }
+    let mut m: Msg = zeroed();
+    while GetMessageW(&mut m, null_mut(), 0, 0) > 0 { DispatchMessageW(&m); }
+    with(App::save_words); tray(2);
+}
+
+// ---- bàn phím
+unsafe extern "system" fn on_key(code: i32, w: usize, l: isize) -> isize {
+    if code == 0 { let k = &*(l as *const KeyEvent); if k.extra != MAGIC && key(k, matches!(w, 0x100 | 0x104)) { return 1; } }
+    CallNextHookEx(null_mut(), code, w, l)
+}
+unsafe extern "system" fn on_mouse(code: i32, w: usize, l: isize) -> isize {
+    if code == 0 && matches!(w, 0x201 | 0x204 | 0x207 | 0x20B) { with(|a| a.press(Key::Other)); }
+    CallNextHookEx(null_mut(), code, w, l)
+}
+unsafe fn held(vk: i32) -> bool { GetAsyncKeyState(vk) < 0 }
+/// true: chặn phím này
+unsafe fn key(k: &KeyEvent, down: bool) -> bool {
+    let vk = k.vk as u16;
+    let m = match vk { 0x10 | 0xA0 | 0xA1 => Some(Mod::Shift), 0x11 | 0xA2 | 0xA3 => Some(Mod::Ctrl), _ => None };
+    if let Some(m) = m {
+        // làm sau khi phím đã nhả hẳn, để ứng dụng không thấy Shift cùng lúc với phím xoá
+        if let Some(t) = with(|a| a.mod_key(m, down)) { PostMessageW(WINDOW.get(), WM_TAP, (t == Tap::Toggle) as usize, 0); }
+        return false;
+    }
+    if !down { return false; }
+    if matches!(vk, 0x14 | 0x90 | 0x91) { with(App::not_a_tap); return false; } // CapsLock, NumLock, ScrollLock
+    let front = GetForegroundWindow();
+    if FRONT.replace(front) != front { with(|a| a.typer.forget()); }
+    let shortcut = [0x11, 0x12, 0x5B, 0x5C].into_iter().any(|v| held(v));
+    let what = match vk { _ if shortcut => Key::Other, BACK => Key::Backspace, TAB | ENTER => Key::Close, _ => typed(k, front).map_or(Key::Other, Key::Char) };
+    let resend = matches!(what, Key::Close);
+    let Some(e) = with(|a| a.press(what)) else { return false };
+    send(&e, resend.then_some((vk, k.scan as u16)));
+    true
+}
+/// Ký tự mà phím này gõ ra theo bố cục bàn phím của cửa sổ đang dùng
+unsafe fn typed(k: &KeyEvent, front: Ptr) -> Option<char> {
+    let mut state = [0u8; 256]; let mut buf = [0u16; 8];
+    if held(0x10) { state[0x10] = 0x80; }
+    state[0x14] = (GetKeyState(0x14) & 1) as u8; state[0x90] = (GetKeyState(0x90) & 1) as u8;
+    let layout = GetKeyboardLayout(GetWindowThreadProcessId(front, null_mut()));
+    // cờ 4: không làm đổi trạng thái phím chết của hệ thống
+    if ToUnicodeEx(k.vk, k.scan, state.as_ptr(), buf.as_mut_ptr(), 8, 4, layout) != 1 { return None; }
+    char::from_u32(buf[0] as u32).filter(|c| !c.is_control())
+}
+unsafe fn send(e: &Edit, then: Option<(u16, u16)>) {
+    let key = |vk, scan, flags| Input { kind: 1, key: KeyInput { vk, scan, flags, time: 0, extra: MAGIC }, pad: [0; 8] };
+    let mut v = Vec::with_capacity(2 * (e.delete + e.insert.len() + 1));
+    for _ in 0..e.delete { v.extend([key(BACK, 0x0E, 0), key(BACK, 0x0E, 2)]); }
+    for c in e.insert.encode_utf16() { v.extend([key(0, c, 4), key(0, c, 4 | 2)]); }
+    if let Some((vk, scan)) = then { v.push(key(vk, scan, 0)); }
+    SendInput(v.len() as u32, v.as_ptr(), size_of::<Input>() as i32);
+}
+
+// ---- khay và trình đơn
+unsafe extern "system" fn on_message(h: Ptr, m: u32, w: usize, l: isize) -> isize {
+    match (m, l as u32 & 0xffff) {
+        (WM_TAP, _) if w == 1 => choose(Item::On),
+        (WM_TAP, _) => if let Some(e) = with(App::switch) { send(&e, None); },
+        (WM_TRAY, 0x202) => choose(Item::On),  // bấm trái: bật tắt
+        (WM_TRAY, 0x205) => menu(h),           // bấm phải: trình đơn
+        (0x16, _) => with(App::save_words),    // máy sắp tắt
+        _ if m == TASKBAR.get() && m != 0 => tray(0),
+        _ => return DefWindowProcW(h, m, w, l),
+    }
+    0
+}
+unsafe fn choose(i: Item) {
+    match i { Item::Quit => PostQuitMessage(0), Item::Login => set_login(!login()), i => with(|a| a.toggle(i)) }
+    tray(1);
+}
+unsafe fn menu(h: Ptr) {
+    let m = CreatePopupMenu();
+    for i in Item::ALL {
+        if i == Item::Quit { AppendMenuW(m, 0x800, 0, null()); }
+        let on = if i == Item::Login { login() } else { with(|a| a.checked(i)) };
+        AppendMenuW(m, if on { 8 } else { 0 }, i as usize, wide(i.label()).as_ptr());
+    }
+    let mut p = Point { x: 0, y: 0 }; GetCursorPos(&mut p);
+    SetForegroundWindow(h); // để bấm ra ngoài thì trình đơn đóng lại
+    let id = TrackPopupMenu(m, 0x100 | 0x80, p.x, p.y, 0, h, null_mut()); DestroyMenu(m);
+    if let Some(i) = Item::from_id(id as usize) { choose(i); }
+}
+/// op: 0 thêm, 1 sửa, 2 gỡ
+unsafe fn tray(op: u32) {
+    let on = with(|a| a.is_on()); let mut d: NotifyIcon = zeroed();
+    d.size = size_of::<NotifyIcon>() as u32; d.hwnd = WINDOW.get(); d.id = 1; d.flags = 1 | 2 | 4; d.callback = WM_TRAY;
+    d.icon = CreateIcon(GetModuleHandleW(null()), SIDE as i32, SIDE as i32, 1, 32, [0u8; SIDE * SIDE / 8].as_ptr(), draw(on).as_ptr());
+    let tip = wide(if on { "Vilex: đang bật. Chạm Shift để đổi từ vừa gõ" } else { "Vilex: đang tắt" });
+    d.tip[..tip.len()].copy_from_slice(&tip);
+    Shell_NotifyIconW(op, &d);
+    let old = ICON.replace(d.icon); if !old.is_null() { DestroyIcon(old); }
+}
+/// Vẽ biểu tượng: chữ V trên nền đỏ khi bật, chữ E trên nền xám khi tắt. Điểm ảnh BGRA
+fn draw(on: bool) -> Vec<u8> {
+    let mut v = Vec::with_capacity(SIDE * SIDE * 4);
+    for y in 0..SIDE { for x in 0..SIDE {
+        let (x, y) = (x as f32 - 15.5, y as f32 - 15.5);
+        let letter = y.abs() < 9.5 && if on { (x.abs() - (9.5 - y) * 0.42).abs() < 2.4 } else { x.abs() < 6.5 && (x < -2.5 || y.abs() > 6.0 || y.abs() < 1.8) };
+        let (cx, cy) = ((x.abs() - 9.5).max(0.0), (y.abs() - 9.5).max(0.0));
+        let inside = cx * cx + cy * cy < 36.0;
+        v.extend(if letter { [255; 4] } else if !inside { [0; 4] } else if on { [0x1e, 0x28, 0xb8, 255] } else { [0x70, 0x70, 0x70, 255] });
+    } }
+    v
+}
+
+// ---- mở cùng máy
+unsafe fn login() -> bool { RegGetValueW(HKCU, wide(RUN_KEY).as_ptr(), wide("Vilex").as_ptr(), 2, null_mut(), null_mut(), null_mut()) == 0 }
+unsafe fn set_login(on: bool) {
+    let (key, name) = (wide(RUN_KEY), wide("Vilex"));
+    if !on { RegDeleteKeyValueW(HKCU, key.as_ptr(), name.as_ptr()); return; }
+    if let Ok(p) = std::env::current_exe() { let v = wide(&format!("\"{}\"", p.display())); RegSetKeyValueW(HKCU, key.as_ptr(), name.as_ptr(), 1, v.as_ptr(), 2 * v.len() as u32); }
+}

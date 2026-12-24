@@ -1,0 +1,195 @@
+//! Kiểm tra lớp gõ bằng đúng mô hình đi kèm. Trong chuỗi phím, < là xoá lùi và ^ là chạm Shift.
+use vilex_core::{engine::Engine, model::Model, typer::*};
+
+fn engine() -> Engine { Engine::new(Model::load_static(include_bytes!("../../model/ship.bin")).unwrap()) }
+
+#[test]
+fn everyday_typing() {
+    let mut e = engine();
+    for (keys, want) in [
+        ("vietj nam ", "việt nam "),
+        ("Tooi yeeu Vieetj Nam. ", "Tôi yêu Việt Nam. "),
+        ("hom nay troi mua.", "hôm nay trời mưa."),
+        ("thasy <a ", "thấy "),
+        ("thaa<<<<dduowcj ", "được "),
+        ("chuws<ajk ", "chạk "),
+        ("tooi dungf github.com/test nhes ", "tôi dùng github.com/test nhé "),
+        ("a@test.com ", "a@test.com "),
+        ("mix ^", "mĩ "),
+        ("mix ^^", "mix "),
+        ("sex ^", "sex "),
+        ("useEffect(test) ", "useEffect(test) "),
+        ("ddi hocj, rooif veef ", "đi học, rồi về "),
+        ("thaaysf ", "thầy "),
+        ("vieetsj ", "việt "),
+        ("server_test ", "server_test "),
+        ("nguyeexn ", "nguyễn "),
+        ("NGUYEENX ", "NGUYỄN "),
+        ("DDi AAm ", "Đi Âm "),
+        ("100% ddungs ", "100% đúng "),
+        ("dduongf ", "đường "),
+        ("truongf hocj ", "trường học "),
+        ("test thuwr xem ", "test thử xem "),
+        ("mp3 ", "mp3 "),
+        ("toi6 di9 hoc5 ", "tôi đi học "),
+        ("don't worry ", "don't worry "),
+    ] { assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "{keys}"); }
+}
+
+#[test]
+fn old_telex_and_vni() {
+    let mut e = engine();
+    for (kind, keys, want) in [
+        (Kind::Telex, "test ", "tét "),
+        (Kind::Telex, "server ", "server "),
+        (Kind::Telex, "tieengs vieejt ", "tiếng việt "),
+        (Kind::Vni, "tie61ng ", "tiếng "),
+    ] { assert_eq!(simulate(&mut e, kind, keys), want, "{keys}"); }
+}
+
+/// Con trỏ quay lại giữa văn bản
+#[test]
+fn cursor_inside_text() {
+    let mut e = engine(); let mut t = Typer::new(Kind::Vilex);
+    let set = |t: &mut Typer, s: &str, p| t.set(s.chars().collect(), p);
+    let text = |t: &Typer| t.text.iter().collect::<String>();
+    set(&mut t, "tôi thích bàn này", 13);
+    t.switch(&mut e, None); assert_ne!(text(&t), "tôi thích bàn này");
+    t.undo(); assert_eq!(text(&t), "tôi thích bàn này");
+    set(&mut t, "duoc roi", 2); t.key(&mut e, 'd');
+    assert_eq!((text(&t).as_str(), t.pos), ("được roi", 2));
+}
+
+/// Bộ gõ hệ thống: ghép các lần xoá và chèn phải ra đúng chữ, và phần đã giao cho ứng dụng không bị sửa
+#[test]
+fn edits_rebuild_the_same_text() {
+    let mut e = engine();
+    for keys in ["hom nay troi mua. ddi hocj, rooif veef  nhes", "a@test.com https://x.vn/tesst xong", "chaof^ banj ^^ nha ", "tooi.com ddi<<<<<<<<<<<<", "thaays <<aayf "] {
+        let want = simulate(&mut e, Kind::Vilex, keys); e.reset();
+        let (mut t, mut app) = (Typer::tail(), Vec::<char>::new());
+        for c in keys.chars() {
+            let r = match c { '<' => t.edit_backspace(), '^' => t.edit_switch(&mut e), c => Some(t.edit_key(&mut e, c)) };
+            match r { Some(r) => { app.truncate(app.len() - r.delete); app.extend(r.insert.chars()); } None if c == '<' => { app.pop(); } None => {} }
+        }
+        assert_eq!(app.iter().collect::<String>(), want, "xoá rồi chèn: {keys}"); e.reset();
+        let (mut t, mut sent, mut pre) = (Typer::tail(), String::new(), String::new());
+        for c in keys.chars() {
+            match c { '<' => if t.edit_backspace().is_none() { sent.pop(); }, '^' => { t.edit_switch(&mut e); } c => { t.edit_key(&mut e, c); } }
+            let (ready, rest) = t.split(); sent += &ready; pre = rest;
+        }
+        assert_eq!(sent + &pre, want, "chữ tạm: {keys}");
+    }
+}
+
+#[test]
+fn long_text_is_trimmed() {
+    let mut e = engine(); let mut t = Typer::tail();
+    for _ in 0..200 { for c in "vieetj nam ".chars() { t.edit_key(&mut e, c); } }
+    assert!(t.text.len() < 600 && t.text.iter().collect::<String>().ends_with("việt nam việt nam "));
+}
+
+#[test]
+fn unknown_text_is_left_alone() {
+    let mut e = engine(); let mut t = Typer::tail();
+    assert_eq!(t.edit_backspace(), None); assert_eq!(t.edit_switch(&mut e), None);
+}
+
+/// Các ca cố ý làm khó. Bảy ca còn sai được ghi tên ở đây, không che. Sửa được ca nào thì bỏ khỏi danh sách.
+#[test]
+fn hard_cases() {
+    const KNOWN: [&str; 7] = ["max-width: 100px", "nghe nhacj too quas", "queue ddaayf", "own", "nhaf cos car", "khphas", "okie nha"];
+    let mut e = engine(); let (mut ok, mut all, mut wrong) = (0, 0, vec![]);
+    for (group, cases) in CASES {
+        let (mut a, mut b) = (0, 0);
+        for line in cases.lines() {
+            let (keys, want) = line.rsplit_once('|').unwrap(); e.reset();
+            let mut t = Typer::new(Kind::Vilex); for c in keys.chars().chain([' ']) { t.key(&mut e, c); } let got: String = t.text.iter().collect();
+            a += 1; if got.trim() == want { b += 1 } else { println!("{group}: {keys} ra {} (muốn {want})", got.trim()); wrong.push(keys); }
+        }
+        println!("{group} {b}/{a}"); ok += b; all += a;
+    }
+    println!("tổng {ok}/{all}"); assert_eq!(wrong, KNOWN);
+}
+const CASES: [(&str, &str); 6] = [
+("Tên riêng, địa danh", r#"DDawks Lawks|Đắk Lắk
+Krông Buks|Krông Búk
+Bawcs Kanj|Bắc Kạn
+Pleiku|Pleiku
+Nguyeexn Vawn Huyf|Nguyễn Văn Hùy
+Erling Haaland|Erling Haaland
+Messi vaf Ronaldo|Messi và Ronaldo
+Suarez|Suarez
+Lionel Messi|Lionel Messi
+Hoaf Lacj|Hòa Lạc
+Taylor Swift|Taylor Swift
+anh Tuaans|anh Tuấn"#),
+("Mã, đường dẫn, số", r#"useEffect|useEffect
+git push origin main|git push origin main
+npm run dev|npm run dev
+https://vnexpress.net/the-thao|https://vnexpress.net/the-thao
+file_name_test.txt|file_name_test.txt
+user@test.com|user@test.com
+C:\Users\test|C:\Users\test
+for (let i = 0; i < 10; i++)|for (let i = 0; i < 10; i++)
+SELECT * FROM users|SELECT * FROM users
+max-width: 100px|max-width: 100px
+sha256|sha256
+arm64|arm64
+A4|A4
+phongf 101|phòng 101
+100W|100W
+11h30|11h30
+return res.json(err)|return res.json(err)
+class Foo extends Bar|class Foo extends Bar"#),
+("Anh trùng âm tiết Việt", r#"mix ddoof|mix đồ
+box nayf|box này
+sex vaf cos|sẽ và có
+haf nooij|hà nội
+is this ok|is this ok
+six of us|six of us
+tooi ddi gym|tôi đi gym
+now or never|now or never
+nghe nhacj too quas|nghe nhạc too quá
+queue ddaayf|queue đầy
+form ddawng kys|form đăng ký
+car naf nhaf|cả nà nhà
+own|own
+nhaf cos car|nhà có car
+her booster|her booster
+as you wish|as you wish"#),
+("Tiếng lóng, viết tắt", r#"ko dc|ko dc
+vkl|vkl
+zaayj har|zậy hả
+khphas|khphá
+ntn r|ntn r
+j z tr|j z tr
+gheej|ghệ
+luoon ddi mas|luôn đi má
+hihi haha|hihi haha
+okie nha|okie nha"#),
+("Vần hiếm", r#"loongf ngwcj|lồng ngực
+xooong nooif|xoong nồi
+huow tay|huơ tay
+uyjch|uỵch
+khuyur tay|khuỷu tay
+ngoawnf ngoeof|ngoằn ngoèo
+quows|quớ
+thuowr aays|thuở ấy
+gif|gì
+giuwowngf|giường
+quoocs|quốc
+gioongs|giống"#),
+("Gõ chồng phím, bỏ dấu muộn", r#"vieejt|việt
+vietje|việt
+vietej|việt
+ddduowcj|được
+duowcdj|được
+dduocwj|được
+nguwowif|người
+nguoiwf|người
+nguoiwf ta|người ta
+ngwowif|người
+thasng|tháng
+hojc|học
+tuyeen|tuyên"#),
+];

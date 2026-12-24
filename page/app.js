@@ -2,13 +2,14 @@
 const $ = i => document.getElementById(i), el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a)) n in e ? e[n] = v : e.setAttribute(n, v); e.append(...k); return e; };
 const ta = $('ta'), mark = $('mark'), tell = $('tell'), alt = $('alt'), old = $('old'), note = $('note');
 const coarse = matchMedia('(pointer:coarse)').matches, HOC = 'go-thuan-nho-1';
+// tên khoá cũ được giữ để không mất các từ người dùng đã đổi
 let loi = null, g = null, tho = '', nhat = null, tieng = false, dangTap = false;
 
 // ---- bảng và chữ
 $('three').append(...VI_DU.map(v => el('div', {}, el('h3', { textContent: v.h }), el('p', { textContent: v.p }), el('div', { className: 'ex' }, ...v.e.map(([k, r]) => { const b = el('button', {}, el('kbd', { textContent: k.trim().replace('^', '[Shift] ') }), el('i', { textContent: r })); b.onclick = () => mau(k); return b; })))));
 $('bars').append(...COT.map(c => el('div', {}, el('h3', { textContent: c.h }), ...c.r.map(([n, v, t, me]) => { const d = el('div', { className: 'b' + (me ? ' me' : '') }, el('span', { textContent: n }), el('strong', { textContent: t }), el('i')); d.lastChild.style.setProperty('--w', 100 * v / c.max + '%'); return d; }))));
 const hang = (id, rows, fx) => $(id).tBodies[0].replaceChildren(...rows.map(r => { const t = el('tr'), h = [...$(id).tHead.rows[0].cells].map(c => c.textContent); r.forEach((x, i) => { const d = el('td', { textContent: x }); d.dataset.l = h[i]; if (!i) d.className = 'n'; t.append(d); }); fx?.(t, r); return t; }));
-hang('tb1', DOAN); hang('tb3', PHUONG_AN, (t, r) => { if (r[0] === 'Gõ Thuận') t.lastChild.className = 'st x'; });
+hang('tb1', DOAN); hang('tb3', PHUONG_AN, (t, r) => { if (r[0] === 'Vilex') t.lastChild.className = 'st x'; });
 let loc = ''; const lop = { [X]: 'x', [B]: 'b', [C]: 'c' };
 const bangVd = () => { hang('tb2', VAN_DE.filter(v => !loc || v[1] === loc), (t, r) => { t.cells[0].style.whiteSpace = 'normal'; t.cells[1].className = 'st ' + lop[r[1]]; });
   $('tally').replaceChildren(...[X, B, C].map(s => { const b = el('button', {}, el('strong', { textContent: VAN_DE.filter(v => v[1] === s).length }), el('span', { textContent: s })); b.setAttribute('aria-pressed', loc === s); b.onclick = () => { loc = loc === s ? '' : s; bangVd(); }; return b; })); };
@@ -22,7 +23,7 @@ const veDau = () => {
   const seg = [], l = g.last, c = g.cur; if (l && l.noi && g.text.slice(l.a, l.a + l.out.length) === l.out) seg.push([l.a, l.out.length, '']); if (c && c.out && g.text.slice(c.a, c.a + c.out.length) === c.out) seg.push([c.a, c.out.length, 'now']);
   mark.replaceChildren(); let at = 0; for (const [a, n, k] of seg.sort((x, y) => x[0] - y[0])) { mark.append(g.text.slice(at, a), el('u', { className: k, textContent: g.text.slice(a, a + n) })); at = a + n; } mark.append(g.text.slice(at) + '\n'); mark.scrollTop = ta.scrollTop;
   const w = g.cachKhac(); alt.replaceChildren();
-  if (w && w.ds.length > 1) { const c = w === g.cur; tell.textContent = c && w.se && w.se !== w.out ? 'Hết từ sẽ ra ' + w.se + '. Đổi:' : 'Từ ' + w.out + '. Đổi thành:';
+  if (w && w.ds.length > 1) { const c = w.dangGo; tell.textContent = c && w.se && w.se !== w.out ? 'Hết từ sẽ ra ' + w.se + '. Đổi:' : 'Từ ' + w.out + '. Đổi thành:';
     alt.append(...w.ds.map((x, i) => [x, i]).filter(([x]) => x !== w.out).slice(0, 4).map(([x, i]) => { const b = el('button', { textContent: x }); b.onmousedown = e => e.preventDefault(); b.onclick = () => { g.doi(i); xong(); ta.focus({ preventScroll: true }); }; return b; })); }
   else tell.textContent = w ? 'Từ ' + w.out + ' không có cách hiểu nào khác.' : 'Gõ một câu bất kỳ, xen tiếng Anh cũng được.';
   old.textContent = tho ? tho.split(/(\s+)/).map(x => /\s/.test(x) || !x ? x : loi.classic(x, 0)).join('') : '';
@@ -78,7 +79,7 @@ $('oj').onchange = async e => { if (!e.target.checked) { tieng = false; g.nhat =
 // ---- tự đo
 const td = $('td'); let bai = null; const KQ = [];
 const veTd = () => {
-  if (!bai) { const s = el('select', { id: 'cu' }, el('option', { value: 'telex', textContent: 'Telex' }), el('option', { value: 'vni', textContent: 'VNI' })), b = el('button', { className: 'go', textContent: 'Bắt đầu đo', disabled: !loi }); b.onclick = () => { const cs = [...CAU].sort(() => Math.random() - .5), truoc = Math.random() < .5, cu = s.value; bai = { cu, i: 0, luot: [...Array(10)].map((_, i) => ({ cau: cs[i], kieu: (i < 5) === truoc ? 'thuan' : cu })), t0: 0 }; veTd(); };
+  if (!bai) { const s = el('select', { id: 'cu' }, el('option', { value: 'telex', textContent: 'Telex' }), el('option', { value: 'vni', textContent: 'VNI' })), b = el('button', { className: 'go', textContent: 'Bắt đầu đo', disabled: !loi }); b.onclick = () => { const cs = [...CAU].sort(() => Math.random() - .5), truoc = Math.random() < .5, cu = s.value; bai = { cu, i: 0, luot: [...Array(10)].map((_, i) => ({ cau: cs[i], kieu: (i < 5) === truoc ? 'vilex' : cu })), t0: 0 }; veTd(); };
     td.replaceChildren(el('p', { textContent: 'Bạn đang quen kiểu nào? Hãy tắt bộ gõ của máy trước khi đo.' }), el('div', { className: 'row', style: 'margin-top:12px' }, s, b)); return; }
   if (bai.i >= bai.luot.length) return ketQua();
   const x = bai.luot[bai.i], h = new BoGo(loi, x.kieu), t = el('textarea', { id: 'tin', ariaLabel: 'Gõ lại câu ở trên', autocomplete: 'off', spellcheck: false }), n = el('button', { className: 'go', textContent: 'Câu tiếp' }); t.setAttribute('autocorrect', 'off'); t.setAttribute('autocapitalize', 'off'); t.inputMode = kb.hidden ? 'text' : 'none'; let t0 = 0, t1 = 0;
@@ -86,15 +87,15 @@ const veTd = () => {
   const on = k => { if (!t0) t0 = performance.now(); if (t.value !== h.text || t.selectionStart !== h.pos) h.dat(t.value, t.selectionStart); if (k === '\n') return n.onclick(); if (k === 'xoa') h.xoa(); else if (k === 'doi') h.doi(); else if (k === 'hoantac') h.hoanTac(); else h.phim(k); t1 = performance.now(); t.value = h.text; t.setSelectionRange(h.pos, h.pos); };
   gan(t, on); dich = on;
   n.onclick = () => { if (!t0) { t.focus(); return; } if (h.cur) h.ket(' '); const c = s => s.trim().normalize('NFC').split(/\s+/), a = c(x.cau), b = c(h.text); let sai = 0; for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] || '').toLowerCase() !== (b[i] || '').toLowerCase()) sai++; Object.assign(x, { giay: (t1 - t0) / 1000, sai, tu: a.length, phim: h.dem.phim + h.dem.doi, doi: h.dem.doi, xoa: h.dem.xoa }); bai.i++; dich = null; veTd(); $('tin')?.focus({ preventScroll: true }); };
-  const doiKieu = !bai.i || bai.luot[bai.i - 1].kieu !== x.kieu, ten = x.kieu === 'thuan' ? 'Gõ Thuận' : x.kieu === 'vni' ? 'VNI cũ' : 'Telex cũ';
-  td.replaceChildren(el('p', { textContent: `Câu ${bai.i + 1} trên 10, kiểu ${ten}.` + (doiKieu ? x.kieu === 'thuan' ? ' Gõ như thường, sai từ nào thì chạm Shift hoặc phím Đổi.' : ' Gõ đủ dấu theo luật cũ, không có phím Đổi.' : '') }), el('p', { className: 'q', textContent: x.cau }), t, el('div', { className: 'row', style: 'margin-top:12px' }, n, (() => { const b = el('button', { textContent: 'Bỏ bài đo' }); b.onclick = () => { bai = null; dich = null; veTd(); }; return b; })()));
+  const doiKieu = !bai.i || bai.luot[bai.i - 1].kieu !== x.kieu, ten = x.kieu === 'vilex' ? 'Vilex' : x.kieu === 'vni' ? 'VNI cũ' : 'Telex cũ';
+  td.replaceChildren(el('p', { textContent: `Câu ${bai.i + 1} trên 10, kiểu ${ten}.` + (doiKieu ? x.kieu === 'vilex' ? ' Gõ như thường, sai từ nào thì chạm Shift hoặc phím Đổi.' : ' Gõ đủ dấu theo luật cũ, không có phím Đổi.' : '') }), el('p', { className: 'q', textContent: x.cau }), t, el('div', { className: 'row', style: 'margin-top:12px' }, n, (() => { const b = el('button', { textContent: 'Bỏ bài đo' }); b.onclick = () => { bai = null; dich = null; veTd(); }; return b; })()));
   if (!kb.hidden) td.append(kb); 
 };
-const ketQua = () => { const tb = k => { const v = bai.luot.filter(x => (x.kieu === 'thuan') === k), s = f => v.reduce((a, x) => a + f(x), 0); return { tpm: 60 * s(x => x.tu) / s(x => x.giay), sai: 100 * s(x => x.sai) / s(x => x.tu), phim: s(x => x.phim) / s(x => x.tu), doi: s(x => x.doi) }; }, a = tb(false), b = tb(true), f = (x, d = 0) => x.toFixed(d).replace('.', ','), ten = bai.cu === 'vni' ? 'VNI cũ' : 'Telex cũ';
-  const o = (t, r) => el('div', {}, el('span', { textContent: t }), el('strong', { textContent: f(r.tpm) + ' chữ/phút' }), el('span', { textContent: `Sai ${f(r.sai, 1)}% số chữ, ${f(r.phim, 1)} phím mỗi chữ` + (t === 'Gõ Thuận' ? `, đổi ${r.doi} lần` : '') })), txt = `${ten}: ${f(a.tpm)} chữ/phút, sai ${f(a.sai, 1)}%, ${f(a.phim, 1)} phím mỗi chữ. Gõ Thuận: ${f(b.tpm)} chữ/phút, sai ${f(b.sai, 1)}%, ${f(b.phim, 1)} phím mỗi chữ, đổi ${b.doi} lần. ${kb.hidden ? 'Bàn phím máy' : 'Bàn phím trên trang'}.`;
+const ketQua = () => { const tb = k => { const v = bai.luot.filter(x => (x.kieu === 'vilex') === k), s = f => v.reduce((a, x) => a + f(x), 0); return { tpm: 60 * s(x => x.tu) / s(x => x.giay), sai: 100 * s(x => x.sai) / s(x => x.tu), phim: s(x => x.phim) / s(x => x.tu), doi: s(x => x.doi) }; }, a = tb(false), b = tb(true), f = (x, d = 0) => x.toFixed(d).replace('.', ','), ten = bai.cu === 'vni' ? 'VNI cũ' : 'Telex cũ';
+  const o = (t, r) => el('div', {}, el('span', { textContent: t }), el('strong', { textContent: f(r.tpm) + ' chữ/phút' }), el('span', { textContent: `Sai ${f(r.sai, 1)}% số chữ, ${f(r.phim, 1)} phím mỗi chữ` + (t === 'Vilex' ? `, đổi ${r.doi} lần` : '') })), txt = `${ten}: ${f(a.tpm)} chữ/phút, sai ${f(a.sai, 1)}%, ${f(a.phim, 1)} phím mỗi chữ. Vilex: ${f(b.tpm)} chữ/phút, sai ${f(b.sai, 1)}%, ${f(b.phim, 1)} phím mỗi chữ, đổi ${b.doi} lần. ${kb.hidden ? 'Bàn phím máy' : 'Bàn phím trên trang'}.`;
   const c = el('button', { className: 'go', textContent: 'Chép kết quả' }), l = el('button', { textContent: 'Đo lại' }), p = el('p', { className: 'note', textContent: 'Mười câu của một người chỉ cho cảm nhận ban đầu. Đo lại vào ngày khác, nhất là khi lần đầu bạn còn lạ phím Đổi.' });
   c.onclick = () => navigator.clipboard?.writeText(txt).then(() => { c.textContent = 'Đã chép'; }, () => { p.textContent = txt; }); l.onclick = () => { bai = null; veTd(); };
-  traKb(); td.replaceChildren(el('h3', { textContent: 'Kết quả của bạn' }), el('div', { className: 'res' }, o(ten, a), o('Gõ Thuận', b)), p, el('div', { className: 'row', style: 'margin-top:12px' }, c, l)); };
+  traKb(); td.replaceChildren(el('h3', { textContent: 'Kết quả của bạn' }), el('div', { className: 'res' }, o(ten, a), o('Vilex', b)), p, el('div', { className: 'row', style: 'margin-top:12px' }, c, l)); };
 const traKb = () => { if (kb.parentNode === td) document.querySelector('.hero .paper').after(kb); };
 
 ta.addEventListener('focus', () => { dich = null; traKb(); }); td.addEventListener('focusin', e => { if (e.target.id === 'tin' && !kb.hidden && kb.parentNode !== td) td.append(kb); });
