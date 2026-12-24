@@ -125,6 +125,18 @@ Văn bản để đo và để huấn luyện không nằm trong repo vì giấy
 - Không đánh dấu gì thì tin nhắn chỉ đúng khoảng 77%.
 - Telex và VNI để so là bản viết lại theo luật cũ, không phải UniKey hay Gõ Nhanh.
 
+## Giấy phép
+
+Mã nguồn theo giấy phép [MIT](LICENSE). Ai cũng được sao chép, sửa, phân phối và dùng miễn phí, kể cả cho mục đích thương mại, chỉ cần giữ dòng bản quyền.
+
+Vài phần đi kèm có giấy phép riêng, cũng dùng miễn phí:
+
+| Phần | Giấy phép |
+| --- | --- |
+| Mô hình model/ship.bin | CC BY-SA 4.0, cần ghi nguồn, xem [docs/mo-hinh.md](docs/mo-hinh.md) |
+| Từ điển Nhật trên trang gõ thử | [BSD của Mozc và IPAdic](GIAY-PHEP-MOZC-IPADIC.txt) |
+| Phông Be Vietnam Pro | [SIL OFL](desktop/ui/OFL.txt) |
+
 ## Liên hệ
 
 Copyright 2026 [@chuongmep](https://github.com/chuongmep). Liên hệ: chuongpqvn@gmail.com

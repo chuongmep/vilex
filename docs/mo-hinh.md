@@ -97,4 +97,4 @@ Muốn sửa phần tiếng Nhật thì phải tìm lại mã cũ hoặc viết 
 
 ## Giấy phép
 
-Khi phát hành phải ghi nguồn, và ship.bin nên giữ CC BY-SA. Mã nguồn của repo chưa có tệp giấy phép. Chưa có luật sư nào xem phần này.
+Khi phát hành phải ghi nguồn, và ship.bin nên giữ CC BY-SA. Mã nguồn của repo theo giấy phép [MIT](../LICENSE). Chưa có luật sư nào xem phần này.
