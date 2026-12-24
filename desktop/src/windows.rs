@@ -1,6 +1,6 @@
 //! Windows: hook bàn phím, sửa chữ bằng SendInput, biểu tượng ở khay. Một tiến trình duy nhất, không nạp gì vào ứng dụng khác.
 use crate::app::{with, App, Item, Key, Mod, Tap};
-use go_thuan_core::typer::Edit;
+use vilex_core::typer::Edit;
 use std::{cell::Cell, ffi::c_void, mem::{size_of, zeroed}, ptr::{null, null_mut}};
 
 type Ptr = *mut c_void;
@@ -64,7 +64,7 @@ const WM_TRAY: u32 = 0x8001;
 const WM_TAP: u32 = 0x8002;
 const HKCU: usize = 0x8000_0001u32 as i32 as usize;
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const TITLE: &str = "Gõ Thuận";
+const TITLE: &str = "Vilex";
 const BACK: u16 = 8;
 const TAB: u16 = 9;
 const ENTER: u16 = 13;
@@ -80,10 +80,10 @@ fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
 
 pub fn run(_: Option<&str>) { unsafe { start() } }
 unsafe fn start() {
-    CreateMutexW(null_mut(), 0, wide("go-thuan-mot-ban").as_ptr());
+    CreateMutexW(null_mut(), 0, wide("vilex-mot-ban").as_ptr());
     if GetLastError() == 183 { return; } // đã có một bản đang chạy
     with(|_| ()); // nạp mô hình trước phím đầu tiên
-    let (inst, class) = (GetModuleHandleW(null()), wide("GoThuan"));
+    let (inst, class) = (GetModuleHandleW(null()), wide("Vilex"));
     RegisterClassW(&WndClass { style: 0, proc: on_message, cls_extra: 0, wnd_extra: 0, inst, icon: null_mut(), cursor: null_mut(), brush: null_mut(), menu: null(), name: class.as_ptr() });
     WINDOW.set(CreateWindowExW(0, class.as_ptr(), class.as_ptr(), 0, 0, 0, 0, 0, null_mut(), null_mut(), inst, null_mut()));
     TASKBAR.set(RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()));
@@ -180,7 +180,7 @@ unsafe fn tray(op: u32) {
     let on = with(|a| a.is_on()); let mut d: NotifyIcon = zeroed();
     d.size = size_of::<NotifyIcon>() as u32; d.hwnd = WINDOW.get(); d.id = 1; d.flags = 1 | 2 | 4; d.callback = WM_TRAY;
     d.icon = CreateIcon(GetModuleHandleW(null()), SIDE as i32, SIDE as i32, 1, 32, [0u8; SIDE * SIDE / 8].as_ptr(), draw(on).as_ptr());
-    let tip = wide(if on { "Gõ Thuận: đang bật. Chạm Shift để đổi từ vừa gõ" } else { "Gõ Thuận: đang tắt" });
+    let tip = wide(if on { "Vilex: đang bật. Chạm Shift để đổi từ vừa gõ" } else { "Vilex: đang tắt" });
     d.tip[..tip.len()].copy_from_slice(&tip);
     Shell_NotifyIconW(op, &d);
     let old = ICON.replace(d.icon); if !old.is_null() { DestroyIcon(old); }
@@ -199,9 +199,9 @@ fn draw(on: bool) -> Vec<u8> {
 }
 
 // ---- mở cùng máy
-unsafe fn login() -> bool { RegGetValueW(HKCU, wide(RUN_KEY).as_ptr(), wide("GoThuan").as_ptr(), 2, null_mut(), null_mut(), null_mut()) == 0 }
+unsafe fn login() -> bool { RegGetValueW(HKCU, wide(RUN_KEY).as_ptr(), wide("Vilex").as_ptr(), 2, null_mut(), null_mut(), null_mut()) == 0 }
 unsafe fn set_login(on: bool) {
-    let (key, name) = (wide(RUN_KEY), wide("GoThuan"));
+    let (key, name) = (wide(RUN_KEY), wide("Vilex"));
     if !on { RegDeleteKeyValueW(HKCU, key.as_ptr(), name.as_ptr()); return; }
     if let Ok(p) = std::env::current_exe() { let v = wide(&format!("\"{}\"", p.display())); RegSetKeyValueW(HKCU, key.as_ptr(), name.as_ptr(), 1, v.as_ptr(), 2 * v.len() as u32); }
 }

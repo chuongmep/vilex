@@ -12,9 +12,9 @@ function LoiGo(ex) {
   };
 }
 
-// kieu: 'thuan' là kiểu mới; 'telex' và 'vni' là luật cũ, dùng để so
+// kieu: 'vilex' là kiểu mới; 'telex' và 'vni' là luật cũ, dùng để so
 class BoGo {
-  constructor(loi, kieu = 'thuan') { this.loi = loi; this.id = loi.ex.gt_typer(['thuan', 'telex', 'vni'].indexOf(kieu)); this.nhat = null; this.text = ''; this.pos = 0; this.cur = this.last = null; this.dem = { phim: 0, xoa: 0, doi: 0 }; }
+  constructor(loi, kieu = 'vilex') { this.loi = loi; this.id = loi.ex.gt_typer(['vilex', 'telex', 'vni'].indexOf(kieu)); this.nhat = null; this.text = ''; this.pos = 0; this.cur = this.last = null; this.dem = { phim: 0, xoa: 0, doi: 0 }; }
   _nhan(s) { Object.assign(this, s); }
   _goi(op, arg = 0) { this._nhan(JSON.parse(this.loi.read(this.loi.ex.gt_type(this.id, op, arg)))); }
   // từ điển Nhật nằm ở một wasm khác, nên hỏi trước rồi đưa kết quả cho lõi

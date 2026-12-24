@@ -1,4 +1,4 @@
-# Gõ Thuận (tên tạm)
+# Vilex
 
 Bản thử một kiểu gõ tiếng Việt: gõ Telex, VNI hay trộn cả hai, thiếu dấu mũ thì máy tự bù theo câu, tiếng Anh không cần chuyển chế độ, sai thì chạm Shift để đổi từ vừa gõ.
 
@@ -11,7 +11,7 @@ Bản nghiên cứu 30 vấn đề: https://claude.ai/artifact/Awkz66MCyRwBKyKbK
 | --- | --- |
 | core | Lõi Rust, không dùng thư viện ngoài. typer.rs là lớp gõ dùng chung cho web và ba hệ máy, engine.rs đoán chữ, syl.rs là luật âm tiết, model.rs đọc mô hình, api.rs là cổng wasm, sim.rs và bin/bench.rs để đo, bin/train.rs để huấn luyện |
 | desktop | Bộ gõ cài được cho Windows, macOS và Linux. app.rs là phần chung, windows.rs, macos.rs và linux.rs nối với từng hệ máy |
-| model | ship.bin (mô hình 4 MB), go_thuan_core.wasm (lõi đã build), nhat-loi-cu.wasm (lõi tiếng Nhật và các kiểu gõ cũ để so) |
+| model | ship.bin (mô hình 4 MB), vilex_core.wasm (lõi đã build), nhat-loi-cu.wasm (lõi tiếng Nhật và các kiểu gõ cũ để so) |
 | page | Trang gõ thử. go.js chỉ là cầu nối tới lõi Rust, app.js lo phần giao diện. Các tệp .txt là base64 của mô hình và wasm |
 | tests | Kiểm tra trang web bằng Node. Kiểm tra lớp gõ nằm ở core/tests |
 | results | Kết quả đo trên văn bản giữ riêng |
@@ -22,9 +22,9 @@ Một tệp chạy khoảng 4,5 MB, đã gồm mô hình. Không cần mạng, k
 
 | Hệ máy | Cài | Ghi chú |
 | --- | --- | --- |
-| Windows | Mở go-thuan.exe | Biểu tượng V ở khay. Bấm trái để bật tắt, bấm phải để mở trình đơn |
-| macOS 11 trở lên | Mở Go Thuan.app, cấp quyền Trợ năng | Chữ V trên thanh trình đơn. Bản này chưa ký với Apple nên lần đầu phải cho phép trong phần Quyền riêng tư và bảo mật |
-| Linux có IBus | Chạy cai-dat.sh, rồi thêm Tiếng Việt (Gõ Thuận) trong cài đặt bàn phím | Chạy trên cả X11 lẫn Wayland. Gỡ bằng cai-dat.sh --go |
+| Windows | Mở vilex.exe | Biểu tượng V ở khay. Bấm trái để bật tắt, bấm phải để mở trình đơn |
+| macOS 11 trở lên | Mở Vilex.app, cấp quyền Trợ năng | Chữ V trên thanh trình đơn. Bản này chưa ký với Apple nên lần đầu phải cho phép trong phần Quyền riêng tư và bảo mật |
+| Linux có IBus | Chạy cai-dat.sh, rồi thêm Tiếng Việt (Vilex) trong cài đặt bàn phím | Chạy trên cả X11 lẫn Wayland. Gỡ bằng cai-dat.sh --go |
 
 Khi GitHub Actions chạy được, tệp cho cả ba hệ máy nằm ở mục Artifacts của mỗi lần chạy. Tự build:
 
@@ -32,7 +32,7 @@ Khi GitHub Actions chạy được, tệp cho cả ba hệ máy nằm ở mục 
 cd desktop
 cargo build --release      # Windows, Linux. Linux cần gói libibus-1.0-dev
 ./linux/cai-dat.sh         # Linux: build rồi cài
-./macos/dong-goi.sh        # macOS: tạo target/Go Thuan.app
+./macos/dong-goi.sh        # macOS: tạo target/Vilex.app
 ```
 
 | Phím | Việc |
@@ -40,7 +40,7 @@ cargo build --release      # Windows, Linux. Linux cần gói libibus-1.0-dev
 | Chạm Shift | Đổi từ vừa gõ sang cách hiểu kế tiếp. Có thể chuyển sang phím Ctrl trong trình đơn |
 | Ctrl+Shift | Bật tắt |
 
-Cài đặt và các từ bạn đã tự đổi nằm trong thư mục go-thuan ở %APPDATA%, ~/Library/Application Support hoặc ~/.config.
+Cài đặt và các từ bạn đã tự đổi nằm trong thư mục vilex ở %APPDATA%, ~/Library/Application Support hoặc ~/.config.
 
 Vì sao làm cách này: hook bàn phím trên Windows và event tap trên macOS chỉ cần một tiến trình. TSF nạp bộ gõ vào từng ứng dụng, nên muốn nhẹ thì phải tách thêm một tiến trình phục vụ, để dành cho bản sau.
 
@@ -50,8 +50,8 @@ Vì sao làm cách này: hook bàn phím trên Windows và event tap trên macOS
 cd core
 cargo build --release
 cargo build --release --lib --target wasm32-unknown-unknown
-cp target/wasm32-unknown-unknown/release/go_thuan_core.wasm ../model/
-base64 -w0 ../model/go_thuan_core.wasm > ../page/loi.txt
+cp target/wasm32-unknown-unknown/release/vilex_core.wasm ../model/
+base64 -w0 ../model/vilex_core.wasm > ../page/loi.txt
 base64 -w0 ../model/ship.bin > ../page/mo-hinh.txt
 ```
 
@@ -60,7 +60,7 @@ base64 -w0 ../model/ship.bin > ../page/mo-hinh.txt
 ```
 (cd core && cargo test)
 (cd desktop && cargo test)
-echo 'hom nay troi mua ' | desktop/target/release/go-thuan --thu
+echo 'hom nay troi mua ' | desktop/target/release/vilex --thu
 cd tests
 GO_TEST=/duong/dan/van-ban-do/ node go_thu.mjs
 NODE_DIR=/thu-muc-co-jsdom node trang.mjs

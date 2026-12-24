@@ -3,12 +3,12 @@
 version = 4
 
 [[package]]
-name = "go-thuan"
+name = "vilex"
 version = "0.1.0"
 dependencies = [
- "go-thuan-core",
+ "vilex-core",
 ]
 
 [[package]]
-name = "go-thuan-core"
+name = "vilex-core"
 version = "0.1.0"

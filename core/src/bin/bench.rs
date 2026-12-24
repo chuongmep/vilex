@@ -1,5 +1,5 @@
 //! Đo trên văn bản giữ riêng. bench <mô hình> <chế độ> <tệp...>  Kết quả là mô phỏng, không phải người thật.
-use go_thuan_core::{engine::*, model::Model, sim::*, syl::*};
+use vilex_core::{engine::*, model::Model, sim::*, syl::*};
 fn norm(w: &str) -> String { match parse(&w.to_lowercase()) { Some((b, t)) if t > 0 => { let c = compose(&b, t, false); if w.starts_with(|c: char| c.is_uppercase()) { let mut x = c.chars(); x.next().unwrap().to_uppercase().collect::<String>() + x.as_str() } else { c } } _ => w.to_string() } }
 #[derive(Default, Clone, Debug)]
 pub struct R { n: usize, ok: usize, vi: usize, viok: usize, en: usize, enok: usize, keys: usize, tap1: usize, tap2: usize, tapn: usize, lost: usize, late: usize, lateok: usize, sent: usize, sentok: usize }

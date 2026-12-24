@@ -1,6 +1,6 @@
 //! macOS: event tap để nhận phím và sửa chữ, chữ V hoặc E trên thanh trình đơn. Cần quyền Trợ năng.
 use crate::app::{with, App, Item, Key, Mod, Tap};
-use go_thuan_core::typer::Edit;
+use vilex_core::typer::Edit;
 use std::{cell::Cell, ffi::{c_char, c_void, CStr, CString}, mem::transmute, path::PathBuf, ptr::null_mut};
 
 type Ptr = *mut c_void;
@@ -157,7 +157,7 @@ unsafe extern "C" fn on_choose(_: Ptr, _: Ptr, sender: Ptr) {
     refresh();
 }
 unsafe fn build_menu() {
-    let c = objc_allocateClassPair(class(c"NSObject"), c"GoThuanMenu".as_ptr(), 0);
+    let c = objc_allocateClassPair(class(c"NSObject"), c"VilexMenu".as_ptr(), 0);
     let choose = sel_registerName(c"chon:".as_ptr());
     class_addMethod(c, choose, on_choose as *const c_void, c"v@:@".as_ptr()); objc_registerClassPair(c);
     let target = msg!(c, c"new"); let menu = msg!(class(c"NSMenu"), c"new");
@@ -179,7 +179,7 @@ unsafe fn refresh() {
 }
 
 // ---- mở cùng máy
-fn agent() -> Option<PathBuf> { std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/LaunchAgents/go-thuan.plist")) }
+fn agent() -> Option<PathBuf> { std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/LaunchAgents/vilex.plist")) }
 fn login() -> bool { agent().is_some_and(|p| p.exists()) }
 fn set_login(on: bool) {
     let (Some(p), Ok(exe)) = (agent(), std::env::current_exe()) else { return };
@@ -188,7 +188,7 @@ fn set_login(on: bool) {
     if let Some(d) = p.parent() { let _ = std::fs::create_dir_all(d); }
     let _ = std::fs::write(p, format!(r#"<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
-<key>Label</key><string>go-thuan</string>
+<key>Label</key><string>vilex</string>
 <key>ProgramArguments</key><array><string>{exe}</string></array>
 <key>RunAtLoad</key><true/>
 </dict></plist>

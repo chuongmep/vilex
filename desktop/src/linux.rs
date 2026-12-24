@@ -27,7 +27,7 @@ extern "C" {
 #[link(name = "gobject-2.0")]
 extern "C" { fn g_signal_connect_data(obj: Ptr, signal: *const c_char, cb: *const c_void, data: Ptr, destroy: Ptr, flags: c_uint) -> usize; }
 
-const NAME: &CStr = c"org.freedesktop.IBus.GoThuan";
+const NAME: &CStr = c"org.freedesktop.IBus.Vilex";
 const COMMIT_ON_LEAVE: c_uint = 1;
 const PASSWORD: c_uint = 8;
 const PIN: c_uint = 9;
@@ -48,28 +48,28 @@ pub fn run(arg: Option<&str>) {
     match arg {
         Some("--ibus") => unsafe { serve() },
         Some("--xml") => print!("{}", component()),
-        _ => println!("Gõ Thuận chạy qua IBus. Cài bằng desktop/linux/cai-dat.sh, rồi thêm Gõ Thuận trong phần cài đặt bàn phím.\n\n  --ibus   do IBus tự gọi\n  --xml    in tệp khai báo cho IBus\n  --thu    gõ thử, mỗi dòng nhập là một chuỗi phím"),
+        _ => println!("Vilex chạy qua IBus. Cài bằng desktop/linux/cai-dat.sh, rồi thêm Vilex trong phần cài đặt bàn phím.\n\n  --ibus   do IBus tự gọi\n  --xml    in tệp khai báo cho IBus\n  --thu    gõ thử, mỗi dòng nhập là một chuỗi phím"),
     }
 }
 
 /// Khai báo để IBus biết bộ gõ này nằm ở đâu
 fn component() -> String {
-    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or("go-thuan".into());
+    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or("vilex".into());
     let exe = exe.replace('&', "&amp;").replace('<', "&lt;");
     format!(r#"<?xml version="1.0" encoding="utf-8"?>
 <component>
   <name>{}</name>
-  <description>Gõ Thuận</description>
+  <description>Vilex</description>
   <exec>{exe} --ibus</exec>
   <version>{}</version>
   <author>chuongmep</author>
   <license>MIT</license>
   <homepage>https://github.com/chuongmep/go-thuan</homepage>
-  <textdomain>go-thuan</textdomain>
+  <textdomain>vilex</textdomain>
   <engines>
     <engine>
-      <name>go-thuan</name>
-      <longname>Gõ Thuận</longname>
+      <name>vilex</name>
+      <longname>Vilex</longname>
       <description>Gõ Telex, VNI và tiếng Anh cùng lúc</description>
       <language>vi</language>
       <license>MIT</license>
@@ -102,7 +102,7 @@ unsafe fn serve() {
 unsafe extern "C" fn on_disconnected(_: Ptr, _: Ptr) { ibus_quit(); }
 unsafe extern "C" fn on_create(_: Ptr, name: *const c_char, _: Ptr) -> Ptr {
     COUNT.set(COUNT.get() + 1);
-    let path = CString::new(format!("/org/freedesktop/IBus/Engine/GoThuan/{}", COUNT.get())).unwrap();
+    let path = CString::new(format!("/org/freedesktop/IBus/Engine/Vilex/{}", COUNT.get())).unwrap();
     let e = ibus_engine_new(name, path.as_ptr(), CONN.get());
     connect(e, c"process-key-event", on_key as *const c_void);
     connect(e, c"focus-in", on_focus_in as *const c_void);
@@ -183,7 +183,7 @@ unsafe fn key(e: Ptr, keyval: c_uint, state: c_uint) -> bool {
         Key::Char(c) => {
             with(|a| a.press(Key::Char(c)));
             // dấu cách hay dấu câu khi không có chữ tạm: để phím đi thẳng tới ứng dụng
-            if !writing && !go_thuan_core::typer::is_word(c) { with(|a| a.typer.split()); return false; }
+            if !writing && !vilex_core::typer::is_word(c) { with(|a| a.typer.split()); return false; }
             refresh(e); true
         }
     }

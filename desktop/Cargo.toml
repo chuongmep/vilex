@@ -1,12 +1,12 @@
 [package]
-name = "go-thuan"
+name = "vilex"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "Gõ Thuận cho Windows, macOS và Linux"
+description = "Vilex cho Windows, macOS và Linux"
 
 [dependencies]
-go-thuan-core = { path = "../core" }
+vilex-core = { path = "../core" }
 
 [profile.release]
 opt-level = "s"

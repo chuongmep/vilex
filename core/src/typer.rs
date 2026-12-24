@@ -10,9 +10,9 @@ const MAX_MARGIN: f32 = 23.95;
 const MAX_CHOICES: usize = 8;
 const MAX_UNDO: usize = 200;
 
-/// Thuận là kiểu mới. Telex và VNI là luật cũ, dùng để so
+/// Vilex là kiểu mới. Telex và VNI là luật cũ, dùng để so
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum Kind { #[default] Thuan, Telex, Vni }
+pub enum Kind { #[default] Vilex, Telex, Vni }
 
 #[derive(Clone, Debug)]
 pub struct Word {
@@ -208,7 +208,7 @@ impl Typer {
         // chỉ áp những dấu đã gõ, phần đoán chờ tới khi hết từ
         let all = c.keys(); let mut show = all.clone(); c.guess = all.clone();
         if c.code {}
-        else if self.kind != Kind::Thuan { show = self.classic(e, &all, false); c.guess = show.clone(); }
+        else if self.kind != Kind::Vilex { show = self.classic(e, &all, false); c.guess = show.clone(); }
         else if let Some(t) = Self::decode(e, &self.context(), &[(&all, "")]).pop() {
             if !(t.lang == Lang::Vi && t.ev.letters + t.ev.digits == 0 && all.is_ascii()) { show = t.text.clone(); }
             c.guess = t.text;
@@ -226,7 +226,7 @@ impl Typer {
         if let Some(mut c) = self.cur.take() {
             let joined = self.last.take().filter(|l| l.joined); let all = c.keys();
             let code_after = matches!(sep, '@' | '_' | '\\');
-            if self.kind != Kind::Thuan {
+            if self.kind != Kind::Vilex {
                 if !c.code { let t = self.classic(e, &all, true); self.put(&mut c, &t); }
                 c.lang = Lang::Neutral;
             } else if c.code || code_after {
@@ -315,7 +315,7 @@ impl Typer {
     }
     /// Phím sửa duy nhất: đổi cả từ sang cách hiểu kế tiếp, hết vòng thì về như cũ. Trả về từ đã đổi
     pub fn switch(&mut self, e: &mut Engine, pick: Option<usize>) -> Option<Word> {
-        if self.kind != Kind::Thuan { return None; }
+        if self.kind != Kind::Vilex { return None; }
         let (p, mut w) = self.choices(e)?; if w.choices.len() < 2 { return None; }
         w.pick = pick.unwrap_or(w.pick + 1) % w.choices.len();
         self.save();

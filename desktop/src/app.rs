@@ -1,5 +1,5 @@
 //! Phần chung của ba hệ máy: trạng thái, cài đặt, trình đơn, và cách hiểu một phím.
-use go_thuan_core::{engine::Engine, model::Model, typer::{is_word, Edit, Typer}};
+use vilex_core::{engine::Engine, model::Model, typer::{is_word, Edit, Typer}};
 use std::{cell::RefCell, fs, path::PathBuf, time::Instant};
 
 static MODEL: &[u8] = include_bytes!("../../model/ship.bin");
@@ -66,7 +66,7 @@ fn config_dir() -> Option<PathBuf> {
     let base = if cfg!(windows) { var("APPDATA") }
         else if cfg!(target_os = "macos") { var("HOME").map(|h| h.join("Library/Application Support")) }
         else { var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|h| h.join(".config"))) };
-    base.map(|b| b.join("go-thuan"))
+    base.map(|b| b.join("vilex"))
 }
 
 impl App {
@@ -148,7 +148,7 @@ thread_local! { static APP: RefCell<Option<App>> = const { RefCell::new(None) };
 pub fn with<R>(f: impl FnOnce(&mut App) -> R) -> R { APP.with_borrow_mut(|a| f(a.get_or_insert_with(App::load))) }
 
 /// Gõ thử với mô hình đi kèm: < là xoá lùi, ^ là chạm Shift
-pub fn try_keys(keys: &str) -> String { with(|a| go_thuan_core::typer::simulate(&mut a.engine, Default::default(), keys)) }
+pub fn try_keys(keys: &str) -> String { with(|a| vilex_core::typer::simulate(&mut a.engine, Default::default(), keys)) }
 
 #[cfg(test)]
 mod tests {
@@ -178,7 +178,7 @@ mod tests {
     }
     #[test]
     fn remembers_settings_and_words() {
-        let d = std::env::temp_dir().join(format!("go-thuan-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vilex-{}", std::process::id()));
         let mut a = App::at(Some(d.clone()));
         a.toggle(Item::CtrlSwitch);
         assert_eq!(feed(&mut a, "mix "), "mix "); assert!(a.switch().is_some()); a.press(Key::Close);

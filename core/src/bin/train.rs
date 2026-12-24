@@ -1,6 +1,6 @@
 //! Huấn luyện mô hình: đếm bộ ba âm tiết từ văn bản, tỉa theo lượng thông tin, ghi tệp nhị phân gọn.
 //! Chạy: train <thư mục dữ liệu> <tệp ra> <số bigram> <số trigram> <trọng số lời nói> [bỏ phần cuối wiki để thử]
-use go_thuan_core::syl::*;
+use vilex_core::syl::*;
 use std::collections::HashMap;
 use std::fs;
 
@@ -39,7 +39,7 @@ fn segs<'a>(t: &'a str, wiki: bool, f: &mut dyn FnMut(&[&'a str])) {
 }
 fn put_table(out: &mut Vec<u8>, items: &[(u64, u8)]) {
     let m = (items.len() as f64 / 0.88) as usize + 1; let mut fp = vec![0u16; m]; let mut c = vec![0u8; m];
-    for &(k, q) in items { let h = go_thuan_core::model::mix(k); let mut i = ((h >> 20) % m as u64) as usize; let f = (h as u16) | 1; while fp[i] != 0 { i = (i + 1) % m; } fp[i] = f; c[i] = q; }
+    for &(k, q) in items { let h = vilex_core::model::mix(k); let mut i = ((h >> 20) % m as u64) as usize; let f = (h as u16) | 1; while fp[i] != 0 { i = (i + 1) % m; } fp[i] = f; c[i] = q; }
     let mut b = vec![]; for x in fp { b.extend(x.to_le_bytes()); } b.extend(c); sec(out, &(m as u32).to_le_bytes()); sec(out, &b);
 }
 fn sec(o: &mut Vec<u8>, b: &[u8]) { o.extend((b.len() as u32).to_le_bytes()); o.extend(b); }

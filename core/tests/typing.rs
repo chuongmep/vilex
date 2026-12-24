@@ -1,5 +1,5 @@
 //! Kiểm tra lớp gõ bằng đúng mô hình đi kèm. Trong chuỗi phím, < là xoá lùi và ^ là chạm Shift.
-use go_thuan_core::{engine::Engine, model::Model, typer::*};
+use vilex_core::{engine::Engine, model::Model, typer::*};
 
 fn engine() -> Engine { Engine::new(Model::load_static(include_bytes!("../../model/ship.bin")).unwrap()) }
 
@@ -33,7 +33,7 @@ fn everyday_typing() {
         ("mp3 ", "mp3 "),
         ("toi6 di9 hoc5 ", "tôi đi học "),
         ("don't worry ", "don't worry "),
-    ] { assert_eq!(simulate(&mut e, Kind::Thuan, keys), want, "{keys}"); }
+    ] { assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "{keys}"); }
 }
 
 #[test]
@@ -50,7 +50,7 @@ fn old_telex_and_vni() {
 /// Con trỏ quay lại giữa văn bản
 #[test]
 fn cursor_inside_text() {
-    let mut e = engine(); let mut t = Typer::new(Kind::Thuan);
+    let mut e = engine(); let mut t = Typer::new(Kind::Vilex);
     let set = |t: &mut Typer, s: &str, p| t.set(s.chars().collect(), p);
     let text = |t: &Typer| t.text.iter().collect::<String>();
     set(&mut t, "tôi thích bàn này", 13);
@@ -65,7 +65,7 @@ fn cursor_inside_text() {
 fn edits_rebuild_the_same_text() {
     let mut e = engine();
     for keys in ["hom nay troi mua. ddi hocj, rooif veef  nhes", "a@test.com https://x.vn/tesst xong", "chaof^ banj ^^ nha ", "tooi.com ddi<<<<<<<<<<<<", "thaays <<aayf "] {
-        let want = simulate(&mut e, Kind::Thuan, keys); e.reset();
+        let want = simulate(&mut e, Kind::Vilex, keys); e.reset();
         let (mut t, mut app) = (Typer::tail(), Vec::<char>::new());
         for c in keys.chars() {
             let r = match c { '<' => t.edit_backspace(), '^' => t.edit_switch(&mut e), c => Some(t.edit_key(&mut e, c)) };
@@ -103,7 +103,7 @@ fn hard_cases() {
         let (mut a, mut b) = (0, 0);
         for line in cases.lines() {
             let (keys, want) = line.rsplit_once('|').unwrap(); e.reset();
-            let mut t = Typer::new(Kind::Thuan); for c in keys.chars().chain([' ']) { t.key(&mut e, c); } let got: String = t.text.iter().collect();
+            let mut t = Typer::new(Kind::Vilex); for c in keys.chars().chain([' ']) { t.key(&mut e, c); } let got: String = t.text.iter().collect();
             a += 1; if got.trim() == want { b += 1 } else { println!("{group}: {keys} ra {} (muốn {want})", got.trim()); wrong.push(keys); }
         }
         println!("{group} {b}/{a}"); ok += b; all += a;
