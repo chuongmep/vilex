@@ -23,6 +23,18 @@
 
 /* ---- nền chung */
 
+/* Chữ trong HTML là tiếng Việt, nên ẩn trang tới khi app.js đặt xong thứ tiếng. Script hỏng thì sau 2 giây vẫn hiện. */
+:root[data-loading] body {
+  animation: wait-for-language 2s;
+}
+
+@keyframes wait-for-language {
+  from,
+  to {
+    visibility: hidden;
+  }
+}
+
 * {
   box-sizing: border-box;
   min-width: 0;

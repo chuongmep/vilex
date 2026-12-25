@@ -5,7 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { openPage } from './helpers/page.mjs';
 
 const phone = Boolean(process.env.COARSE);
-const { window, errors } = await openPage({ coarsePointer: phone });
+const { window, errors } = await openPage({ coarsePointer: phone, search: '?lang=vi' });
 const { document } = window;
 const byId = id => document.getElementById(id);
 const box = byId('typing-box');
@@ -142,6 +142,21 @@ const translatedLabel = byId('table-issues').querySelector('td').dataset.label;
 check('nhãn cột tiếng Anh', translatedLabel, 'Problem');
 document.querySelector('[data-language=vi]').click();
 check('trở lại tiếng Việt', heading.textContent, vietnamese);
+
+const firstVisit = await openPage();
+const firstRoot = firstVisit.window.document.documentElement;
+check('lần đầu vào là tiếng Anh', firstRoot.lang, 'en');
+check(
+  'chữ lần đầu vào',
+  firstRoot.querySelector('#cach-go h2').textContent,
+  'Nothing to relearn, just one extra key',
+);
+check('trang đã hiện', 'loading' in firstRoot.dataset, false);
+const firstBox = firstRoot.querySelector('#typing-box');
+await waitFor(() => !firstBox.readOnly, 'nạp bộ gõ ở trang tiếng Anh');
+check('khung gõ thử bằng tiếng Anh', firstBox.placeholder, 'Type here');
+check('trang tiếng Anh không báo lỗi', firstVisit.errors, []);
+firstVisit.window.close();
 
 // ---- tự đo: gõ đúng cả mười câu
 
