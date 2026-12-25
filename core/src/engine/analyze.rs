@@ -1,0 +1,497 @@
+//! Lập mọi cách hiểu của một từ: chữ Việt, từ Anh, từ mượn, mã. Chưa nhìn tới từ bên cạnh.
+use super::{
+    keys::{is_tone_letter, to_keys},
+    lexicon::{find_hint, listed, CAPITAL_VNI, CODES},
+    params::*,
+    readings::{readings, Reading, TypedMarks},
+    Candidate, Engine, Evidence, Lang, Method,
+};
+use crate::model::{NONE, UNKNOWN};
+use crate::syl::{compose, is_vowel};
+
+/// Một từ dưới dạng phím, cùng những gì nhìn qua là biết
+struct Keys<'a> {
+    /// đúng như người dùng đưa vào
+    shown: &'a str,
+    raw: String,
+    low: String,
+    chars: Vec<char>,
+    has_digit: bool,
+    /// chỉ tính chữ cái
+    all_caps: bool,
+    /// có chữ hoa ở giữa từ: MacBook, iPhone
+    inner_caps: bool,
+    first_cap: bool,
+}
+
+impl<'a> Keys<'a> {
+    fn new(shown: &'a str, vni: bool) -> Keys<'a> {
+        let raw = if shown.is_ascii() {
+            shown.to_string()
+        } else {
+            to_keys(shown, vni)
+        };
+        let low = raw.to_ascii_lowercase();
+        let chars: Vec<char> = low.chars().collect();
+        let caps: Vec<bool> = raw
+            .chars()
+            .filter(|c| c.is_ascii_alphabetic())
+            .map(|c| c.is_ascii_uppercase())
+            .collect();
+        Keys {
+            shown,
+            has_digit: chars.iter().any(|c| c.is_ascii_digit()),
+            all_caps: caps.iter().all(|x| *x),
+            inner_caps: caps.iter().skip(1).any(|x| *x) && !held_shift(&chars, &caps),
+            first_cap: caps.first() == Some(&true),
+            raw,
+            low,
+            chars,
+        }
+    }
+
+    fn letter_count(&self) -> usize {
+        self.chars
+            .iter()
+            .filter(|c| c.is_ascii_alphabetic())
+            .count()
+    }
+
+    /// Chữ để nguyên như đã gõ
+    fn literal(&self, lang: Lang, id: u16, cost: f32) -> Candidate {
+        Candidate {
+            lang,
+            id,
+            text: self.shown.to_string(),
+            cost,
+            marks: Evidence::default(),
+        }
+    }
+}
+
+/// DDi, AAm, OWr: giữ Shift qua cả phím dấu của chữ đầu
+fn held_shift(chars: &[char], caps: &[bool]) -> bool {
+    if caps.len() < 2 || chars.len() != caps.len() {
+        return false;
+    }
+    let only_first_two = caps[0] && caps[1] && !caps[2..].iter().any(|x| *x);
+    let doubled = chars[0] == chars[1] && matches!(chars[0], 'd' | 'a' | 'e' | 'o');
+    let hooked = chars[1] == 'w' && matches!(chars[0], 'a' | 'o' | 'u');
+    only_first_two && (doubled || hooked)
+}
+
+/// Viết hoa chữ ra theo cách người dùng đã gõ
+fn match_case(raw: &str, text: String) -> String {
+    let letters: Vec<char> = raw.chars().filter(|c| c.is_alphabetic()).collect();
+    let all_caps = letters.len() > 1 && letters.iter().all(|c| c.is_uppercase());
+    if all_caps && text.chars().count() > 1 {
+        return text.to_uppercase();
+    }
+    if letters.first().is_some_and(|c| c.is_uppercase()) {
+        return capitalize(&text);
+    }
+    text
+}
+
+pub(crate) fn capitalize(text: &str) -> String {
+    let mut rest = text.chars();
+    let first = rest.next().into_iter().flat_map(char::to_uppercase);
+    first.collect::<String>() + rest.as_str()
+}
+
+/// Đặt các dấu đã gõ vào chữ cái, khi mô hình không có âm tiết này.
+/// None: có dấu không đặt được vào đâu
+fn place_marks(r: &Reading) -> Option<String> {
+    let mut b = r.letters.clone();
+    let marks = &r.marks;
+    let vowel = (0..b.len()).find(|&i| is_vowel(b[i]) && !(i == 1 && b[0] == 'q'))?;
+    let find = |b: &[char], want: &[char]| (vowel..b.len()).find(|&i| want.contains(&b[i]));
+
+    if marks.bar > 0 {
+        b[0] = 'đ';
+    }
+    for (count, plain, hat) in [
+        (marks.doubled[0], 'a', 'â'),
+        (marks.doubled[1], 'e', 'ê'),
+        (marks.doubled[2], 'o', 'ô'),
+    ] {
+        if count > 0 {
+            let i = find(&b, &[plain])?;
+            b[i] = hat;
+        }
+    }
+    if marks.w > 0 || marks.horn > 0 {
+        place_horn(&mut b, vowel)?;
+    }
+    if marks.hat > 0 {
+        let i = find(&b, &['a', 'e', 'o'])?;
+        b[i] = match b[i] {
+            'a' => 'â',
+            'e' => 'ê',
+            _ => 'ô',
+        };
+    }
+    if marks.breve > 0 {
+        let i = b.iter().position(|c| *c == 'a')?;
+        b[i] = 'ă';
+    }
+    Some(b.into_iter().collect())
+}
+
+/// Đặt móc hoặc trăng: uo thành ươ (cuối từ thì uơ), oa thành oă, còn lại là chữ o, u đầu tiên rồi
+/// tới a
+fn place_horn(b: &mut [char], vowel: usize) -> Option<()> {
+    let round: Vec<usize> = (vowel..b.len())
+        .filter(|&i| matches!(b[i], 'o' | 'u'))
+        .collect();
+    match round[..] {
+        [u, o, ..] if b[u] == 'u' && b[o] == 'o' => {
+            if o + 1 < b.len() {
+                b[u] = 'ư';
+            }
+            b[o] = 'ơ';
+        }
+        [o, ..] if b[o] == 'o' && b.get(o + 1) == Some(&'a') => b[o + 1] = 'ă',
+        [i, ..] => b[i] = if b[i] == 'o' { 'ơ' } else { 'ư' },
+        [] => {
+            let a = b.iter().position(|c| *c == 'a')?;
+            b[a] = 'ă';
+        }
+    }
+    Some(())
+}
+
+impl Engine {
+    pub fn analyze(&self, shown: &str) -> Vec<Candidate> {
+        let keys = Keys::new(shown, self.method == Method::Vni);
+        if !keys.chars.iter().any(|c| c.is_ascii_alphabetic()) {
+            return vec![keys.literal(Lang::Neutral, NONE, 0.0)];
+        }
+        if !keys.chars.iter().all(|c| c.is_ascii_alphanumeric()) {
+            let cost = if keys.low.contains('\'') { 6.0 } else { 0.0 };
+            return vec![keys.literal(Lang::En, UNKNOWN, cost)];
+        }
+
+        let mut found = self.literals(&keys);
+        self.add_cancelled_marks(&keys, &mut found);
+        // tên viết hoa giữa từ như MacBook, iPhone, ChatGPT đứng được trong câu của cả hai thứ
+        // tiếng:
+        // không đổi thứ tiếng của câu, để bang2 MacBook vẫn là bàng MacBook
+        if keys.inner_caps && !keys.all_caps {
+            for c in found.iter_mut().filter(|c| c.lang == Lang::En) {
+                c.lang = Lang::Neutral;
+            }
+            return found;
+        }
+
+        let readings = readings(&self.params, self.method, &keys.chars);
+        self.add_known_syllables(&keys, &readings, &mut found);
+        self.add_rare_syllables(&keys, &readings, &mut found);
+        self.weigh_vni_against_codes(&keys, &mut found);
+        self.weigh_against_foreign_words(&keys, &mut found);
+        self.apply_user_choices(&keys, &mut found);
+        found
+    }
+
+    /// Để nguyên phím. Phần tử đầu tiên luôn là cách hiểu tiếng Anh, tên riêng hoặc mã
+    fn literals(&self, keys: &Keys) -> Vec<Candidate> {
+        let foreign = self.model.foreign.get(keys.low.as_str()).copied();
+        let english = keys.literal(
+            Lang::En,
+            foreign.unwrap_or(UNKNOWN),
+            self.literal_cost(keys),
+        );
+        let mut found = vec![english];
+        if let Some(id) = foreign {
+            found.push(keys.literal(Lang::Vi, id, 0.3));
+        }
+        let bound = find_hint(&keys.low).is_some_and(|h| h.bound);
+        if self.is_loan(&keys.low) || bound {
+            found.push(keys.literal(Lang::Vi, UNKNOWN, self.params.loan_word));
+        }
+        found
+    }
+
+    fn literal_cost(&self, keys: &Keys) -> f32 {
+        let len = keys.chars.len();
+        if keys.has_digit {
+            let code = keys.chars[0].is_ascii_digit() || keys.inner_caps || keys.all_caps;
+            return if code { 2.0 } else { 13.0 };
+        }
+        if len == 1 {
+            let word = matches!(keys.chars[0], 'a' | 'i');
+            return if word {
+                self.model.en_cost(&keys.low).0
+            } else {
+                7.0
+            };
+        }
+        let (cost, known) = self.model.en_cost(&keys.low);
+        if known {
+            return cost + self.params.en_bias;
+        }
+        let cost = cost + self.params.unknown_english;
+        if keys.all_caps && len <= 3 {
+            cost.min(10.0)
+        } else if keys.inner_caps && !keys.all_caps {
+            cost.min(9.0)
+        } else if keys.first_cap {
+            (cost - 2.0).max(8.0)
+        } else {
+            cost
+        }
+    }
+
+    /// Gõ đôi phím dấu để huỷ dấu: hass ra has
+    fn add_cancelled_marks(&self, keys: &Keys, found: &mut Vec<Candidate>) {
+        if keys.has_digit || self.method == Method::Vni {
+            return;
+        }
+        let k = &keys.chars;
+        for i in 2..k.len() {
+            let tone_key = is_tone_letter(k[i]) || k[i] == 'w';
+            // aaa, eee, ooo, ddd
+            let tripled = matches!(k[i], 'a' | 'e' | 'o' | 'd');
+            let repeated = k[i] == k[i - 1] && (tone_key || (tripled && k[i - 2] == k[i]));
+            let vowel_before = |end: usize| k[..end].iter().any(|c| is_vowel(*c));
+            if !repeated || !(k[i] == 'd' || vowel_before(i)) || !(tripled || vowel_before(i - 1)) {
+                continue;
+            }
+            let mut text: Vec<char> = keys.raw.chars().collect();
+            text.remove(i);
+            let text: String = text.into_iter().collect();
+            let (cost, known) = self.model.en_cost(&text.to_ascii_lowercase());
+            let unknown = if known {
+                0.0
+            } else {
+                self.params.unknown_english
+            };
+            found.push(Candidate {
+                lang: Lang::En,
+                id: UNKNOWN,
+                text,
+                cost: cost + unknown + self.params.cancelled_mark,
+                marks: Evidence::default(),
+            });
+        }
+    }
+
+    /// Âm tiết có trong mô hình
+    fn add_known_syllables(&self, keys: &Keys, readings: &[Reading], found: &mut Vec<Candidate>) {
+        // (âm tiết, chi phí của cách gõ rẻ nhất, vị trí trong found)
+        let mut seen: Vec<(u16, f32, usize)> = vec![];
+        for r in readings {
+            let marks = &r.marks;
+            let plain: String = r.letters.iter().collect();
+            for &id in self.model.by_plain.get(&plain).into_iter().flatten() {
+                let syllable = &self.model.words[id as usize];
+                if marks.tone.is_some_and(|t| t != syllable.tone) {
+                    continue;
+                }
+                let Some((typed_hats, missing_hats)) = marks.fit(&syllable.base) else {
+                    continue;
+                };
+                let typed_tone = (marks.tone.unwrap_or(0) > 0) as u8;
+                let evidence = Evidence {
+                    typed_hats,
+                    missing_hats,
+                    typed_tone,
+                    missing_tone: (syllable.tone > 0) as u8 - typed_tone,
+                    letters: marks.letters,
+                    digits: marks.digits,
+                };
+                if let Some((_, best, at)) = seen.iter_mut().find(|s| s.0 == id) {
+                    if marks.cost < *best {
+                        *best = marks.cost;
+                        found[*at].cost = marks.cost;
+                        found[*at].marks = evidence;
+                    }
+                    continue;
+                }
+                let base: String = syllable.base.iter().collect();
+                let dropped = (base.clone(), marks.dropped_tone);
+                if marks.dropped_tone > 0 && !self.model.ids.contains_key(&dropped) {
+                    continue;
+                }
+                let cost = self.spelling_cost(marks, id, &base);
+                seen.push((id, cost, found.len()));
+                let text = compose(&base, syllable.tone, self.new_style);
+                found.push(Candidate {
+                    lang: Lang::Vi,
+                    id,
+                    text: match_case(&keys.raw, text),
+                    cost,
+                    marks: evidence,
+                });
+            }
+        }
+    }
+
+    /// Chi phí của cách gõ, cộng phần phạt khi thiếu một dấu mà người gõ đủ dấu ít khi bỏ
+    fn spelling_cost(&self, marks: &TypedMarks, id: u16, base: &str) -> f32 {
+        let mut cost = marks.cost;
+        // hai chữ o là ô. Muốn oo như xoong, soóc thì vẫn được, nhưng phải là từ hợp hơn hẳn, hoặc
+        // gõ ba chữ o
+        if base.contains("oo")
+            && marks.doubled[2] == 0
+            && marks.hat == 0
+            && self.method != Method::Vni
+        {
+            cost += LITERAL_OO;
+        }
+        let Some(rest) = base.strip_prefix('đ').filter(|_| marks.bar == 0) else {
+            return cost;
+        };
+        // đã gõ dấu mũ mà không gõ gạch của đ: gần như chắc là d
+        if marks.has_doubled() || marks.hat + marks.w + marks.horn + marks.breve > 0 {
+            cost += MISSING_BAR;
+        }
+        // gõ thanh cho d mà từ có d không hiếm hơn nhiều (dạo, đạo) thì bớt đoán là đ. dax vẫn là
+        // đã
+        else if marks.tone.is_some() && !self.skips_hats() {
+            let tone = self.model.words[id as usize].tone;
+            let with_d = self.model.ids.get(&(format!("d{rest}"), tone));
+            if with_d.is_some_and(|d| self.model.uni(*d) < self.model.uni(id) + 3.5) {
+                cost += MISSING_BAR_WITH_TONE;
+            }
+        }
+        cost
+    }
+
+    /// Âm tiết hiếm, địa danh, tiếng lóng: chỉ nhận khi người gõ đã ghi đủ dấu
+    fn add_rare_syllables(&self, keys: &Keys, readings: &[Reading], found: &mut Vec<Candidate>) {
+        for r in readings {
+            let marks = &r.marks;
+            // số 0 chỉ bỏ thanh của âm tiết có thật trong mô hình: win10 ở kiểu VNI vẫn là win10
+            if marks.count() == 0 || marks.tone == Some(0) {
+                continue;
+            }
+            let Some(base) = place_marks(r) else { continue };
+            let tone = marks.tone.unwrap_or(0);
+            if self.model.ids.contains_key(&(base.clone(), tone)) {
+                continue;
+            }
+            let level = self.rules.level(&base, tone);
+            if level == 0 {
+                continue;
+            }
+            let text = match_case(&keys.raw, compose(&base, tone, self.new_style));
+            if found.iter().any(|c| c.text == text) {
+                continue;
+            }
+            let literal_oo =
+                base.contains("oo") && marks.doubled[2] == 0 && self.method != Method::Vni;
+            let oo_cost = if literal_oo { 2.0 * LITERAL_OO } else { 0.0 };
+            let rare_cost = if level == 2 {
+                VALID_SYLLABLE
+            } else if marks.tone.is_some() && marks.count() > 1 {
+                FULLY_MARKED_RARE
+            } else {
+                self.params.rare_syllable
+            };
+            let typed_tone = (tone > 0) as u8;
+            found.push(Candidate {
+                lang: Lang::Vi,
+                id: UNKNOWN,
+                text,
+                cost: marks.cost + oo_cost + rare_cost,
+                marks: Evidence {
+                    typed_hats: marks.count().saturating_sub(typed_tone),
+                    missing_hats: 0,
+                    typed_tone,
+                    missing_tone: 0,
+                    letters: marks.letters,
+                    digits: marks.digits,
+                },
+            });
+        }
+    }
+
+    /// Chữ kèm số là VNI hay là mã
+    fn weigh_vni_against_codes(&self, keys: &Keys, found: &mut [Candidate]) {
+        if !keys.has_digit {
+            return;
+        }
+        let vni = self.method == Method::Vni;
+        let letters = keys.letter_count();
+        // khớp trọn một âm tiết, có ít nhất chừng này dấu gõ bằng số
+        let whole = |c: &Candidate, digits: u8| {
+            c.is_known_syllable() && c.marks.digits >= digits && c.marks.is_full() && c.cost < 1.0
+        };
+        let capital_word = letters > 2 || (letters == 2 && !listed(CODES, &keys.low));
+        let capital_vowel = letters == 1 && keys.chars.len() == 3 && listed(CAPITAL_VNI, &keys.low);
+
+        // từ hai chữ số trở lên mà khớp trọn một âm tiết thì là VNI: d9u7a1, VIE65T.
+        // Mã như A4, H264, U23 không khớp hoặc chỉ có một số
+        if letters > 1 && found.iter().any(|c| whole(c, 2)) {
+            found[0].cost = 24.0;
+        } else if keys.all_caps
+            && ((capital_word && found.iter().any(|c| whole(c, 1))) || capital_vowel)
+        {
+            found[0].cost = 13.0;
+        }
+        // một chữ số mà ra đúng một từ Việt hay gặp thì cũng là VNI, kể cả khi đứng giữa hai từ
+        // Anh: le6n, giup1, nay2
+        else if !keys.all_caps
+            && (letters > 1 || vni)
+            && found
+                .iter()
+                .any(|c| whole(c, 1) && (vni || self.model.uni(c.id) < 10.0))
+        {
+            found[0].cost = found[0].cost.max(18.0);
+        }
+    }
+
+    /// Phím ra trọn một chữ Việt mà cũng là tên nước ngoài hoặc từ Anh
+    fn weigh_against_foreign_words(&self, keys: &Keys, found: &mut [Candidate]) {
+        let k = &keys.chars;
+        let len = k.len();
+        if len <= 3 {
+            return;
+        }
+        // maxi là mãi
+        let toned = found.iter().any(|c| {
+            c.is_known_syllable()
+                && c.text != keys.raw
+                && c.marks.typed_tone > 0
+                && c.marks.typed_hats == 0
+                && c.marks.is_full()
+                && self.model.uni(c.id) < 9.0
+        });
+        if toned {
+            for c in found.iter_mut() {
+                let rare_name = c.is_known_syllable() && c.text == keys.raw;
+                if rare_name && self.model.uni(c.id) > 11.0 {
+                    c.cost += TWIN_NAME;
+                }
+            }
+        }
+        // these, there, where
+        let hat_after_tone =
+            is_vowel(k[len - 1]) && k[len - 1] == k[len - 3] && is_tone_letter(k[len - 2]);
+        if hat_after_tone && self.is_english(&keys.low, COMMON_ENGLISH) {
+            for c in found.iter_mut() {
+                if c.lang == Lang::Vi && c.text != keys.raw {
+                    c.cost += HAT_AFTER_TONE;
+                }
+            }
+        }
+    }
+
+    /// Cài đặt đoán dấu, và những từ người dùng đã tự đổi
+    fn apply_user_choices(&self, keys: &Keys, found: &mut [Candidate]) {
+        if !self.guess {
+            for c in found.iter_mut() {
+                c.cost += GUESS_OFF * c.marks.missing() as f32;
+            }
+        }
+        for c in found.iter_mut() {
+            let low = c.text.to_lowercase();
+            for (raw, text, bonus) in &self.fixed {
+                if *raw == keys.low && *text == low {
+                    c.cost -= bonus;
+                }
+            }
+        }
+    }
+}

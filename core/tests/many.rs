@@ -1,5 +1,7 @@
-//! Hơn mười nghìn ca kiểm tra sinh tự động. Đáp án lấy từ luật chính tả hoặc từ chính chuỗi đem gõ, không lấy từ Vilex.
-//! Xem từng ca sai: VILEX_LOI=loi.txt cargo test --test many. Thêm câu thật, mỗi dòng một câu: VILEX_CAU=cau.txt
+//! Hơn mười nghìn ca kiểm tra sinh tự động. Đáp án lấy từ luật chính tả hoặc từ chính chuỗi đem gõ,
+//! không lấy từ Vilex.
+//! Xem từng ca sai: VILEX_LOI=loi.txt cargo test --test many. Thêm câu thật, mỗi dòng một câu:
+//! VILEX_CAU=cau.txt
 use std::collections::{BTreeMap, HashSet};
 use vilex_core::{
     engine::{Engine, Method},
@@ -137,17 +139,18 @@ struct Data {
     telex: HashSet<String>,
 }
 fn data(e: &Engine) -> Data {
-    let mut s: Vec<(f32, String, u8)> =
-        e.m.ids
-            .iter()
-            .map(|((b, t), id)| (e.m.uni(*id), b.clone(), *t))
-            .collect();
+    let mut s: Vec<(f32, String, u8)> = e
+        .model
+        .ids
+        .iter()
+        .map(|((b, t), id)| (e.model.uni(*id), b.clone(), *t))
+        .collect();
     s.sort_by(|a, b| {
         a.0.total_cmp(&b.0)
             .then_with(|| (&a.1, a.2).cmp(&(&b.1, b.2)))
     });
     let syl: Vec<(String, u8)> = s.into_iter().map(|x| (x.1, x.2)).collect();
-    let mut en: Vec<(f32, &'static str)> = e.m.en.iter().map(|(w, c)| (*c, *w)).collect();
+    let mut en: Vec<(f32, &'static str)> = e.model.en.iter().map(|(w, c)| (*c, *w)).collect();
     en.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(b.1)));
     let mut telex = HashSet::new();
     for (b, t) in &syl {
@@ -176,20 +179,21 @@ fn cases(e: &Engine) -> Vec<Case> {
     let mut o: Vec<Case> = vec![];
     let mut r = Rnd(7);
     let word = |b: &str, t: u8| compose(b, t, false);
-    let is_en = |k: &str| e.m.en.contains_key(k);
-    // Đề không có một đáp án duy nhất: chữ không gõ dấu nào, hoặc gõ đúng thanh mà có một từ khác hay gặp hơn chỉ thêm mũ hay gạch của đ.
+    let is_en = |k: &str| e.model.en.contains_key(k);
+    // Đề không có một đáp án duy nhất: chữ không gõ dấu nào, hoặc gõ đúng thanh mà có một từ khác
+    // hay gặp hơn chỉ thêm mũ hay gạch của đ.
     // Vilex cố ý đoán ở đây, nên đếm riêng, không tính là đúng hay sai
     let mut by: BTreeMap<(String, u8), Vec<(String, f32)>> = BTreeMap::new();
-    for ((b, t), id) in &e.m.ids {
+    for ((b, t), id) in &e.model.ids {
         by.entry((b.chars().map(plain).collect(), *t))
             .or_default()
-            .push((b.clone(), e.m.uni(*id)));
+            .push((b.clone(), e.model.uni(*id)));
     }
     let vague = |b: &str, t: u8| {
         if t == 0 && b.is_ascii() {
             return true;
         }
-        let mine = e.m.uni(e.m.ids[&(b.to_string(), t)]);
+        let mine = e.model.uni(e.model.ids[&(b.to_string(), t)]);
         let bar = |s: &str| s.starts_with('đ');
         let hats = |s: &str| s.chars().skip(1).filter(|c| plain(*c) != *c).count();
         by[&(b.chars().map(plain).collect(), t)]
@@ -444,7 +448,20 @@ fn cases(e: &Engine) -> Vec<Case> {
             });
         }
     }
-    for s in "iphone15 iPhone15 mp3 mp4 h264 covid19 COVID-19 sha256 md5 utf8 UTF-8 base64 win10 win11 top10 top20 ps5 PS5 rtx4090 s24 S24 a55 f1 F12 wifi6 usb3 vitamin3 b2b B2B 4g 5G i7 i5 ipv4 IPv6 x64 x86 ES6 h1 h2 web3 k8s i18n 3d 2D 4K o2 co2 CO2 H2O pm2 gpt4 GPT-4 m1 M2 g7 G20 u23 U23 ko dc vs vcl ntn tks thks ok oke okk hihi haha hehe kkk zzz hmm brb asap lol wtf omg btw idk fyi CEO CTO HR IT PR KPI GDP API SDK CSS HTML SQL AWS CPU GPU RAM SSD USB HDMI PDF TPHCM HN SG VN THPT UBND".split(' ') { o.push(Case { group: "Viết tắt, tên máy móc", keys: format!("{s} "), want: format!("{s} ") }); }
+    for s in "iphone15 iPhone15 mp3 mp4 h264 covid19 COVID-19 sha256 md5 utf8 UTF-8 base64 win10 \
+        win11 top10 top20 ps5 PS5 rtx4090 s24 S24 a55 f1 F12 wifi6 usb3 vitamin3 b2b B2B 4g 5G \
+        i7 i5 ipv4 IPv6 x64 x86 ES6 h1 h2 web3 k8s i18n 3d 2D 4K o2 co2 CO2 H2O pm2 gpt4 GPT-4 \
+        m1 M2 g7 G20 u23 U23 ko dc vs vcl ntn tks thks ok oke okk hihi haha hehe kkk zzz hmm brb \
+        asap lol wtf omg btw idk fyi CEO CTO HR IT PR KPI GDP API SDK CSS HTML SQL AWS CPU GPU \
+        RAM SSD USB HDMI PDF TPHCM HN SG VN THPT UBND"
+        .split(' ')
+    {
+        o.push(Case {
+            group: "Viết tắt, tên máy móc",
+            keys: format!("{s} "),
+            want: format!("{s} "),
+        });
+    }
     // 8. cụm hai âm tiết hay đi với nhau, đủ dấu, nhiều kiểu gõ
     for _ in 0..4000 {
         let mut k = String::new();
@@ -1042,7 +1059,8 @@ fn fifty_thousand_by_level() {
     );
 }
 
-/// Câu toàn tiếng Việt và câu toàn tiếng Anh từ thuan.txt, mỗi thứ tiếng 25.000 ca chia năm cấp. Trả về (tiếng Anh, cấp, câu đúng, phím)
+/// Câu toàn tiếng Việt và câu toàn tiếng Anh từ thuan.txt, mỗi thứ tiếng 25.000 ca chia năm cấp.
+/// Trả về (tiếng Anh, cấp, câu đúng, phím)
 fn pure() -> Vec<(bool, usize, String, String)> {
     let rules = Rules::new();
     let mut r = Rnd(2027);
@@ -1089,7 +1107,8 @@ fn pure() -> Vec<(bool, usize, String, String)> {
             while n < 5000 {
                 let how = *r.pick(&hows);
                 let (mut want, mut keys) = (String::new(), String::new());
-                // cấp 5 là đoạn ba tới năm câu, có gõ dư vài chữ rồi xoá. Cấp dưới có câu viết thường, viết hoa chữ đầu và viết hoa hết
+                // cấp 5 là đoạn ba tới năm câu, có gõ dư vài chữ rồi xoá. Cấp dưới có câu viết
+                // thường, viết hoa chữ đầu và viết hoa hết
                 for _ in 0..if lv == 5 { r.next(3) + 3 } else { 1 } {
                     let from = if lv == 5 { r.next(3) + 2 } else { lv };
                     let s = fill(&mut r, en, from);
@@ -1218,7 +1237,8 @@ fn whole_vietnamese_and_whole_english() {
     }
 }
 
-/// Chọn hẳn Telex hoặc VNI: gõ đúng kiểu thì đủ dấu, dấu của kiểu kia và câu tiếng Anh thì giữ nguyên
+/// Chọn hẳn Telex hoặc VNI: gõ đúng kiểu thì đủ dấu, dấu của kiểu kia và câu tiếng Anh thì giữ
+/// nguyên
 #[test]
 fn one_method_at_a_time() {
     let e = engine();
@@ -1230,21 +1250,73 @@ fn one_method_at_a_time() {
         for m in [Method::Telex, Method::Vni] {
             let (d, rules, pure) = (&d, &rules, &pure);
             s.spawn(move || {
-        let mut e = engine(); e.method = m; let (mine, other): (&[How], &[How]) = if m == Method::Vni { (&[VniEnd, VniInline, VniHatLast], &[TelexEnd, TelexInline]) } else { (&[TelexEnd, TelexInline, TelexHatLast, TelexToneFirst], &[VniEnd, VniInline]) };
-        let (mut n, mut bad) = ([0usize; 4], [0usize; 4]); let mut log: Vec<String> = vec![];
-        let mut one = |i: usize, k: String, w: String| { n[i] += 1; let g = typed(&mut e, &k); if g != w { bad[i] += 1; if bad[i] < 40 { log.push(format!("{i} {k} ra {g}, cần {w}").replace('\n', " ")); } } };
-        for (i, (b, t)) in d.syl.iter().enumerate() {
-            for h in mine { let k = type_word(b, *t, *h); if !k.ends_with(|c: char| c.is_ascii_digit()) && e_has(d, &k) { continue; } one(0, k + " ", compose(b, *t, false) + " "); }
-            let k = type_word(b, *t, other[i % 2]); if m == Method::Vni || k.contains(|c: char| c.is_ascii_digit()) { one(1, k.clone() + " ", k + " "); }
-        }
-        for (en, _, want, _) in pure.iter().filter(|x| x.2 != x.2.to_uppercase()).step_by(16) { if *en { one(3, want.clone(), want.clone()); } else { for h in mine { one(2, keys_of(rules, want, *h), want.clone()); } } }
-        println!("{m:?}: âm tiết sai {} trên {}, dấu kiểu kia sai {} trên {}, câu Việt sai {} trên {}, câu Anh sai {} trên {}\n{}", bad[0], n[0], bad[1], n[1], bad[2], n[2], bad[3], n[3], log.join("\n"));
-        // Telex còn vài ca hai cách hiểu: queen, max, cow, car. VNI không trùng phím với tiếng Anh nên phải đúng hết
-        let most = if m == Method::Vni { [0; 4] } else { [11, 0, 17, 2] }; assert!(bad.iter().zip(most).all(|(b, m)| *b <= m), "kiểu {m:?} sai nhiều hơn trước: {bad:?}");
-    });
+                let mut e = engine();
+                e.method = m;
+                let (mine, other): (&[How], &[How]) = if m == Method::Vni {
+                    (&[VniEnd, VniInline, VniHatLast], &[TelexEnd, TelexInline])
+                } else {
+                    (
+                        &[TelexEnd, TelexInline, TelexHatLast, TelexToneFirst],
+                        &[VniEnd, VniInline],
+                    )
+                };
+                let (mut n, mut bad) = ([0usize; 4], [0usize; 4]);
+                let mut log: Vec<String> = vec![];
+                let mut one = |i: usize, k: String, w: String| {
+                    n[i] += 1;
+                    let g = typed(&mut e, &k);
+                    if g != w {
+                        bad[i] += 1;
+                        if bad[i] < 40 {
+                            log.push(format!("{i} {k} ra {g}, cần {w}").replace('\n', " "));
+                        }
+                    }
+                };
+                for (i, (b, t)) in d.syl.iter().enumerate() {
+                    for h in mine {
+                        let k = type_word(b, *t, *h);
+                        if !k.ends_with(|c: char| c.is_ascii_digit()) && e_has(d, &k) {
+                            continue;
+                        }
+                        one(0, k + " ", compose(b, *t, false) + " ");
+                    }
+                    let k = type_word(b, *t, other[i % 2]);
+                    if m == Method::Vni || k.contains(|c: char| c.is_ascii_digit()) {
+                        one(1, k.clone() + " ", k + " ");
+                    }
+                }
+                let mixed_case = pure.iter().filter(|x| x.2 != x.2.to_uppercase());
+                for (en, _, want, _) in mixed_case.step_by(16) {
+                    if *en {
+                        one(3, want.clone(), want.clone());
+                    } else {
+                        for h in mine {
+                            one(2, keys_of(rules, want, *h), want.clone());
+                        }
+                    }
+                }
+                let counts = ["âm tiết", "dấu kiểu kia", "câu Việt", "câu Anh"]
+                    .iter()
+                    .zip(bad.iter().zip(&n))
+                    .map(|(name, (bad, n))| format!("{name} sai {bad} trên {n}"))
+                    .collect::<Vec<_>>();
+                println!("{m:?}: {}\n{}", counts.join(", "), log.join("\n"));
+                // Telex còn vài ca hai cách hiểu: queen, max, cow, car.
+                // VNI không trùng phím với tiếng Anh nên phải đúng hết
+                let most = if m == Method::Vni {
+                    [0; 4]
+                } else {
+                    [11, 0, 17, 2]
+                };
+                assert!(
+                    bad.iter().zip(most).all(|(b, m)| *b <= m),
+                    "kiểu {m:?} sai nhiều hơn trước: {bad:?}"
+                );
+            });
         }
     });
 }
+
 /// phím cũng là một từ tiếng Anh thì đứng một mình có hai cách hiểu
 fn e_has(d: &Data, k: &str) -> bool {
     d.en.contains(&k)

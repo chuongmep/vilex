@@ -1,4 +1,5 @@
-//! Hơn 50.000 ca cho kiểu gõ VNI, sinh tự động. Đáp án lấy từ luật chính tả và danh sách âm tiết, không lấy từ Vilex.
+//! Hơn 50.000 ca cho kiểu gõ VNI, sinh tự động. Đáp án lấy từ luật chính tả và danh sách âm tiết,
+//! không lấy từ Vilex.
 //! Trọng tâm là sửa dấu: gõ vi2 rồi bấm 1 phải ra ví, như mọi bộ gõ VNI.
 //! Xem từng ca sai: VILEX_LOI=loi.txt cargo test --test vni -- --nocapture
 use std::collections::BTreeMap;
@@ -64,7 +65,8 @@ enum How {
     Inline,
     HatLast,
 }
-/// Phím VNI của một âm tiết. Thanh đặt theo how, mũ, móc và gạch của đ đặt ngay sau chữ, trừ HatLast
+/// Phím VNI của một âm tiết. Thanh đặt theo how, mũ, móc và gạch của đ đặt ngay sau chữ, trừ
+/// HatLast
 fn vni(base: &str, tone: u8, how: How) -> String {
     let v: Vec<char> = base.chars().collect();
     let at = tone_pos(&v, false);
@@ -143,12 +145,13 @@ fn cases(e: &Engine) -> Vec<Case> {
         })
     };
     // âm tiết trong mô hình, hay gặp trước. Bỏ oo (xoong, soóc): VNI không phân biệt được với ô
-    let mut s: Vec<(f32, String, u8)> =
-        e.m.ids
-            .iter()
-            .map(|((b, t), id)| (e.m.uni(*id), b.clone(), *t))
-            .filter(|x| !x.1.contains("oo"))
-            .collect();
+    let mut s: Vec<(f32, String, u8)> = e
+        .model
+        .ids
+        .iter()
+        .map(|((b, t), id)| (e.model.uni(*id), b.clone(), *t))
+        .filter(|x| !x.1.contains("oo"))
+        .collect();
     s.sort_by(|a, b| {
         a.0.total_cmp(&b.0)
             .then_with(|| (&a.1, a.2).cmp(&(&b.1, b.2)))
@@ -207,7 +210,8 @@ fn cases(e: &Engine) -> Vec<Case> {
             w(b, z),
         );
     }
-    // thanh gõ ngay sau nguyên âm rồi đổi luôn tại đó, sau đó mới gõ phần còn lại: ho2 rồi 1 rồi a ra hóa
+    // thanh gõ ngay sau nguyên âm rồi đổi luôn tại đó, sau đó mới gõ phần còn lại: ho2 rồi 1 rồi a
+    // ra hóa
     for &(b, a, z) in pairs.iter().step_by(4) {
         let k = vni(b, a, How::Inline);
         let Some(i) = k.find(digit(a)) else { continue };
@@ -250,7 +254,8 @@ fn cases(e: &Engine) -> Vec<Case> {
             );
         }
     }
-    // 5. xoá chữ cuối, gõ lại chữ đó rồi gõ số thanh mới. Trên màn hình không có số để xoá: ví chỉ có chữ í
+    // 5. xoá chữ cuối, gõ lại chữ đó rồi gõ số thanh mới. Trên màn hình không có số để xoá: ví chỉ
+    // có chữ í
     for &(b, a, z) in pairs.iter().step_by(2) {
         let Some(l) = b.chars().last().filter(|c| c.is_ascii()) else {
             continue;
@@ -312,7 +317,8 @@ fn cases(e: &Engine) -> Vec<Case> {
         }
         push(&mut o, "Đổi thanh trong câu", k, x);
     }
-    // 9. kiểu Mix, mặc định của Vilex, cũng phải đổi được thanh bằng số. Bỏ âm tiết một chữ: ở kiểu này u23, a12 là mã
+    // 9. kiểu Mix, mặc định của Vilex, cũng phải đổi được thanh bằng số. Bỏ âm tiết một chữ: ở kiểu
+    // này u23, a12 là mã
     for &(b, a, z) in pairs.iter().step_by(2).filter(|x| x.0.chars().count() > 1) {
         o.push(Case {
             group: "Kiểu Mix, đổi thanh bằng số",
@@ -322,7 +328,8 @@ fn cases(e: &Engine) -> Vec<Case> {
             want: w(b, z) + " ",
         });
     }
-    // 11. kiểu Mix: chữ rồi số 10 tới 50 là số thật, không phải thanh rồi bỏ thanh: win10, ba10. Chỉ lấy chữ không có mũ
+    // 11. kiểu Mix: chữ rồi số 10 tới 50 là số thật, không phải thanh rồi bỏ thanh: win10, ba10.
+    // Chỉ lấy chữ không có mũ
     for (b, ts) in &tones {
         if !b.is_ascii() || b.len() < 2 {
             continue;

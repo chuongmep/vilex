@@ -1,5 +1,6 @@
-//! Khoảng 50.000 ca phủ chỗ các bộ khác chưa thử: xoá lùi rồi kết thúc từ, Telex đổi thanh, kiểu hoà thuý,
-//! quay con trỏ vào từ cũ, chạm Shift, chữ hoa và dấu câu khi đổi thanh, phím thừa và từ dài.
+//! Khoảng 50.000 ca phủ chỗ các bộ khác chưa thử: xoá lùi rồi kết thúc từ, Telex đổi thanh, kiểu
+//! hoà thuý, quay con trỏ vào từ cũ, chạm Shift, chữ hoa và dấu câu khi đổi thanh, phím thừa và từ
+//! dài.
 //! Đáp án lấy từ luật chính tả, danh sách âm tiết, hoặc tính chất bắt buộc, không lấy từ Vilex.
 //! Xem từng ca sai: VILEX_LOI=loi.txt cargo test --test phu -- --nocapture
 use std::collections::{BTreeMap, HashSet};
@@ -24,8 +25,10 @@ const LEFT: char = '\u{2}';
 /// Đưa con trỏ về cuối văn bản
 const END: char = '\u{5}';
 
-/// Ca sai nhiều nhất được phép, không tính ca nhập nhằng. Chỉ được giảm. Lần chạy đầu sai 1.468 ca: nhóm A
-/// (xoá lùi rồi kết thúc từ thì phím thô lọt ra, hoặc ươ mất móc của ư) và nhóm H (từ VNI một chữ số cạnh tên viết hoa). Đã sửa hết
+/// Ca sai nhiều nhất được phép, không tính ca nhập nhằng. Chỉ được giảm. Lần chạy đầu sai 1.468 ca:
+/// nhóm A
+/// (xoá lùi rồi kết thúc từ thì phím thô lọt ra, hoặc ươ mất móc của ư) và nhóm H (từ VNI một chữ
+/// số cạnh tên viết hoa). Đã sửa hết
 const MOST_BAD: usize = 0;
 /// Nhóm đếm riêng: đề có hơn một đáp án hợp lý
 const VAGUE: &str = "(Nhập nhằng, không tính)";
@@ -202,35 +205,37 @@ fn cases(e: &Engine) -> Vec<Case> {
     };
     let w = |b: &str, t: u8| compose(b, t, false);
     // âm tiết trong mô hình, hay gặp trước. Bỏ oo (xoong): VNI không phân biệt được với ô
-    let mut s: Vec<(f32, String, u8)> =
-        e.m.ids
-            .iter()
-            .map(|((b, t), id)| (e.m.uni(*id), b.clone(), *t))
-            .filter(|x| !x.1.contains("oo"))
-            .collect();
+    let mut s: Vec<(f32, String, u8)> = e
+        .model
+        .ids
+        .iter()
+        .map(|((b, t), id)| (e.model.uni(*id), b.clone(), *t))
+        .filter(|x| !x.1.contains("oo"))
+        .collect();
     s.sort_by(|a, b| {
         a.0.total_cmp(&b.0)
             .then_with(|| (&a.1, a.2).cmp(&(&b.1, b.2)))
     });
     let syl: Vec<(String, u8)> = s.into_iter().map(|x| (x.1, x.2)).collect();
-    let is_en = |k: &str| e.m.en.contains_key(k.to_lowercase().as_str());
+    let is_en = |k: &str| e.model.en.contains_key(k.to_lowercase().as_str());
     // chữ Telex trùng một từ Anh thì cả hai cách hiểu đều đúng
     let vague = |k: &str| is_en(k);
-    // như tests/many.rs: chữ không dấu, hoặc gõ đúng thanh mà một từ hay gặp hơn chỉ thêm mũ hay gạch của đ
+    // như tests/many.rs: chữ không dấu, hoặc gõ đúng thanh mà một từ hay gặp hơn chỉ thêm mũ hay
+    // gạch của đ
     let mut by: BTreeMap<(String, u8), Vec<(String, f32)>> = BTreeMap::new();
-    for ((b, t), id) in &e.m.ids {
+    for ((b, t), id) in &e.model.ids {
         by.entry((b.chars().map(plain).collect(), *t))
             .or_default()
-            .push((b.clone(), e.m.uni(*id)));
+            .push((b.clone(), e.model.uni(*id)));
     }
     let odd = |b: &str, t: u8| {
         if t == 0 && b.is_ascii() {
             return true;
         }
-        let Some(id) = e.m.ids.get(&(b.to_string(), t)) else {
+        let Some(id) = e.model.ids.get(&(b.to_string(), t)) else {
             return false;
         };
-        let mine = e.m.uni(*id);
+        let mine = e.model.uni(*id);
         let bar = |s: &str| s.starts_with('đ');
         let hats = |s: &str| s.chars().skip(1).filter(|c| plain(*c) != *c).count();
         by[&(b.chars().map(plain).collect(), t)]
@@ -247,7 +252,7 @@ fn cases(e: &Engine) -> Vec<Case> {
     };
     // chữ còn lại sau khi xoá mà viết không chuẩn, như loà thay cho lòa: lõi được phép chuẩn hoá
     let unusual = |s: &str| {
-        parse(&s.to_lowercase()).map_or(false, |(b, t)| compose(&b, t, false) != s.to_lowercase())
+        parse(&s.to_lowercase()).is_some_and(|(b, t)| compose(&b, t, false) != s.to_lowercase())
     };
     let mut tones: BTreeMap<&str, Vec<u8>> = BTreeMap::new();
     for (b, t) in &syl {
@@ -489,7 +494,7 @@ fn cases(e: &Engine) -> Vec<Case> {
 
     // E. chạm Shift: đủ một vòng về chữ cũ, đổi xong gõ tiếp vẫn giữ, hoàn tác trả lại chữ cũ
     let en_words: Vec<&str> = {
-        let mut v: Vec<(f32, &str)> = e.m.en.iter().map(|(w, c)| (*c, *w)).collect();
+        let mut v: Vec<(f32, &str)> = e.model.en.iter().map(|(w, c)| (*c, *w)).collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(b.1)));
         v.into_iter()
             .map(|x| x.1)

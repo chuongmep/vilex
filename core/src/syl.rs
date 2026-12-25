@@ -10,10 +10,12 @@ pub const ONSETS_EXTRA: [&str; 19] = [
     "kr", "đr", "br", "pl", "hr", "sr", "kl", "bl", "hm", "z", "j", "w", "f", "gr", "dr", "ch'",
     "st", "cr", "pr",
 ];
+/// paper/experiments/information.py đọc thẳng dòng này
 pub const RHYMES: &str = "a ac ach ai am an ang anh ao ap at au ay ăc ăm ăn ăng ăp ăt âc âm ân âng âp ât âu ây e ec em en eng eo ep et ê êch êm ên ênh êp êt êu i ia ich im in inh ip it iu iêc iêm iên iêng iêp iêt iêu yêm yên yêng yêt yêu o oc oi om on ong op ot oa oac oach oai oam oan oang oanh oao oap oat oay oăc oăm oăn oăng oăt oe oen oeo oet ooc oong ô ôc ôi ôm ôn ông ôp ôt ơ ơi ơm ơn ơp ơt u ua uc ui um un ung up ut uân uâng uât uây uê uêch uênh uơ uôc uôi uôm uôn uông uôt uy uya uych uyn uynh uyp uyt uyu uyên uyêt ư ưa ưc ưi ưm ưn ưng ưt ưu ươc ươi ươm ươn ương ươp ươt ươu y yt ynh ych";
 /// Vần có k cuối trong địa danh Tây Nguyên: Đắk Lắk, Búk.
 pub const RHYMES_K: &str = "ăk âk ak uk ôk ok êk ek ik ưk";
 
+/// Mỗi nguyên âm với sáu thanh: ngang, sắc, huyền, hỏi, ngã, nặng
 pub const TONED: [(&str, char); 12] = [
     ("aáàảãạ", 'a'),
     ("ăắằẳẵặ", 'ă'),
@@ -29,6 +31,7 @@ pub const TONED: [(&str, char); 12] = [
     ("yýỳỷỹỵ", 'y'),
 ];
 
+/// Bỏ mũ, móc, trăng và gạch của đ
 pub fn plain(c: char) -> char {
     match c {
         'ă' | 'â' => 'a',
@@ -39,9 +42,12 @@ pub fn plain(c: char) -> char {
         c => c,
     }
 }
+
 pub fn is_vowel(c: char) -> bool {
     matches!(plain(c), 'a' | 'e' | 'i' | 'o' | 'u' | 'y')
 }
+
+/// Đặt thanh lên một nguyên âm: ơ và 4 ra ỡ
 pub fn put_tone(c: char, t: u8) -> char {
     TONED
         .iter()
@@ -51,145 +57,130 @@ pub fn put_tone(c: char, t: u8) -> char {
 }
 
 /// Tách "được" thành ("đươc", 5). None nếu có hai dấu thanh hoặc ký tự lạ.
-pub fn parse(w: &str) -> Option<(String, u8)> {
-    let (mut o, mut tone) = (String::with_capacity(w.len()), 0u8);
-    for c in w.chars() {
+pub fn parse(word: &str) -> Option<(String, u8)> {
+    let mut base = String::with_capacity(word.len());
+    let mut tone = 0;
+    for c in word.chars() {
         if c.is_ascii_lowercase() || matches!(c, 'ă' | 'â' | 'ê' | 'ô' | 'ơ' | 'ư' | 'đ') {
-            o.push(c);
+            base.push(c);
             continue;
         }
-        let mut hit = false;
-        for (s, b) in TONED.iter() {
-            if let Some(t) = s.chars().position(|x| x == c) {
-                if tone > 0 {
-                    return None;
-                }
-                tone = t as u8;
-                o.push(*b);
-                hit = true;
-                break;
-            }
-        }
-        if !hit {
+        let (vowel, t) = TONED
+            .iter()
+            .find_map(|(row, vowel)| Some((*vowel, row.chars().position(|x| x == c)?)))?;
+        if tone > 0 {
             return None;
         }
+        tone = t as u8;
+        base.push(vowel);
     }
-    Some((o, tone))
+    Some((base, tone))
 }
 
-fn starts_qu(v: &[char]) -> bool {
-    v.len() >= 2 && v[0] == 'q' && v[1] == 'u'
-}
-pub fn onset_len(v: &[char]) -> usize {
-    if starts_qu(v) {
-        return 2;
+/// Số chữ của phụ âm đầu, tính cả qu và gi
+pub fn onset_len(letters: &[char]) -> usize {
+    match letters {
+        ['q', 'u', ..] => 2,
+        ['g', 'i', next, ..] if is_vowel(*next) && *next != 'ê' => 2,
+        _ => letters
+            .iter()
+            .position(|c| is_vowel(*c))
+            .unwrap_or(letters.len()),
     }
-    if v.len() >= 3 && v[0] == 'g' && v[1] == 'i' && is_vowel(v[2]) && v[2] != 'ê' {
-        return 2;
-    }
-    v.iter().position(|c| is_vowel(*c)).unwrap_or(v.len())
 }
+
 /// Vị trí đặt dấu thanh. new_style: hoà, thuý. Ngược lại: hòa, thúy.
-pub fn tone_pos(v: &[char], new_style: bool) -> Option<usize> {
-    let n = onset_len(v);
-    let vs: Vec<usize> = (n..v.len()).take_while(|&i| is_vowel(v[i])).collect();
-    if vs.is_empty() {
-        return v.iter().position(|c| is_vowel(*c));
+pub fn tone_pos(letters: &[char], new_style: bool) -> Option<usize> {
+    let start = onset_len(letters);
+    let vowels = letters[start..].iter().take_while(|c| is_vowel(**c));
+    let end = start + vowels.count();
+    if start == end {
+        return letters.iter().position(|c| is_vowel(*c));
     }
-    if let Some(&i) = vs.iter().rev().find(|&&i| plain(v[i]) != v[i]) {
+    // chữ có mũ, móc hay trăng thì mang thanh: tiếng, được
+    if let Some(i) = (start..end).rfind(|&i| plain(letters[i]) != letters[i]) {
         return Some(i);
     }
-    let coda = vs[vs.len() - 1] + 1 < v.len();
-    Some(match vs.len() {
-        1 => vs[0],
-        2 if coda => vs[1],
-        2 => {
-            if new_style && matches!((v[vs[0]], v[vs[1]]), ('o', 'a') | ('o', 'e') | ('u', 'y')) {
-                vs[1]
-            } else {
-                vs[0]
-            }
+    let has_coda = end < letters.len();
+    Some(match letters[start..end] {
+        [_] => start,
+        [a, b] if !has_coda => {
+            let open = matches!((a, b), ('o', 'a') | ('o', 'e') | ('u', 'y'));
+            start + (new_style && open) as usize
         }
-        _ => vs[1],
+        _ => start + 1,
     })
 }
+
+/// Ghép lại âm tiết: ("đươc", 5) thành "được"
 pub fn compose(base: &str, tone: u8, new_style: bool) -> String {
-    let v: Vec<char> = base.chars().collect();
-    let p = if tone > 0 {
-        tone_pos(&v, new_style)
-    } else {
-        None
-    };
-    v.iter()
-        .enumerate()
-        .map(|(i, &c)| if Some(i) == p { put_tone(c, tone) } else { c })
-        .collect()
+    if tone == 0 {
+        return base.to_string();
+    }
+    let mut letters: Vec<char> = base.chars().collect();
+    if let Some(i) = tone_pos(&letters, new_style) {
+        letters[i] = put_tone(letters[i], tone);
+    }
+    letters.into_iter().collect()
 }
 
+/// Luật ghép phụ âm đầu, vần và thanh
 pub struct Rules {
     rhymes: HashSet<&'static str>,
-    rk: HashSet<&'static str>,
+    rhymes_k: HashSet<&'static str>,
 }
+
 impl Default for Rules {
     fn default() -> Self {
         Self::new()
     }
 }
+
 impl Rules {
     pub fn new() -> Self {
         Rules {
             rhymes: RHYMES.split(' ').collect(),
-            rk: RHYMES_K.split(' ').collect(),
+            rhymes_k: RHYMES_K.split(' ').collect(),
         }
     }
+
     /// 2: âm tiết chuẩn, 1: địa danh hoặc tiếng lóng đọc được, 0: không phải
     pub fn level(&self, base: &str, tone: u8) -> u8 {
-        let v: Vec<char> = base.chars().collect();
         if base == "gi" {
             return 2;
         }
-        let mut n = onset_len(&v);
-        if n == v.len() {
+        let letters: Vec<char> = base.chars().collect();
+        let split = onset_len(&letters);
+        if split == letters.len() {
             return 0;
         }
-        if v[0] == 'g' && v.len() >= 2 && v[1] == 'i' && n == 2 && v.len() == 2 {
-            n = 1;
-        }
-        let on: String = v[..n].iter().collect();
-        let rh: String = v[n..].iter().collect();
-        let stop = rh.ends_with(['c', 'p', 't', 'k']) || rh.ends_with("ch");
+        let onset: String = letters[..split].iter().collect();
+        let rhyme: String = letters[split..].iter().collect();
+        let (onset, rhyme) = (onset.as_str(), rhyme.as_str());
+
+        // vần tắc chỉ đi với sắc và nặng
+        let stop = rhyme.ends_with(['c', 'p', 't', 'k']) || rhyme.ends_with("ch");
         if stop && !matches!(tone, 1 | 5) {
             return 0;
         }
-        if self.rk.contains(rh.as_str()) {
-            return if on.is_empty()
-                || ONSETS.contains(&on.as_str())
-                || ONSETS_EXTRA.contains(&on.as_str())
-            {
-                1
-            } else {
-                0
-            };
+        let standard = onset.is_empty() || ONSETS.contains(&onset);
+        let extra = ONSETS_EXTRA.contains(&onset);
+        if self.rhymes_k.contains(rhyme) {
+            return (standard || extra) as u8;
         }
-        if !self.rhymes.contains(rh.as_str()) {
+        if !self.rhymes.contains(rhyme) {
             return 0;
         }
-        if on.is_empty() {
-            return 2;
+        if !standard {
+            return extra as u8;
         }
-        if ONSETS.contains(&on.as_str()) {
-            let front = matches!(plain(v[n]), 'i' | 'e' | 'y');
-            return match on.as_str() {
-                "k" | "gh" | "ngh" if !front => 1,
-                "c" | "ng" if front => 0,
-                "g" if front && v[n] != 'i' => 0,
-                _ => 2,
-            };
-        }
-        if ONSETS_EXTRA.contains(&on.as_str()) {
-            1
-        } else {
-            0
+        let first = letters[split];
+        let front = matches!(plain(first), 'i' | 'e' | 'y');
+        match onset {
+            "k" | "gh" | "ngh" if !front => 1,
+            "c" | "ng" if front => 0,
+            "g" if front && first != 'i' => 0,
+            _ => 2,
         }
     }
 }

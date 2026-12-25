@@ -1,7 +1,8 @@
 //! Gõ liên tục rất lâu với một bộ gõ không bao giờ khởi động lại, như máy để Vilex chạy nhiều năm.
 //! Đếm từng byte đang giữ trên heap: sau lúc làm nóng, bộ nhớ không được tăng theo số phím đã gõ.
 //! Cũng đo phím chậm nhất, vì Windows tự gỡ hook bàn phím nếu hook trả lời quá lâu.
-//! Mặc định 400.000 phím. Chạy dài hơn: VILEX_PHIM=20000000 cargo test --release --test long_run -- --nocapture
+//! Mặc định 400.000 phím. Chạy dài hơn: VILEX_PHIM=20000000 cargo test --release --test long_run --
+//! --nocapture
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicIsize, Ordering::Relaxed};
 use std::time::{Duration, Instant};
@@ -102,7 +103,8 @@ impl Session {
         self.keys += 1;
         r
     }
-    /// Một câu khoảng 30 từ, có xoá lùi, đổi từ bằng Shift, Enter, đổi kiểu gõ và con trỏ đi chỗ khác
+    /// Một câu khoảng 30 từ, có xoá lùi, đổi từ bằng Shift, Enter, đổi kiểu gõ và con trỏ đi chỗ
+    /// khác
     fn sentence(&mut self) {
         for _ in 0..30 {
             let w = WORDS[self.next(WORDS.len())];
@@ -179,7 +181,8 @@ fn memory_stays_flat() {
         s.e.fixed.len()
     );
     assert!(s.e.fixed.len() <= 500);
-    // lệch vài KB là do độ dài từ ngẫu nhiên lúc dừng. Rò rỉ thật thì tăng theo số phím, gấp đôi phím là gấp đôi
+    // lệch vài KB là do độ dài từ ngẫu nhiên lúc dừng. Rò rỉ thật thì tăng theo số phím, gấp đôi
+    // phím là gấp đôi
     assert!(
         end - base < 64.0,
         "bộ nhớ tăng {:.0} KB sau {} phím",
@@ -193,7 +196,8 @@ fn memory_stays_flat() {
     );
 }
 
-/// Giữ một phím chữ thật lâu, hay gõ một chuỗi dài không có dấu cách: mỗi phím vẫn phải nhanh, và gõ tiếp vẫn đúng
+/// Giữ một phím chữ thật lâu, hay gõ một chuỗi dài không có dấu cách: mỗi phím vẫn phải nhanh, và
+/// gõ tiếp vẫn đúng
 #[test]
 fn long_word_stays_fast() {
     let mut s = Session::new();

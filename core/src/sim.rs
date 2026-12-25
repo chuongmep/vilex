@@ -1,16 +1,27 @@
-//! Mô phỏng người gõ và các kiểu gõ đối chứng. Chỉ dùng để đo, không đưa vào bản gõ.
+//! Mô phỏng người gõ và các kiểu gõ đối chứng. Phần lớn chỉ dùng để đo;
+//! riêng classic còn được lớp gõ dùng khi chọn kiểu gõ cũ và khi tính chỗ con trỏ.
+use crate::engine::{capitalize, mark_key, Context, Engine, Token};
 use crate::syl::*;
+
+/// Cách một người gõ dấu
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Style {
+    /// đủ dấu, phím thanh ở cuối
     Telex,
+    /// đủ dấu, phím thanh ngay sau nguyên âm mang thanh
     TelexInline,
     Vni,
+    /// chỉ gõ thanh, bỏ mũ
     Tone,
     ToneVni,
+    /// không dấu
     Bare,
+    /// như Telex, gõ ư bằng một phím w
     Dw,
+    /// mỗi từ một kiểu
     Mixed,
 }
+
 pub const ALL: [Style; 8] = [
     Style::Telex,
     Style::TelexInline,
@@ -21,203 +32,187 @@ pub const ALL: [Style; 8] = [
     Style::Dw,
     Style::Mixed,
 ];
-pub fn is_vi(w: &str, r: &Rules) -> Option<(String, u8)> {
-    let l = w.to_lowercase();
-    let (b, t) = parse(&l)?;
-    if r.level(&b, t) > 0 {
-        Some((b, t))
-    } else {
-        None
+
+const MIXED: [Style; 6] = [
+    Style::Telex,
+    Style::TelexInline,
+    Style::Vni,
+    Style::Tone,
+    Style::Bare,
+    Style::Dw,
+];
+
+pub fn is_vi(word: &str, rules: &Rules) -> Option<(String, u8)> {
+    let (base, tone) = parse(&word.to_lowercase())?;
+    (rules.level(&base, tone) > 0).then_some((base, tone))
+}
+
+/// Chữ thường, thanh đặt kiểu cũ: để so hai cách viết của cùng một từ
+pub fn normalize(word: &str) -> String {
+    let low = word.to_lowercase();
+    match parse(&low) {
+        Some((base, tone)) if tone > 0 => compose(&base, tone, false),
+        _ => low,
     }
 }
-/// đổi một từ đúng thành chuỗi phím. Từ không phải tiếng Việt thì gõ nguyên
-pub fn keys(w: &str, s: Style, r: &Rules, rnd: &mut u32) -> String {
-    let Some((b, t)) = is_vi(w, r) else {
-        return w.to_string();
+
+/// Số ngẫu nhiên giả của các bài mô phỏng, cố định để kết quả lặp lại được
+fn next_random(seed: &mut u32) -> u32 {
+    *seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+    *seed >> 16
+}
+
+/// Đổi một từ đúng thành chuỗi phím. Từ không phải tiếng Việt thì gõ nguyên
+pub fn keys(word: &str, style: Style, rules: &Rules, seed: &mut u32) -> String {
+    let Some((base, tone)) = is_vi(word, rules) else {
+        return word.to_string();
     };
-    *rnd = rnd.wrapping_mul(1664525).wrapping_add(1013904223);
-    let x = *rnd >> 16;
-    let s = if s == Style::Mixed {
-        [
-            Style::Telex,
-            Style::TelexInline,
-            Style::Vni,
-            Style::Tone,
-            Style::Bare,
-            Style::Dw,
-        ][(x % 6) as usize]
-    } else {
-        s
+    let random = next_random(seed) as usize;
+    let style = match style {
+        Style::Mixed => MIXED[random % MIXED.len()],
+        other => other,
     };
-    let v: Vec<char> = b.chars().collect();
-    let mut o = String::new();
-    let n = v.len();
-    let hats = !matches!(s, Style::Tone | Style::ToneVni | Style::Bare);
-    let vni = matches!(s, Style::Vni | Style::ToneVni);
-    let tk = |t: u8| {
-        if t == 0 {
-            None
+    let vni = matches!(style, Style::Vni | Style::ToneVni);
+    let hats = !matches!(style, Style::Tone | Style::ToneVni | Style::Bare);
+    let tone_key = match tone {
+        0 => None,
+        t if vni => Some((b'0' + t) as char),
+        t => Some([' ', 's', 'f', 'r', 'x', 'j'][t as usize]),
+    };
+
+    let letters: Vec<char> = base.chars().collect();
+    let caps: Vec<bool> = word.chars().map(|c| c.is_uppercase()).collect();
+    let toned = tone_pos(&letters, false);
+    let mut out = String::new();
+    for (i, &c) in letters.iter().enumerate() {
+        // ươ chỉ cần một phím móc, nằm sau ơ
+        let first_of_pair = c == 'ư' && letters.get(i + 1) == Some(&'ơ');
+        let typed = if style == Style::Dw && c == 'ư' {
+            [Some('w'), None]
         } else {
-            Some(if vni {
-                (b'0' + t) as char
-            } else {
-                [' ', 's', 'f', 'r', 'x', 'j'][t as usize]
-            })
-        }
-    };
-    let p = tone_pos(&v, false);
-    let up: Vec<bool> = w.chars().map(|c| c.is_uppercase()).collect();
-    for i in 0..n {
-        let c = v[i];
-        let q = plain(c);
-        let mut push = |k: char| {
-            if up.get(i).copied().unwrap_or(false) {
-                o.extend(k.to_uppercase())
-            } else {
-                o.push(k)
-            }
+            let mark = mark_key(c, vni).filter(|_| hats && !first_of_pair);
+            [Some(plain(c)), mark]
         };
-        let pair = c == 'ư' && i + 1 < n && v[i + 1] == 'ơ';
-        if s == Style::Dw && c == 'ư' && hats {
-            push('w');
-        } else {
-            push(q);
-            if hats && !pair {
-                let k = match (c, vni) {
-                    ('â' | 'ê' | 'ô', false) => Some(q),
-                    ('â' | 'ê' | 'ô', true) => Some('6'),
-                    ('ă', true) => Some('8'),
-                    ('ơ' | 'ư', true) => Some('7'),
-                    ('ă' | 'ơ' | 'ư', false) => Some('w'),
-                    ('đ', false) => Some('d'),
-                    ('đ', true) => Some('9'),
-                    _ => None,
-                };
-                if let Some(k) = k {
-                    push(k);
-                }
+        for key in typed.into_iter().flatten() {
+            if caps.get(i) == Some(&true) {
+                out.extend(key.to_uppercase());
+            } else {
+                out.push(key);
             }
         }
-        if s == Style::TelexInline && Some(i) == p {
-            if let Some(k) = tk(t) {
-                o.push(k);
-            }
+        if style == Style::TelexInline && Some(i) == toned {
+            out.extend(tone_key);
         }
     }
-    if !matches!(s, Style::TelexInline | Style::Bare) {
-        if let Some(k) = tk(t) {
-            o.push(k);
-        }
+    if !matches!(style, Style::TelexInline | Style::Bare) {
+        out.extend(tone_key);
     }
-    o
+    out
 }
-/// Telex hoặc VNI theo luật cũ, làm từng phím một, cho bỏ dấu tự do. check: kết quả không phải âm tiết thì trả lại phím thô
-pub fn classic(raw: &str, vni: bool, check: bool, r: &Rules) -> String {
-    let mut b: Vec<char> = vec![];
-    let mut tone = 0u8;
-    let mut stop = false;
-    let mut hit = false;
-    for c in raw.to_lowercase().chars() {
-        if stop {
-            b.push(c);
+
+/// Chữ mà phím dấu mũ, móc, trăng hay gạch đổi ra. None: phím này không đổi được chữ đó
+fn classic_mark(key: char, vni: bool, letter: char) -> Option<char> {
+    Some(match (key, vni, letter) {
+        ('a', false, 'a') | ('6', true, 'a') => 'â',
+        ('e', false, 'e') | ('6', true, 'e') => 'ê',
+        ('o', false, 'o') | ('6', true, 'o') => 'ô',
+        ('w', false, 'a') | ('8', true, 'a') => 'ă',
+        ('w', false, 'o') | ('7', true, 'o') => 'ơ',
+        ('w', false, 'u') | ('7', true, 'u') => 'ư',
+        ('d', false, 'd') | ('9', true, 'd') => 'đ',
+        _ => return None,
+    })
+}
+
+/// Telex hoặc VNI theo luật cũ, làm từng phím một, cho bỏ dấu tự do.
+/// check: kết quả không phải âm tiết thì trả lại phím thô
+pub fn classic(raw: &str, vni: bool, check: bool, rules: &Rules) -> String {
+    let tone_keys = if vni { "012345" } else { "zsfrxj" };
+    let mut base: Vec<char> = vec![];
+    let mut tone = 0;
+    let mut changed = false;
+    let low = raw.to_lowercase();
+    let mut keys = low.chars();
+    for key in keys.by_ref() {
+        let has_vowel = base.iter().any(|c| is_vowel(*c));
+        if let Some(t) = tone_keys.find(key).filter(|_| has_vowel) {
+            // gõ lại đúng phím thanh là huỷ dấu, phần còn lại của từ để nguyên
+            if t == tone && t > 0 {
+                tone = 0;
+                base.push(key);
+                break;
+            }
+            if t == 0 && tone == 0 {
+                base.push(key);
+            } else {
+                tone = t;
+                changed = true;
+            }
             continue;
         }
-        let vow = b.iter().any(|c| is_vowel(*c));
-        let t = if vni {
-            "012345".find(c)
+        let marked = (0..base.len())
+            .rev()
+            .find_map(|i| Some((i, classic_mark(key, vni, base[i])?)));
+        if let Some((i, letter)) = marked {
+            base[i] = letter;
+            // uo thành ươ dù móc rơi vào chữ nào
+            if letter == 'ơ' && i > 0 && base[i - 1] == 'u' {
+                base[i - 1] = 'ư';
+            }
+            if letter == 'ư' && base.get(i + 1) == Some(&'o') {
+                base[i + 1] = 'ơ';
+            }
+            changed = true;
+        } else if key == 'w' && !vni && !has_vowel {
+            base.push('ư');
+            changed = true;
         } else {
-            "zsfrxj".find(c)
-        }
-        .map(|x| x as u8);
-        if let Some(t) = t {
-            if vow {
-                if t == tone && t > 0 {
-                    tone = 0;
-                    b.push(c);
-                    stop = true;
-                } else if t == 0 && tone == 0 {
-                    b.push(c);
-                } else {
-                    tone = t;
-                    hit = true;
-                }
-                continue;
-            }
-        }
-        let find = |b: &Vec<char>, f: &dyn Fn(char) -> Option<char>| {
-            (0..b.len()).rev().find_map(|i| f(b[i]).map(|m| (i, m)))
-        };
-        let h: Option<Box<dyn Fn(char) -> Option<char>>> = match (c, vni) {
-            ('a' | 'e' | 'o', false) => Some(Box::new(move |x| {
-                if x == c {
-                    Some(match c {
-                        'a' => 'â',
-                        'e' => 'ê',
-                        _ => 'ô',
-                    })
-                } else {
-                    None
-                }
-            })),
-            ('6', true) => Some(Box::new(|x| match x {
-                'a' => Some('â'),
-                'e' => Some('ê'),
-                'o' => Some('ô'),
-                _ => None,
-            })),
-            ('w', false) => Some(Box::new(|x| match x {
-                'a' => Some('ă'),
-                'o' => Some('ơ'),
-                'u' => Some('ư'),
-                _ => None,
-            })),
-            ('7', true) => Some(Box::new(|x| match x {
-                'o' => Some('ơ'),
-                'u' => Some('ư'),
-                _ => None,
-            })),
-            ('8', true) => Some(Box::new(|x| if x == 'a' { Some('ă') } else { None })),
-            ('d', false) | ('9', true) => {
-                Some(Box::new(|x| if x == 'd' { Some('đ') } else { None }))
-            }
-            _ => None,
-        };
-        let mut done = false;
-        if let Some(f) = h {
-            if let Some((i, m)) = find(&b, &*f) {
-                b[i] = m;
-                if matches!(c, 'w' | '7') && m == 'ơ' && i > 0 && b[i - 1] == 'u' {
-                    b[i - 1] = 'ư';
-                }
-                if matches!(c, 'w' | '7') && m == 'ư' && i + 1 < b.len() && b[i + 1] == 'o' {
-                    b[i + 1] = 'ơ';
-                }
-                done = true;
-            } else if c == 'w' && !vow {
-                b.push('ư');
-                done = true;
-            }
-        }
-        if done {
-            hit = true;
-        } else {
-            b.push(c);
+            base.push(key);
         }
     }
-    if !hit {
+    base.extend(keys);
+    if !changed {
         return raw.to_string();
     }
-    let s: String = b.iter().collect();
-    if check && r.level(&s, tone) == 0 {
+    let base: String = base.into_iter().collect();
+    if check && rules.level(&base, tone as u8) == 0 {
         return raw.to_string();
     }
-    let t = compose(&s, tone, false);
-    if raw.starts_with(|c: char| c.is_uppercase()) {
-        let mut c = t.chars();
-        c.next().map_or(String::new(), |f| {
-            f.to_uppercase().collect::<String>() + c.as_str()
-        })
+    let text = compose(&base, tone as u8, false);
+    if raw.starts_with(char::is_uppercase) {
+        capitalize(&text)
     } else {
-        t
+        text
     }
+}
+
+/// Gõ cả câu như lúc dùng thật: mỗi lần có một từ mới thì giải mã lại window từ trước đó,
+/// từ cũ hơn thì khoá. Trả về từng từ đã khoá, kèm chữ hiện ra ngay lúc vừa gõ xong từ đó
+pub fn type_sentence(
+    engine: &mut Engine,
+    words: &[String],
+    window: usize,
+    learn: bool,
+) -> Vec<(Token, String)> {
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let mut context = Context::default();
+    let mut first_guess: Vec<String> = vec![];
+    let mut done: Vec<Token> = vec![];
+    for i in 0..words.len() {
+        let pending = engine.decode(&words[done.len()..=i], &[], context);
+        first_guess.push(pending[pending.len() - 1].text.clone());
+        let settled = if i + 1 == words.len() {
+            pending.len()
+        } else {
+            (pending.len() > window) as usize
+        };
+        for token in pending.into_iter().take(settled) {
+            context = engine.push(context, &token);
+            if learn {
+                engine.learn(&token);
+            }
+            done.push(token);
+        }
+    }
+    done.into_iter().zip(first_guess).collect()
 }

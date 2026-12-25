@@ -183,7 +183,8 @@ fn english_does_not_flicker() {
     }
 }
 
-/// Đã gõ thanh và ra một từ có nghĩa thì giữ đúng như phím. Chỉ thêm dấu mũ khi từ phía trước cho biết rõ
+/// Đã gõ thanh và ra một từ có nghĩa thì giữ đúng như phím. Chỉ thêm dấu mũ khi từ phía trước cho
+/// biết rõ
 #[test]
 fn typed_tone_is_kept_as_typed() {
     let mut e = engine();
@@ -236,7 +237,8 @@ fn cursor_inside_text() {
     assert_eq!((text(&t).as_str(), t.pos), ("được roi", 2));
 }
 
-/// Bộ gõ hệ thống: ghép các lần xoá và chèn phải ra đúng chữ, và phần đã giao cho ứng dụng không bị sửa
+/// Bộ gõ hệ thống: ghép các lần xoá và chèn phải ra đúng chữ, và phần đã giao cho ứng dụng không bị
+/// sửa
 #[test]
 fn edits_rebuild_the_same_text() {
     let mut e = engine();
@@ -318,7 +320,8 @@ fn unknown_text_is_left_alone() {
     assert_eq!(t.edit_switch(&mut e), None);
 }
 
-/// Các ca cố ý làm khó. Năm ca còn sai được ghi tên ở đây, không che. Sửa được ca nào thì bỏ khỏi danh sách.
+/// Các ca cố ý làm khó. Năm ca còn sai được ghi tên ở đây, không che. Sửa được ca nào thì bỏ khỏi
+/// danh sách.
 #[test]
 fn hard_cases() {
     const KNOWN: [&str; 5] = [
@@ -519,8 +522,9 @@ fn max_or_ma() {
     }
 }
 
-/// Từ Anh trùng phím với một chữ Việt chỉ đi với vài từ quen (docs và dóc, best và bét): đứng cạnh từ lạ thì giữ từ Anh,
-/// đứng cạnh từ quen thì phải ra chữ Việt. Từ đầu câu được sửa lại khi gõ xong từ sau
+/// Từ Anh trùng phím với một chữ Việt chỉ đi với vài từ quen (docs và dóc, best và bét): đứng cạnh
+/// từ lạ thì giữ từ Anh, đứng cạnh từ quen thì phải ra chữ Việt. Từ đầu câu được sửa lại khi gõ
+/// xong từ sau
 #[test]
 fn english_words_inside_vietnamese() {
     const ENGLISH: [&str; 13] = [

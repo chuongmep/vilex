@@ -1,430 +1,511 @@
-//! Huấn luyện mô hình: đếm bộ ba âm tiết từ văn bản, tỉa theo lượng thông tin, ghi tệp nhị phân gọn.
-//! Chạy: train <thư mục dữ liệu> <tệp ra> <số bigram> <số trigram> <trọng số lời nói> [bỏ phần cuối wiki để thử]
+//! Huấn luyện mô hình: đếm bộ ba âm tiết từ văn bản, tỉa theo lượng thông tin, ghi tệp nhị phân
+//! gọn.
+//! Chạy: train <thư mục dữ liệu> <tệp ra> <số bigram> <số trigram> <trọng số lời nói>
 use std::collections::HashMap;
 use std::fs;
-use vilex_core::syl::*;
+use vilex_core::model::{hash, pair_key, triple_key};
+use vilex_core::syl::{parse, Rules};
 
-const DIG: [&str; 11] = [
+const DIGITS: [&str; 11] = [
     "không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín", "mốt",
 ];
+/// Số từ nước ngoài hay gặp nhất được đưa vào từ vựng
+const MAX_FOREIGN: usize = 6000;
+const SORT_THREADS: usize = 4;
+/// Âm tiết vào từ vựng khi gặp ít nhất chừng này lần trong văn bản, hoặc trong phụ đề
+const MIN_COUNT: f32 = 12.0;
+const MIN_SUBTITLE_COUNT: f64 = 40.0;
+/// Hệ số lùi khi tính một cụm giúp được bao nhiêu so với cụm ngắn hơn
+const BACKOFF: f64 = 0.4;
+/// Bảng băm đầy chừng này phần
+const TABLE_LOAD: f64 = 0.88;
+/// Tránh ln(0) cho từ chưa gặp
+const FLOOR: f64 = 1e-9;
 
-fn sort_count(mut v: Vec<u64>) -> Vec<(u64, u32)> {
-    let n = v.len();
-    let k = 4;
-    let sz = n.div_ceil(k).max(1);
-    std::thread::scope(|s| {
-        for c in v.chunks_mut(sz) {
-            s.spawn(move || c.sort_unstable());
+/// Khoá của cụm và số lần gặp, đã xếp theo khoá
+type Counts = Vec<(u64, f32)>;
+
+/// Cụm đáng giữ
+struct Gram {
+    /// giúp đoán tốt hơn bao nhiêu
+    gain: f64,
+    key: u64,
+    cost: u8,
+}
+
+// ---- đếm
+
+fn sort_and_count(mut keys: Vec<u64>) -> Vec<(u64, u32)> {
+    let size = keys.len().div_ceil(SORT_THREADS).max(1);
+    std::thread::scope(|scope| {
+        for chunk in keys.chunks_mut(size) {
+            scope.spawn(move || chunk.sort_unstable());
         }
     });
-    let parts: Vec<&[u64]> = v.chunks(sz).collect();
-    let mut at = vec![0usize; parts.len()];
-    let mut o: Vec<(u64, u32)> = vec![];
-    loop {
-        let mut m = u64::MAX;
-        for (i, p) in parts.iter().enumerate() {
-            if at[i] < p.len() {
-                m = m.min(p[at[i]]);
-            }
+    // trộn các phần đã xếp
+    let mut parts: Vec<&[u64]> = keys.chunks(size).collect();
+    let mut counts = vec![];
+    while let Some(key) = parts.iter().filter_map(|p| p.first()).min().copied() {
+        let mut count = 0;
+        for part in &mut parts {
+            let same = part.iter().take_while(|k| **k == key).count();
+            *part = &part[same..];
+            count += same as u32;
         }
-        if m == u64::MAX {
-            break;
-        }
-        let mut c = 0;
-        for (i, p) in parts.iter().enumerate() {
-            while at[i] < p.len() && p[at[i]] == m {
-                at[i] += 1;
-                c += 1;
-            }
-        }
-        o.push((m, c));
+        counts.push((key, count));
     }
-    o
+    counts
 }
-fn merge(ls: Vec<(Vec<(u64, u32)>, f32)>) -> Vec<(u64, f32)> {
-    let mut at = vec![0usize; ls.len()];
-    let mut o = vec![];
-    loop {
-        let mut m = u64::MAX;
-        for (i, p) in ls.iter().enumerate() {
-            if at[i] < p.0.len() {
-                m = m.min(p.0[at[i]].0);
+
+/// Cộng hai bảng đếm, bảng thứ hai nhân với weight
+fn merge(first: &[(u64, u32)], second: &[(u64, u32)], weight: f32) -> Counts {
+    let mut parts = [(first, 1.0), (second, weight)];
+    let mut merged = vec![];
+    while let Some(key) = parts
+        .iter()
+        .filter_map(|(p, _)| p.first())
+        .map(|x| x.0)
+        .min()
+    {
+        let mut count = 0.0;
+        for (part, weight) in &mut parts {
+            if let Some((first, rest)) = part.split_first().filter(|(first, _)| first.0 == key) {
+                count += first.1 as f32 * *weight;
+                *part = rest;
             }
         }
-        if m == u64::MAX {
-            return o;
+        merged.push((key, count));
+    }
+    merged
+}
+
+/// Âm tiết hợp luật dưới dạng chữ chưa có thanh rồi tới số thanh: đươc5
+fn canonical(rules: &Rules, word: &str) -> Option<String> {
+    let (base, tone) = parse(word)?;
+    (rules.level(&base, tone) > 0).then(|| format!("{base}{tone}"))
+}
+
+/// Cắt văn bản thành các đoạn rồi đưa từng đoạn cho f.
+/// Với wiki thì bỏ các dãy chữ số đọc thành lời của viwik18
+fn for_each_segment<'a>(text: &'a str, wiki: bool, f: &mut dyn FnMut(&[&'a str])) {
+    for part in text.split(if wiki { "  " } else { "\n" }) {
+        let words: Vec<&str> = part.split_whitespace().collect();
+        if wiki {
+            without_spoken_numbers(&words, f);
+        } else {
+            let not_a_word = |w: &&str| !w.chars().all(char::is_alphabetic);
+            words
+                .split(not_a_word)
+                .filter(|s| !s.is_empty())
+                .for_each(&mut *f);
         }
-        let mut c = 0.0;
-        for (i, p) in ls.iter().enumerate() {
-            if at[i] < p.0.len() && p.0[at[i]].0 == m {
-                c += p.0[at[i]].1 as f32 * p.1;
-                at[i] += 1;
+    }
+}
+
+fn without_spoken_numbers<'a>(words: &[&'a str], f: &mut dyn FnMut(&[&'a str])) {
+    let (mut start, mut i) = (0, 0);
+    while i < words.len() {
+        let digits = words[i..].iter().take_while(|w| DIGITS.contains(w)).count();
+        if digits >= 2 {
+            if i > start {
+                f(&words[start..i]);
+            }
+            start = i + digits;
+        }
+        i += digits.max(1);
+    }
+    if start < words.len() {
+        f(&words[start..]);
+    }
+}
+
+fn count_words(text: &str, wiki: bool) -> HashMap<String, u32> {
+    let mut counts: HashMap<String, u32> = HashMap::new();
+    for_each_segment(text, wiki, &mut |segment| {
+        for word in segment {
+            match counts.get_mut(*word) {
+                Some(count) => *count += 1,
+                None => {
+                    counts.insert(word.to_string(), 1);
+                }
             }
         }
-        o.push((m, c));
+    });
+    counts
+}
+
+/// Khoá của mọi từ đơn, cặp và bộ ba trong văn bản
+fn collect_grams(text: &str, wiki: bool, ids: &HashMap<&str, u16>) -> [Vec<u64>; 3] {
+    let [mut singles, mut pairs, mut triples] = [vec![], vec![], vec![]];
+    for_each_segment(text, wiki, &mut |segment| {
+        // 1 là dấu mở câu
+        let (mut a, mut b) = (1u64, 1u64);
+        for word in segment {
+            let c = ids.get(*word).copied().unwrap_or(0) as u64;
+            singles.push(c);
+            pairs.push(b << 16 | c);
+            triples.push(a << 32 | b << 16 | c);
+            (a, b) = (b, c);
+        }
+    });
+    [singles, pairs, triples]
+}
+
+/// Chạy f trên từng văn bản, mỗi văn bản một luồng
+fn in_parallel<T: Send>(texts: &[String], f: impl Fn(&str) -> T + Sync) -> Vec<T> {
+    std::thread::scope(|scope| {
+        let f = &f;
+        let threads: Vec<_> = texts.iter().map(|t| scope.spawn(move || f(t))).collect();
+        threads.into_iter().map(|t| t.join().unwrap()).collect()
+    })
+}
+
+// ---- dữ liệu vào
+
+struct Sources {
+    wiki: Vec<String>,
+    /// lời nói, không bắt buộc
+    talk: String,
+    subtitles: Frequencies,
+    wordfreq: Frequencies,
+    english: Vec<(String, f64)>,
+}
+
+/// Tần suất của các âm tiết hợp luật
+struct Frequencies {
+    counts: HashMap<String, f64>,
+    total: f64,
+}
+
+impl Frequencies {
+    fn new(lines: impl Iterator<Item = (String, f64)>, rules: &Rules) -> Frequencies {
+        let mut counts: HashMap<String, f64> = HashMap::new();
+        let mut total = 0.0;
+        for (word, count) in lines {
+            if let Some(name) = canonical(rules, &word) {
+                *counts.entry(name).or_default() += count;
+                total += count;
+            }
+        }
+        Frequencies { counts, total }
+    }
+
+    fn share(&self, name: &str) -> f64 {
+        self.counts.get(name).copied().unwrap_or(0.0) / self.total
     }
 }
-fn canon(r: &Rules, w: &str) -> Option<String> {
-    let (b, t) = parse(w)?;
-    if r.level(&b, t) > 0 {
-        Some(format!("{b}{t}"))
-    } else {
-        None
+
+/// Mỗi dòng là một từ, dấu ngăn, rồi một số
+fn read_table(path: &str, separator: char) -> Vec<(String, f64)> {
+    let text = fs::read_to_string(path).unwrap();
+    text.lines()
+        .map(|line| {
+            let (word, count) = line.rsplit_once(separator).unwrap();
+            (word.to_string(), count.parse().unwrap())
+        })
+        .collect()
+}
+
+impl Sources {
+    fn read(dir: &str, rules: &Rules) -> Sources {
+        let entries = fs::read_dir(format!("{dir}/wiki")).unwrap();
+        let mut paths: Vec<_> = entries.map(|x| x.unwrap().path()).collect();
+        paths.sort();
+        let read = |path| String::from_utf8_lossy(&fs::read(path).unwrap()).into_owned();
+        let subtitles = read_table(&format!("{dir}/vi_sub.txt"), ' ').into_iter();
+        let wordfreq = read_table(&format!("{dir}/vi_wf.txt"), '\t').into_iter();
+        Sources {
+            wiki: paths.iter().map(read).collect(),
+            talk: fs::read_to_string(format!("{dir}/talk.txt")).unwrap_or_default(),
+            subtitles: Frequencies::new(subtitles.map(|(w, c)| (w.to_lowercase(), c)), rules),
+            wordfreq: Frequencies::new(wordfreq, rules),
+            english: read_table(&format!("{dir}/en_wf.txt"), '\t'),
+        }
     }
 }
-/// cắt thành các đoạn, bỏ dãy chữ số đọc thành lời của viwik18
-fn segs<'a>(t: &'a str, wiki: bool, f: &mut dyn FnMut(&[&'a str])) {
-    for s in t.split(if wiki { "  " } else { "\n" }) {
-        let w: Vec<&str> = s
-            .split(|c: char| c.is_whitespace())
-            .filter(|x| !x.is_empty())
+
+// ---- từ vựng
+
+struct Vocabulary {
+    /// hai chỗ đầu dành cho từ lạ và dấu mở câu, rồi tới âm tiết, rồi từ nước ngoài
+    names: Vec<String>,
+    syllable_count: usize,
+}
+
+impl Vocabulary {
+    fn build(totals: &HashMap<String, f32>, sources: &Sources, rules: &Rules) -> Vocabulary {
+        let mut syllables: HashMap<String, f32> = HashMap::new();
+        let mut foreign: Vec<(&String, f32)> = vec![];
+        for (word, count) in totals {
+            if let Some(name) = canonical(rules, word) {
+                *syllables.entry(name).or_default() += count;
+            } else if word.len() > 2 && word.bytes().all(|b| b.is_ascii_lowercase()) {
+                foreign.push((word, *count));
+            }
+        }
+        let subtitles = &sources.subtitles.counts;
+        let mut known: Vec<String> = syllables
+            .into_iter()
+            .filter(|(name, count)| {
+                *count >= MIN_COUNT
+                    || subtitles
+                        .get(name)
+                        .is_some_and(|c| *c >= MIN_SUBTITLE_COUNT)
+                    || sources.wordfreq.counts.contains_key(name)
+            })
+            .map(|(name, _)| name)
             .collect();
-        if !wiki {
-            for q in w.split(|x| !x.chars().all(|c| c.is_alphabetic())) {
-                if !q.is_empty() {
-                    f(q);
-                }
-            }
-            continue;
-        }
-        let mut i = 0;
-        let mut a = 0;
-        while i < w.len() {
-            if DIG.contains(&w[i]) {
-                let mut j = i;
-                while j < w.len() && DIG.contains(&w[j]) {
-                    j += 1;
-                }
-                if j - i >= 2 {
-                    if i > a {
-                        f(&w[a..i]);
-                    }
-                    a = j;
-                }
-                i = j;
-            } else {
-                i += 1;
-            }
-        }
-        if a < w.len() {
-            f(&w[a..]);
+        known.sort();
+        // cùng số lần gặp thì xếp theo chữ, để chạy lại ra đúng một tệp
+        foreign.sort_by(|x, y| y.1.total_cmp(&x.1).then_with(|| x.0.cmp(y.0)));
+        foreign.truncate(MAX_FOREIGN);
+        eprintln!("am tiet {} tu ngoai {}", known.len(), foreign.len());
+
+        let syllable_count = known.len();
+        let mut names = vec!["<f>".to_string(), "<s>".to_string()];
+        names.extend(known);
+        names.extend(foreign.into_iter().map(|(word, _)| word.clone()));
+        Vocabulary {
+            names,
+            syllable_count,
         }
     }
-}
-fn put_table(out: &mut Vec<u8>, items: &[(u64, u8)]) {
-    let m = (items.len() as f64 / 0.88) as usize + 1;
-    let mut fp = vec![0u16; m];
-    let mut c = vec![0u8; m];
-    for &(k, q) in items {
-        let h = vilex_core::model::mix(k);
-        let mut i = ((h >> 20) % m as u64) as usize;
-        let f = (h as u16) | 1;
-        while fp[i] != 0 {
-            i = (i + 1) % m;
-        }
-        fp[i] = f;
-        c[i] = q;
+
+    /// Số hiệu của từng từ có trong văn bản
+    fn ids<'a>(
+        &self,
+        words: impl Iterator<Item = &'a String>,
+        rules: &Rules,
+    ) -> HashMap<&'a str, u16> {
+        let names: HashMap<&str, u16> = self
+            .names
+            .iter()
+            .enumerate()
+            .map(|(i, name)| (name.as_str(), i as u16))
+            .collect();
+        words
+            .map(|word| {
+                let syllable = canonical(rules, word).and_then(|name| names.get(name.as_str()));
+                let foreign = || names.get(word.as_str()).filter(|_| word.is_ascii());
+                let id = syllable.or_else(foreign).copied().unwrap_or(0);
+                (word.as_str(), id)
+            })
+            .collect()
     }
-    let mut b = vec![];
-    for x in fp {
-        b.extend(x.to_le_bytes());
+
+    /// Xác suất từng từ. Âm tiết thì trộn wiki kèm lời nói, phụ đề và wordfreq
+    fn probabilities(&self, singles: &Counts, sources: &Sources) -> Vec<f64> {
+        let total: f64 = singles.iter().map(|x| x.1 as f64).sum();
+        let counts: HashMap<u64, f64> = singles.iter().map(|x| (x.0, x.1 as f64)).collect();
+        self.names
+            .iter()
+            .enumerate()
+            .map(|(i, name)| {
+                let share = counts.get(&(i as u64)).copied().unwrap_or(0.0) / total;
+                if i < 2 + self.syllable_count {
+                    0.3 * share
+                        + 0.45 * sources.subtitles.share(name)
+                        + 0.25 * sources.wordfreq.share(name)
+                        + FLOOR
+                } else {
+                    share + FLOOR
+                }
+            })
+            .collect()
     }
-    b.extend(c);
-    sec(out, &(m as u32).to_le_bytes());
-    sec(out, &b);
 }
-fn sec(o: &mut Vec<u8>, b: &[u8]) {
-    o.extend((b.len() as u32).to_le_bytes());
-    o.extend(b);
+
+// ---- tỉa
+
+/// Giữ những cụm giúp nhiều nhất
+fn keep_best(mut grams: Vec<Gram>, max: usize) -> Vec<Gram> {
+    grams.sort_by(|x, y| y.gain.total_cmp(&x.gain));
+    grams.truncate(max);
+    grams
 }
-fn q(p: f64) -> u8 {
+
+/// Cụm này đoán tốt hơn cụm ngắn hơn bao nhiêu. None: không giúp gì
+fn gram(key: u64, count: f64, context_total: f64, shorter: f64) -> Option<Gram> {
+    let p = count / context_total;
+    let gain = count * (p.ln() - (BACKOFF * shorter).ln());
+    (gain > 0.0).then(|| Gram {
+        gain,
+        key,
+        cost: quantize(p),
+    })
+}
+
+/// Tổng số lần gặp của từng phần đứng trước
+fn context_totals(counts: &Counts) -> HashMap<u64, f64> {
+    let mut totals: HashMap<u64, f64> = HashMap::new();
+    for (key, count) in counts {
+        *totals.entry(key >> 16).or_default() += *count as f64;
+    }
+    totals
+}
+
+fn prune_pairs(counts: &Counts, singles: &[f64], max: usize) -> Vec<Gram> {
+    let totals = context_totals(counts);
+    let grams = counts
+        .iter()
+        .filter(|(_, count)| *count >= 2.0)
+        .filter_map(|(key, count)| {
+            let word = (key & 0xffff) as usize;
+            gram(*key, *count as f64, totals[&(key >> 16)], singles[word])
+        });
+    keep_best(grams.collect(), max)
+}
+
+fn prune_triples(counts: &Counts, pairs: &[Gram], singles: &[f64], max: usize) -> Vec<Gram> {
+    let totals = context_totals(counts);
+    // xác suất đúng như lúc đọc lại từ tệp
+    let pairs: HashMap<u64, f32> = pairs
+        .iter()
+        .map(|g| (g.key, (-(g.cost as f32) / 12.0).exp()))
+        .collect();
+    let grams = counts
+        .iter()
+        .filter(|(_, count)| *count >= 3.0)
+        .filter_map(|(key, count)| {
+            let word = (key & 0xffff) as usize;
+            let pair = pairs.get(&(key & 0xffff_ffff));
+            let shorter = pair.map_or(BACKOFF * singles[word], |p| *p as f64);
+            gram(*key, *count as f64, totals[&(key >> 16)], shorter)
+        });
+    keep_best(grams.collect(), max)
+}
+
+// ---- ghi tệp. Định dạng khớp với model.rs
+
+/// Chi phí -ln(p) thành một byte
+fn quantize(p: f64) -> u8 {
     (-(p.ln()) * 12.0).round().clamp(0.0, 255.0) as u8
 }
 
+/// Các phần của tệp mô hình, mỗi phần có 4 byte độ dài đứng trước
+#[derive(Default)]
+struct Output(Vec<u8>);
+
+impl Output {
+    fn section(&mut self, data: &[u8]) {
+        self.0.extend((data.len() as u32).to_le_bytes());
+        self.0.extend(data);
+    }
+
+    fn number(&mut self, n: usize) {
+        self.section(&(n as u32).to_le_bytes());
+    }
+
+    fn lines<'a>(&mut self, lines: impl Iterator<Item = &'a str>) {
+        self.section(lines.collect::<Vec<_>>().join("\n").as_bytes());
+    }
+
+    /// Bảng băm dò tuyến tính: size dấu vân tay 16 bit, rồi tới size chi phí
+    fn table(&mut self, items: impl ExactSizeIterator<Item = (u64, u8)>) {
+        let size = (items.len() as f64 / TABLE_LOAD) as usize + 1;
+        let mut fingerprints = vec![0u16; size];
+        let mut costs = vec![0u8; size];
+        for (key, cost) in items {
+            let h = hash(key);
+            let mut i = ((h >> 20) % size as u64) as usize;
+            while fingerprints[i] != 0 {
+                i = (i + 1) % size;
+            }
+            fingerprints[i] = (h as u16) | 1;
+            costs[i] = cost;
+        }
+        let mut data: Vec<u8> = fingerprints.iter().flat_map(|f| f.to_le_bytes()).collect();
+        data.extend(costs);
+        self.number(size);
+        self.section(&data);
+    }
+}
+
+/// Chi phí của từng bộ ba chữ cái, để chấm từ Anh lạ
+fn letter_costs(english: &[(String, f64)]) -> Vec<u8> {
+    let mut weights = vec![0.02f64; 27 * 27 * 27];
+    for (word, p) in english {
+        let (mut a, mut b) = (0, 0);
+        let codes = word.bytes().map(|c| (c - b'a' + 1) as usize);
+        for c in codes.chain([0]) {
+            weights[(a * 27 + b) * 27 + c] += p.powf(0.35) * 100.0;
+            (a, b) = (b, c);
+        }
+    }
+    let mut costs = vec![];
+    for row in weights.chunks(27) {
+        let sum: f64 = row.iter().sum();
+        costs.extend(
+            row.iter()
+                .map(|x| (-(x / sum).ln() * 24.0).round().clamp(0.0, 255.0) as u8),
+        );
+    }
+    costs
+}
+
 fn main() {
-    let a: Vec<String> = std::env::args().collect();
-    let d = &a[1];
-    let (n2, n3, tw): (usize, usize, f32) = (
-        a[3].parse().unwrap(),
-        a[4].parse().unwrap(),
-        a[5].parse().unwrap(),
-    );
-    let r = Rules::new();
-    let mut fs_: Vec<_> = fs::read_dir(format!("{d}/wiki"))
-        .unwrap()
-        .map(|x| x.unwrap().path())
-        .collect();
-    fs_.sort();
-    let wiki: Vec<String> = fs_
-        .iter()
-        .map(|p| String::from_utf8_lossy(&fs::read(p).unwrap()).into_owned())
-        .collect();
-    let ted = fs::read_to_string(format!("{d}/talk.txt")).unwrap_or_default();
-    // từ vựng
-    let cnt = |t: &str, w: bool| {
-        let mut m: HashMap<String, u32> = HashMap::new();
-        segs(t, w, &mut |s| {
-            for x in s {
-                if let Some(c) = m.get_mut(*x) {
-                    *c += 1
-                } else {
-                    m.insert(x.to_string(), 1);
-                }
-            }
-        });
-        m
-    };
-    let maps: Vec<HashMap<String, u32>> = std::thread::scope(|s| {
-        let hs: Vec<_> = wiki.iter().map(|t| s.spawn(move || cnt(t, true))).collect();
-        hs.into_iter().map(|h| h.join().unwrap()).collect()
+    let args: Vec<String> = std::env::args().collect();
+    let max_pairs: usize = args[3].parse().unwrap();
+    let max_triples: usize = args[4].parse().unwrap();
+    let talk_weight: f32 = args[5].parse().unwrap();
+    let rules = Rules::new();
+    let sources = Sources::read(&args[1], &rules);
+
+    let mut totals: HashMap<String, f32> = HashMap::new();
+    for counts in in_parallel(&sources.wiki, |text| count_words(text, true)) {
+        for (word, count) in counts {
+            *totals.entry(word).or_default() += count as f32;
+        }
+    }
+    for (word, count) in count_words(&sources.talk, false) {
+        *totals.entry(word).or_default() += count as f32 * talk_weight.max(1.0);
+    }
+    let vocabulary = Vocabulary::build(&totals, &sources, &rules);
+    let ids = vocabulary.ids(totals.keys(), &rules);
+
+    let mut wiki = [vec![], vec![], vec![]];
+    for grams in in_parallel(&sources.wiki, |text| collect_grams(text, true, &ids)) {
+        for (all, mut some) in wiki.iter_mut().zip(grams) {
+            all.append(&mut some);
+        }
+    }
+    let mut talk = collect_grams(&sources.talk, false, &ids);
+    let [singles, pairs, triples] = std::array::from_fn(|i| {
+        let wiki = sort_and_count(std::mem::take(&mut wiki[i]));
+        let talk = sort_and_count(std::mem::take(&mut talk[i]));
+        merge(&wiki, &talk, talk_weight)
     });
-    let mut tot: HashMap<String, f32> = HashMap::new();
-    for m in &maps {
-        for (k, v) in m {
-            *tot.entry(k.clone()).or_default() += *v as f32;
-        }
-    }
-    drop(maps);
-    for (k, v) in cnt(&ted, false) {
-        *tot.entry(k).or_default() += v as f32 * tw.max(1.0);
-    }
-    let mut sy: HashMap<String, f32> = HashMap::new();
-    let mut fo: Vec<(String, f32)> = vec![];
-    for (w, c) in &tot {
-        if let Some(k) = canon(&r, w) {
-            *sy.entry(k).or_default() += c;
-        } else if w.len() > 2 && w.bytes().all(|b| b.is_ascii_lowercase()) {
-            fo.push((w.clone(), *c));
-        }
-    }
-    // tần suất lời nói (phụ đề) và wordfreq
-    let mut sub: HashMap<String, f64> = HashMap::new();
-    let mut subt = 0.0;
-    for l in fs::read_to_string(format!("{d}/vi_sub.txt"))
-        .unwrap()
-        .lines()
-    {
-        let (w, c) = l.rsplit_once(' ').unwrap();
-        let c: f64 = c.parse().unwrap();
-        if let Some(k) = canon(&r, &w.to_lowercase()) {
-            *sub.entry(k).or_default() += c;
-            subt += c;
-        }
-    }
-    let mut wf: HashMap<String, f64> = HashMap::new();
-    let mut wft = 0.0;
-    for l in fs::read_to_string(format!("{d}/vi_wf.txt"))
-        .unwrap()
-        .lines()
-    {
-        let (w, c) = l.split_once('\t').unwrap();
-        let c: f64 = c.parse().unwrap();
-        if let Some(k) = canon(&r, w) {
-            *wf.entry(k).or_default() += c;
-            wft += c;
-        }
-    }
-    let mut voc: Vec<String> = sy
-        .iter()
-        .filter(|x| {
-            *x.1 >= 12.0 || sub.get(x.0).map_or(false, |c| *c >= 40.0) || wf.contains_key(x.0)
-        })
-        .map(|x| x.0.clone())
-        .collect();
-    voc.sort();
-    fo.sort_by(|x, y| y.1.total_cmp(&x.1));
-    fo.truncate(6000);
-    let nsy = voc.len();
-    let mut words = vec!["<f>".to_string(), "<s>".to_string()];
-    words.extend(voc);
-    words.extend(fo.iter().map(|x| x.0.clone()));
-    let id: HashMap<&str, u16> = words
-        .iter()
-        .enumerate()
-        .map(|(i, w)| (w.as_str(), i as u16))
-        .collect();
-    eprintln!("am tiet {nsy} tu ngoai {}", fo.len());
-    let mut w2: HashMap<&str, u16> = HashMap::new();
-    for w in tot.keys() {
-        let i = canon(&r, w)
-            .and_then(|k| id.get(k.as_str()).copied())
-            .or_else(|| {
-                if w.is_ascii() {
-                    id.get(w.as_str()).copied()
-                } else {
-                    None
-                }
-            })
-            .unwrap_or(0);
-        w2.insert(w, i);
-    }
-    let grams = |t: &str, w: bool| {
-        let (mut u, mut b, mut c) = (vec![], vec![], vec![]);
-        segs(t, w, &mut |s| {
-            let (mut x, mut y) = (1u64, 1u64);
-            for k in s {
-                let z = *w2.get(*k).unwrap_or(&0) as u64;
-                u.push(z);
-                b.push(y << 16 | z);
-                c.push(x << 32 | y << 16 | z);
-                x = y;
-                y = z;
-            }
-        });
-        (u, b, c)
-    };
-    #[allow(non_snake_case)]
-    let mut L: Vec<[Vec<u64>; 3]> = vec![];
-    for g in std::thread::scope(|s| {
-        let g = &grams;
-        let hs: Vec<_> = wiki.iter().map(|t| s.spawn(move || g(t, true))).collect();
-        hs.into_iter()
-            .map(|h| h.join().unwrap())
-            .collect::<Vec<_>>()
-    }) {
-        L.push([g.0, g.1, g.2]);
-    }
-    drop(wiki);
-    let t = grams(&ted, false);
-    #[allow(non_snake_case)]
-    let mut T = [t.0, t.1, t.2];
-    let mut cs: Vec<Vec<(u64, f32)>> = vec![];
-    for i in 0..3 {
-        let mut all = vec![];
-        for x in L.iter_mut() {
-            all.append(&mut std::mem::take(&mut x[i]));
-        }
-        let ws = sort_count(all);
-        let ts = sort_count(std::mem::take(&mut T[i]));
-        cs.push(merge(vec![(ws, 1.0), (ts, tw)]));
-    }
-    eprintln!("dem xong: {} {} {}", cs[0].len(), cs[1].len(), cs[2].len());
-    // xác suất đơn: trộn wiki+nói, phụ đề, wordfreq
-    let ut: f64 = cs[0].iter().map(|x| x.1 as f64).sum();
-    let uc: HashMap<u64, f64> = cs[0].iter().map(|x| (x.0, x.1 as f64)).collect();
-    let p1: Vec<f64> = words
-        .iter()
-        .enumerate()
-        .map(|(i, w)| {
-            let c = uc.get(&(i as u64)).copied().unwrap_or(0.0) / ut;
-            if i < 2 + nsy {
-                0.3 * c
-                    + 0.45 * sub.get(w).copied().unwrap_or(0.0) / subt
-                    + 0.25 * wf.get(w).copied().unwrap_or(0.0) / wft
-                    + 1e-9
-            } else {
-                c + 1e-9
-            }
-        })
-        .collect();
-    let (a2, a3) = (0.4f64, 0.4f64);
-    let mut ctx1: HashMap<u64, f64> = HashMap::new();
-    for (k, c) in &cs[1] {
-        *ctx1.entry(k >> 16).or_default() += *c as f64;
-    }
-    let mut b2: Vec<(f64, u64, u8)> = vec![];
-    let mut pm: HashMap<u64, f32> = HashMap::new();
-    for (k, c) in &cs[1] {
-        let (x, y) = (k >> 16, k & 65535);
-        if *c < 2.0 {
-            continue;
-        }
-        let p = *c as f64 / ctx1[&x];
-        let g = *c as f64 * (p.ln() - (a2 * p1[y as usize]).ln());
-        if g > 0.0 {
-            b2.push((g, *k, q(p)));
-        }
-    }
-    b2.sort_by(|x, y| y.0.total_cmp(&x.0));
-    b2.truncate(n2);
-    for x in &b2 {
-        pm.insert(x.1, (-(x.2 as f32) / 12.0).exp());
-    }
-    let mut ctx2: HashMap<u64, f64> = HashMap::new();
-    {
-        let mut i = 0;
-        let v = &cs[2];
-        while i < v.len() {
-            let c = v[i].0 >> 16;
-            let mut s = 0.0;
-            let mut j = i;
-            while j < v.len() && v[j].0 >> 16 == c {
-                s += v[j].1 as f64;
-                j += 1;
-            }
-            if s >= 3.0 {
-                ctx2.insert(c, s);
-            }
-            i = j;
-        }
-    }
-    let mut b3: Vec<(f64, u64, u8)> = vec![];
-    for (k, c) in &cs[2] {
-        if *c < 3.0 {
-            continue;
-        }
-        let (cx, z) = (k >> 16, k & 65535);
-        let y = cx & 65535;
-        let p = *c as f64 / ctx2[&cx];
-        let p2 = pm
-            .get(&(y << 16 | z))
-            .map(|x| *x as f64)
-            .unwrap_or(a2 * p1[z as usize]);
-        let g = *c as f64 * (p.ln() - (a3 * p2).ln());
-        if g > 0.0 {
-            b3.push((g, *k, q(p)));
-        }
-    }
-    b3.sort_by(|x, y| y.0.total_cmp(&x.0));
-    b3.truncate(n3);
-    eprintln!("giu {} {}", b2.len(), b3.len());
-    let mut o = vec![];
-    sec(&mut o, words.join("\n").as_bytes());
-    sec(&mut o, &(nsy as u32).to_le_bytes());
-    sec(&mut o, &p1.iter().map(|p| q(*p)).collect::<Vec<u8>>());
-    put_table(
-        &mut o,
-        &b2.iter().map(|x| (x.1 | 1 << 60, x.2)).collect::<Vec<_>>(),
+    eprintln!(
+        "dem xong: {} {} {}",
+        singles.len(),
+        pairs.len(),
+        triples.len()
     );
-    put_table(
-        &mut o,
-        &b3.iter().map(|x| (x.1 | 2 << 60, x.2)).collect::<Vec<_>>(),
-    );
+
+    let probabilities = vocabulary.probabilities(&singles, &sources);
+    let pairs = prune_pairs(&pairs, &probabilities, max_pairs);
+    let triples = prune_triples(&triples, &pairs, &probabilities, max_triples);
+    eprintln!("giu {} {}", pairs.len(), triples.len());
+
+    let costs = |p: &[f64]| p.iter().map(|p| quantize(*p)).collect::<Vec<u8>>();
+    let english = &sources.english;
+    let english_probabilities: Vec<f64> = english.iter().map(|x| x.1).collect();
+    let mut out = Output::default();
+    out.lines(vocabulary.names.iter().map(String::as_str));
+    out.number(vocabulary.syllable_count);
+    out.section(&costs(&probabilities));
+    out.table(pairs.iter().map(|g| {
+        let [a, b] = [g.key >> 16, g.key].map(|x| x as u16);
+        (pair_key(a, b), g.cost)
+    }));
+    out.table(triples.iter().map(|g| {
+        let [a, b, c] = [g.key >> 32, g.key >> 16, g.key].map(|x| x as u16);
+        (triple_key(a, b, c), g.cost)
+    }));
     // tiếng Anh: từ và tần suất, cộng bộ ba chữ cái cho từ lạ
-    let en: Vec<(String, f64)> = fs::read_to_string(format!("{d}/en_wf.txt"))
-        .unwrap()
-        .lines()
-        .map(|l| {
-            let (w, c) = l.split_once('\t').unwrap();
-            (w.to_string(), c.parse().unwrap())
-        })
-        .collect();
-    sec(
-        &mut o,
-        en.iter()
-            .map(|x| x.0.as_str())
-            .collect::<Vec<_>>()
-            .join("\n")
-            .as_bytes(),
-    );
-    sec(&mut o, &en.iter().map(|x| q(x.1)).collect::<Vec<u8>>());
-    let mut tr = vec![0.02f64; 27 * 27 * 27];
-    for (w, p) in &en {
-        let (mut x, mut y) = (0usize, 0usize);
-        for c in w.bytes().map(|c| (c - b'a' + 1) as usize).chain([0]) {
-            tr[(x * 27 + y) * 27 + c] += p.powf(0.35) * 100.0;
-            x = y;
-            y = c;
-        }
-    }
-    let mut tb = vec![];
-    for c in tr.chunks(27) {
-        let s: f64 = c.iter().sum();
-        for x in c {
-            tb.push((-(x / s).ln() * 24.0).round().clamp(0.0, 255.0) as u8);
-        }
-    }
-    sec(&mut o, &tb);
-    fs::write(&a[2], &o).unwrap();
-    eprintln!("ghi {} byte", o.len());
+    out.lines(english.iter().map(|x| x.0.as_str()));
+    out.section(&costs(&english_probabilities));
+    out.section(&letter_costs(english));
+    fs::write(&args[2], &out.0).unwrap();
+    eprintln!("ghi {} byte", out.0.len());
 }
