@@ -33,9 +33,9 @@ undo a mark | T | docss | docs | Lotus#792 | open
 undo a mark | T | texxt | text | Lotus#792 | open
 undo a mark | T | booot | boot | ngosen#959 | closed
 undo a mark | T | booots | boots | ngosen#959 | closed
-undo a mark | T | TOTOO | TOTO | gonhanh#367 | closed | fails
-undo a mark | T | SATAA | SATA | gonhanh#367 | closed | fails
-undo a mark | T | mamaa | mama | gonhanh#367 | closed | fails
+undo a mark | T | TOTOO | TOTO | gonhanh#367 | closed
+undo a mark | T | SATAA | SATA | gonhanh#367 | closed
+undo a mark | T | mamaa | mama | gonhanh#367 | closed
 undo a mark | T | ww | w | gonhanh#408 | closed | fails
 undo a mark | T | cd ~/ww/ | cd ~/w/ | gonhanh#408 | closed | fails
 
@@ -44,8 +44,8 @@ undo a mark | T | mussic | music | gonhanh#193 | closed
 undo a mark | T | conssole | console | gonhanh#131 | closed
 undo a mark | T | simss | sims | gonhanh#142 | closed
 undo a mark | T | sess | ses | gonhanh#296 | closed | fails
-undo a mark | T | momoo | momo | gonhanh#348 | closed | fails
-undo a mark | T | fomoo | fomo | gonhanh#355 | closed | fails
+undo a mark | T | momoo | momo | gonhanh#348 | closed
+undo a mark | T | fomoo | fomo | gonhanh#355 | closed
 
 # English words typed with the letters they are spelled with
 English words | T | surrounding text docs | surrounding text docs | Lotus#792 | open

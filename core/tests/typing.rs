@@ -859,3 +859,17 @@ fn vietnamese_initials() {
         ("DDL^", "DDL"),
     ]);
 }
+
+/// Pressing the last vowel once more cancels the mark it put on an earlier vowel
+#[test]
+fn cancelled_far_mark() {
+    check_words(&[
+        ("TOTOO sataa mamaa", "TOTO sata mama"),
+        ("dadaa", "dada"),
+        ("coffee employee melee", "coffee employee melee"),
+        ("quasaaa vaofoo", "quáaaa vàooo"),
+        ("khoongoo", "khoongoo"),
+        // doubled tone keys stay: Voss, Kerr
+        ("torr Voss Kerr", "torr Voss Kerr"),
+    ]);
+}
