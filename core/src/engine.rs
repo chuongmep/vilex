@@ -171,7 +171,9 @@ impl Engine {
         if LOAN.contains(&format!(" {low} ")) { o.push(lit(Lang::Vi, F, self.p.loan)); }
         // gõ đôi phím dấu để huỷ dấu: hass ra has
         if !digit && self.method != Method::Vni { for i in 2..l.len() { if l[i] == l[i - 1] && (matches!(l[i], 's' | 'f' | 'r' | 'x' | 'j' | 'w') || (matches!(l[i], 'a' | 'e' | 'o' | 'd') && l[i - 2] == l[i])) && (l[i] == 'd' || l[..i].iter().any(|c| is_vowel(*c) && *c != 'w')) && (matches!(l[i], 'a' | 'e' | 'o' | 'd') || l[..i - 1].iter().any(|c| is_vowel(*c))) { let mut t: Vec<char> = raw.chars().collect(); t.remove(i); let t: String = t.into_iter().collect(); let (c, k) = self.m.en_cost(&t.to_ascii_lowercase()); o.push(Cand { lang: Lang::En, id: F, text: t, cost: c + if k { 0.0 } else { self.p.oov } + self.p.cancel, ev: Ev::default() }); } } }
-        if body && !allup { return o; }
+        // tên viết hoa giữa từ như MacBook, iPhone, ChatGPT đứng được trong câu của cả hai thứ tiếng: không đổi thứ tiếng của câu,
+        // để bang2 MacBook vẫn là bàng MacBook
+        if body && !allup { for c in o.iter_mut().filter(|c| c.lang == Lang::En) { c.lang = Lang::Neutral; } return o; }
         let mut seen: Vec<(u16, f32, usize)> = vec![]; let rs = self.removals(&l);
         for r in &rs {
             let k: String = r.keep.iter().collect();

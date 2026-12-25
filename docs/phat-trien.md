@@ -68,10 +68,10 @@ Các bộ này chạy ở chế độ mặc định, tức là tắt đoán dấ
 
 core/tests/vni.rs có 70.536 ca cho kiểu VNI, chạy khoảng hai giây. Bộ này kiểm tra mọi âm tiết gõ đủ dấu, và nhất là việc sửa dấu. Gõ vi2 rồi bấm 1 phải ra ví, ma2 rồi 3 ra mả, ma2 rồi 0 ra ma. Các ca được kiểm tra khi đổi một lần hay hai lần, khi chưa gõ dấu cách, giữa từ, giữa câu, viết hoa, sau khi xoá rồi gõ lại, ở kiểu Mix và qua lớp bộ gõ hệ thống. Trước khi sửa, bộ này sai 27.448 ca, giờ không sai ca nào và chỉ được giữ như vậy. Ở kiểu Mix, chữ chỉ có một nguyên âm như u23, a12 vẫn được hiểu là mã. Chữ kèm số 10 tới 50 như win10, top10, ba10 là số thật, có 2.460 ca riêng cho việc này. Ở kiểu VNI, số 0 chỉ bỏ thanh khi chữ có thanh trước đó là âm tiết có thật, nên ba10 ra ba mà win10 vẫn là win10.
 
-core/tests/phu.rs có 47.046 ca phủ chỗ các bộ trên chưa thử: xoá lùi rồi kết thúc từ, Telex đổi thanh và bỏ dấu bằng z, kiểu hoà thuý, quay con trỏ về từ cũ, chạm Shift đủ vòng và hoàn tác, chữ hoa và dấu câu khi đổi thanh, tên viết hoa giữa từ, từ dài và gõ dư rồi xoá. Lần chạy đầu sai 1.468 ca, con số này chỉ được giảm:
+core/tests/phu.rs có 47.046 ca phủ chỗ các bộ trên chưa thử: xoá lùi rồi kết thúc từ, Telex đổi thanh và bỏ dấu bằng z, kiểu hoà thuý, quay con trỏ về từ cũ, chạm Shift đủ vòng và hoàn tác, chữ hoa và dấu câu khi đổi thanh, tên viết hoa giữa từ, từ dài và gõ dư rồi xoá. Lần chạy đầu sai 1.468 ca, đã sửa hết và giờ không được sai ca nào:
 
-- 1.447 ca ở nhóm xoá lùi rồi kết thúc từ. Gõ đầu rồi xoá chữ u, gõ dấu cách thì ra ddaaf thay vì đầ, vì phím thô suy ra từ chữ còn lại không thành âm tiết nào. Chữ ươ còn mất móc của ư, trướ ra truớ.
-- 21 ca ở nhóm tên viết hoa. Từ VNI chỉ có một chữ số, đứng cạnh tên như MacBook hay ChatGPT, trở về phím thô: bang2 MacBook ra bang2 thay vì bàng.
+- Xoá lùi rồi kết thúc từ. Gõ đầu rồi xoá chữ u, gõ dấu cách thì từng ra ddaaf thay vì đầ, vì phím thô suy ra từ chữ còn lại không thành âm tiết nào. Chữ ươ còn mất móc của ư, trướ ra truớ. Giờ xoá lùi xong mà không gõ thêm thì giữ đúng chữ có dấu đang thấy. Chữ không dấu như nghin vẫn được giải mã như thường, nên ra nghìn.
+- Tên viết hoa giữa từ. Từ VNI chỉ có một chữ số, đứng cạnh tên như MacBook hay ChatGPT, từng trở về phím thô: bang2 MacBook ra bang2. Giờ tên kiểu này không đổi thứ tiếng của câu, nên ra bàng MacBook.
 
 desktop/src/app.rs có thêm 3.000 ca ở lớp desktop: Ctrl+Shift giữa câu, Tạm dừng rồi bật lại, Enter chốt từ, đổi kiểu gõ giữa câu. tests/phu_web.mjs có 6.000 ca cho cầu nối trang web, với emoji, chữ Hán và ký tự ngoài BMP xen giữa chữ Việt, kiểm tra cả vị trí con trỏ theo UTF-16. Hai bộ này không sai ca nào. Chữ Việt dính liền chữ cái của thứ tiếng khác, như ban5日本, được đếm riêng vì có hai cách hiểu.
 

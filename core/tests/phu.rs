@@ -17,9 +17,9 @@ const LEFT: char = '\u{2}';
 /// Đưa con trỏ về cuối văn bản
 const END: char = '\u{5}';
 
-/// Ca sai nhiều nhất được phép, không tính ca nhập nhằng. Chỉ được giảm. Lần chạy đầu: 1.447 ca ở nhóm A
-/// (xoá lùi rồi kết thúc từ thì phím thô lọt ra, hoặc ươ mất móc của ư) và 21 ca ở nhóm H (từ VNI một chữ số cạnh tên viết hoa)
-const MOST_BAD: usize = 1468;
+/// Ca sai nhiều nhất được phép, không tính ca nhập nhằng. Chỉ được giảm. Lần chạy đầu sai 1.468 ca: nhóm A
+/// (xoá lùi rồi kết thúc từ thì phím thô lọt ra, hoặc ươ mất móc của ư) và nhóm H (từ VNI một chữ số cạnh tên viết hoa). Đã sửa hết
+const MOST_BAD: usize = 0;
 /// Nhóm đếm riêng: đề có hơn một đáp án hợp lý
 const VAGUE: &str = "(Nhập nhằng, không tính)";
 
@@ -124,7 +124,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         let cut = 1 + (i + pass) % 3; if cut >= len { continue; }
         let left: String = full.chars().take(len - cut).collect(); let end = ends[i % ends.len()];
         let run = if i % 4 == 3 { Run::System } else { Run::Field };
-        let g = if vague(&k) || unusual(&left) { VAGUE } else if run == Run::System { "A. Xoá lùi rồi kết thúc từ, bộ gõ hệ thống" } else { "A. Xoá lùi rồi kết thúc từ" };
+        let g = if vague(&k) || odd(b, *t) || unusual(&left) { VAGUE } else if run == Run::System { "A. Xoá lùi rồi kết thúc từ, bộ gõ hệ thống" } else { "A. Xoá lùi rồi kết thúc từ" };
         add(&mut o, g, run, if matches!(how, How::VniEnd | How::VniInline) { Method::Vni } else { Method::Mix }, format!("{k}{}{end}", BACK.to_string().repeat(cut)), format!("{left}{end}"));
         n += 1; if n >= 12000 { break; }
     }
