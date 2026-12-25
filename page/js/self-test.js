@@ -159,7 +159,15 @@ function renderRound(round) {
       finishRound();
       return;
     }
-    if (key === Key.BACKSPACE) typer.backspace();
+    // chữ mới thay đoạn đang chọn, phím xoá thì xoá đúng đoạn đó. Đổi từ và hoàn tác không đụng tới nó
+    const { value, selectionStart: start, selectionEnd: end } = input;
+    const replacing = start !== end && key !== Key.SWITCH && key !== Key.UNDO;
+    if (replacing) {
+      typer.saveUndo();
+      typer.setText(value.slice(0, start) + value.slice(end), start);
+    }
+    if (replacing && key === Key.BACKSPACE) typer.counts.keys++;
+    else if (key === Key.BACKSPACE) typer.backspace();
     else if (key === Key.SWITCH) typer.switchWord();
     else if (key === Key.UNDO) typer.undo();
     else typer.pressKey(key);
