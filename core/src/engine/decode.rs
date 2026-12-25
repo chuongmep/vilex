@@ -2,7 +2,7 @@
 //! before it, the typing habit and the chance that this is English.
 use super::{
     keys::split_quotes,
-    lexicon::{find_hint, listed, Hint, CODES, LONE_CODES},
+    lexicon::{find_hint, listed, Hint, CODES, LONE_CODES, OPENING_VNI, OPENING_VOWELS},
     next_english_run,
     params::*,
     Candidate, Context, Engine, Evidence, Lang, Method, Token, STYLES,
@@ -115,6 +115,11 @@ impl Engine {
             })
             .collect();
         self.keep_real_numbers(words, before, &mut candidates);
+        if before.opens && self.is_opening_vowel(words[0]) {
+            for c in candidates[0].iter_mut().filter(|c| c.lang == Lang::En) {
+                c.cost = c.cost.max(OPENING_CODE);
+            }
+        }
         let hints: Vec<Vec<f32>> = (0..words.len())
             .map(|i| self.hint_scores(words, &candidates, i, before))
             .collect();
@@ -212,6 +217,15 @@ impl Engine {
             by_digits |= !numbered && self.marked_by_digits(word, &candidates[i]);
             previous = candidates[i].iter().map(|c| c.id).collect();
         }
+    }
+
+    /// Ừ, À, Ê typed with VNI as the first word of a sentence, not a code
+    fn is_opening_vowel(&self, word: &str) -> bool {
+        let h = &self.habits;
+        let by_digits =
+            self.method == Method::Vni || h[2].min(h[3]) - h[0].min(h[1]) < -SURE_CHANNEL;
+        self.method != Method::Telex
+            && (listed(OPENING_VNI, word) || (by_digits && listed(OPENING_VOWELS, word)))
     }
 
     /// One letter, a loanword or a formula, then a digit: a4, top1, co2.
@@ -547,6 +561,7 @@ impl Engine {
             english_run: next_english_run(before.english_run, lang, c.lang, slot.basic),
             // only needed for the word before the group, see Engine::push
             clue: "",
+            opens: false,
         };
         (cost, context)
     }

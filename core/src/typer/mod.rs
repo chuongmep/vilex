@@ -17,7 +17,9 @@ use crate::engine::{to_keys, Context, Engine, Lang, Method, Token};
 use crate::sim;
 use crate::syl::parse;
 use std::collections::BTreeSet;
-use word::{after_dot, bare, has_tone, is_letter, looks_like_code, string, AfterDot, BeforeDot};
+use word::{
+    after_dot, bare, has_tone, is_letter, looks_like_code, place_tone, string, AfterDot, BeforeDot,
+};
 
 /// From this much English on, wait for the end of the word before adding marks
 const CALM: u8 = 3;
@@ -149,7 +151,7 @@ impl Typer {
 // ---- typing
 impl Typer {
     pub fn key(&mut self, engine: &mut Engine, c: char) {
-        if !is_word(c) {
+        if !is_word(c) || self.closes_quote(c) {
             return self.finish(engine, c);
         }
         // inside a word that is too long: letters go straight in without guessing again (see MAX_WORD)
@@ -160,6 +162,13 @@ impl Typer {
             return self.insert(c);
         }
         self.letter(engine, c)
+    }
+
+    /// A single quote right after a period ends a quotation: 'dduwowcj.' is not code and starts no word
+    fn closes_quote(&self, c: char) -> bool {
+        let before = self.pos.checked_sub(1).map(|i| self.text[i]);
+        let after = self.text.get(self.pos).copied();
+        c == '\'' && before == Some('.') && !after.is_some_and(is_word)
     }
 
     fn insert(&mut self, c: char) {
@@ -178,13 +187,18 @@ impl Typer {
     /// words: (raw keys, final text or empty).
     /// english: how long this has been English, see Engine::english_streak.
     /// 2 or more counts as still inside an English passage
+    /// opens: the first word starts a sentence
     fn decode(
         engine: &Engine,
         english: u8,
+        opens: bool,
         before: &[(String, Lang)],
         words: &[(&str, &str)],
     ) -> Vec<Token> {
-        let mut context = Context::default();
+        let mut context = Context {
+            opens,
+            ..Context::default()
+        };
         if english > 1 {
             context.lang = Lang::En;
             context.english_run = english;
@@ -194,6 +208,12 @@ impl Typer {
         }
         let (raw, locked): (Vec<&str>, Vec<&str>) = words.iter().copied().unzip();
         engine.decode(&raw, &locked, context)
+    }
+
+    /// Whether a word at this place starts a sentence. After a comma it does not: A1, A2
+    fn opens(&self, start: usize) -> bool {
+        let before = self.text[..start].iter().rev().find(|c| **c != ' ');
+        before.is_none_or(|c| "\n.!?…:\"'“‘([-–—".contains(*c))
     }
 
     /// The two words right before the word being typed
@@ -318,7 +338,8 @@ impl Typer {
         let keys = word.keys();
         let low = keys.to_lowercase();
         let low = low.trim_matches('\'');
-        let done = Self::decode(engine, self.english, &self.context(), &[(&keys, "")]).pop();
+        let opens = self.opens(word.start);
+        let done = Self::decode(engine, self.english, opens, &self.context(), &[(&keys, "")]).pop();
         let Some(token) = done.filter(|t| t.lang == Lang::Vi) else {
             return false;
         };
@@ -376,6 +397,10 @@ impl Typer {
                 word.toned = has_tone(&word.text());
             }
         }
+        if self.kind == Kind::Vilex {
+            let plain = engine.rules.level(&word.raw.to_lowercase(), 0) == 2;
+            word.remember(key, plain);
+        }
         word.push_key(key);
         if word.after_dot != AfterDot::No {
             word.code = !self.is_vietnamese_after_dot(engine, &word);
@@ -412,7 +437,8 @@ impl Typer {
             let show = self.classic(engine, &keys, false);
             return (show.clone(), show);
         }
-        let done = Self::decode(engine, self.english, &self.context(), &[(&keys, "")]).pop();
+        let opens = self.opens(word.start);
+        let done = Self::decode(engine, self.english, opens, &self.context(), &[(&keys, "")]).pop();
         let Some(token) = done else {
             return (keys.clone(), keys);
         };
@@ -471,6 +497,9 @@ impl Typer {
             // so keep exactly the marked text on screen.
             // If the text on screen is the raw keys themselves (an extra q typed and deleted: tooi), decode as usual
             if word.kept && word.text() != keys {
+                // khoám without its m is khóa in the old tone style
+                let text = place_tone(&word.text(), engine.new_style);
+                self.put(&mut word, &text);
                 word.locked = true;
             }
             if let Some(token) = self.decode_with_previous(engine, &mut word, previous, &keys) {
@@ -503,13 +532,15 @@ impl Typer {
             String::new()
         };
         let Some(mut previous) = previous else {
-            return Self::decode(engine, self.english, &[], &[(keys, &lock)]).pop();
+            let opens = self.opens(word.start);
+            return Self::decode(engine, self.english, opens, &[], &[(keys, &lock)]).pop();
         };
         let old = previous.text();
         let free = !previous.locked && !previous.code;
         let previous_lock = if free { "" } else { old.as_str() };
         let pair = [(previous.raw.as_str(), previous_lock), (keys, &lock)];
-        let mut tokens = Self::decode(engine, self.english, &self.ctx, &pair);
+        let opens = self.opens(previous.start);
+        let mut tokens = Self::decode(engine, self.english, opens, &self.ctx, &pair);
         if free && tokens[0].text != old {
             let old_len = previous.out.len();
             self.put(&mut previous, &tokens[0].text);
@@ -573,6 +604,19 @@ impl Typer {
 
     /// Removes the last letter of the word being typed
     fn shorten(&mut self, mut word: Word) {
+        let old_len = word.out.len();
+        if word.after_dot == AfterDot::No && word.take_back() {
+            let out = word.out.iter().copied();
+            self.text.splice(word.start..word.start + old_len, out);
+            self.pos = word.end();
+            word.guess = word.text();
+            word.locked = false;
+            // the keys are known, so there is nothing to keep
+            word.kept = false;
+            word.choices.clear();
+            self.cur = Some(word);
+            return;
+        }
         self.remove_before_cursor();
         word.out.pop();
         let text = word.text();

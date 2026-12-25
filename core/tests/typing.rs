@@ -1085,3 +1085,138 @@ fn va_after_english_words() {
         }
     }
 }
+
+/// Each row: method, keys (< is Backspace), text
+fn check(rows: &[(Method, &str, &str)]) {
+    let mut e = plain();
+    for (method, keys, want) in rows {
+        e.method = *method;
+        assert_eq!(
+            simulate(&mut e, Kind::Vilex, keys),
+            *want,
+            "{keys:?} in {method:?}"
+        );
+    }
+}
+
+#[test]
+fn one_letter_too_many_then_deleted() {
+    check(&[
+        (Method::Mix, "khoasm< cuwar ", "khóa cửa "),
+        (Method::Mix, "Kho1am<, ", "Khóa, "),
+        (Method::Mix, "khoasmn<<c ", "khoác "),
+        (
+            Method::Telex,
+            "cuoojc chieens tranhh< vowis ",
+            "cuộc chiến tranh với ",
+        ),
+        (
+            Method::Mix,
+            "ther contactlessv< nayf ",
+            "thẻ contactless này ",
+        ),
+        (Method::Mix, "bij stressk< quas ", "bị stress quá "),
+        // the text on screen is kept when the keys left are no word yet
+        (Method::Mix, "ddaafu< ", "đầ "),
+        (Method::Mix, "truwowsc< ", "trướ "),
+        (Method::Mix, "nowi< ", "nơ "),
+        (Method::Mix, "treen<<<", "t"),
+    ]);
+}
+
+#[test]
+fn a_period_before_a_closing_quote() {
+    check(&[
+        (Method::Mix, "minhf nois 'dduwowcj.' ", "mình nói 'được.' "),
+        (
+            Method::Vni,
+            "mi2nh no1i 'la5i d9a6y.' ",
+            "mình nói 'lại đây.' ",
+        ),
+        (
+            Method::Telex,
+            "'Laij gaanf hown.', nos baor ",
+            "'Lại gần hơn.', nó bảo ",
+        ),
+        (Method::Mix, "'dduwowcj.'<<' ", "'được' "),
+        (Method::Mix, "import 'os.path' ", "import 'os.path' "),
+    ]);
+}
+
+#[test]
+fn one_vowel_that_starts_a_sentence_in_vni() {
+    let vni = Method::Vni;
+    check(&[
+        (Method::Mix, "U72, ho75p ly1. ", "Ừ, hợp lý. "),
+        (Method::Mix, "U27, ho75p ly1. ", "Ừ, hợp lý. "),
+        (
+            Method::Mix,
+            "Vay65 a2? O62, minh2 bie61t. ",
+            "Vậy à? Ồ, mình biết. ",
+        ),
+        (
+            Method::Mix,
+            "Minh2 bie61t. A2! Ro62i. ",
+            "Mình biết. À! Rồi. ",
+        ),
+        (
+            vni,
+            "A2, minh2 bie61t. E6, ban5 o7i! ",
+            "À, mình biết. Ê, bạn ơi! ",
+        ),
+        // codes keep their digits
+        (vni, "A3, A2 ", "A3, A2 "),
+        (vni, "U23 Vie65t Nam. A4 nhe1 ", "U23 Việt Nam. A4 nhé "),
+        (
+            Method::Mix,
+            "U17 Vieetj Nam. A2 laf phongf nafo ",
+            "U17 Việt Nam. A2 là phòng nào ",
+        ),
+        (Method::Telex, "A2 U72 O62 ", "A2 U72 O62 "),
+    ]);
+}
+
+#[test]
+fn no_marks_that_were_not_typed() {
+    check(&[
+        (Method::Mix, "nhows nghen em ", "nhớ nghen em "),
+        (Method::Mix, "bij nghenx mangj ", "bị nghẽn mạng "),
+        (Method::Mix, "minhf gawpj Nora rooif ", "mình gặp Nora rồi "),
+        (Method::Telex, "Gira suwr ", "Giả sử "),
+        (Method::Telex, "Cura tooi ", "Của tôi "),
+        (Method::Mix, "Khoong cos drama nafo ", "Không có drama nào "),
+        (Method::Mix, "cais xoong naaus canh ", "cái xoong nấu canh "),
+        (Method::Mix, "treen boong tauf ", "trên boong tàu "),
+        (
+            Method::Mix,
+            "boong hoa vaf xoong hoiw ",
+            "bông hoa và xông hơi ",
+        ),
+    ]);
+}
+
+#[test]
+fn chat_spelling_with_the_bar_typed_late() {
+    check(&[
+        (
+            Method::Mix,
+            "k sao ddaau, minhf dcd nghir ",
+            "k sao đâu, mình đc nghỉ ",
+        ),
+        (Method::Mix, "mai la2m cu4ng dc9 ", "mai làm cũng đc "),
+        (Method::Vni, "dg9 la2m gi2 ", "đg làm gì "),
+        (Method::Mix, "ddag lafm gif ", "đag làm gì "),
+        (Method::Telex, "dagd lamf gif ", "đag làm gì "),
+        (Method::Mix, "dag9 la2m gi2 ", "đag làm gì "),
+        (Method::Mix, "qtqdd rooif ", "qtqđ rồi "),
+        (Method::Mix, "qtqd9 ro62i ", "qtqđ rồi "),
+        // English and codes keep their letters
+        (
+            Method::Mix,
+            "the dcd and the dmd file ",
+            "the dcd and the dmd file ",
+        ),
+        (Method::Mix, "DC9 HD9 D9 d9 ", "DC9 HD9 D9 d9 "),
+        (Method::Mix, "filef dtd nayf ", "filef dtd này "),
+    ]);
+}

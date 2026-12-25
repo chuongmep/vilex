@@ -1,7 +1,7 @@
 //! Lists every reading of a word: Vietnamese, English, loanword, code. Does not look at neighbours yet.
 use super::{
     keys::{is_tone_letter, to_keys},
-    lexicon::{find_hint, listed, CAPITAL_VNI, CODES, DIGIT_TERMS, ENGLISH_ACRONYMS},
+    lexicon::{find_hint, listed, CAPITAL_VNI, CODES, DIGIT_TERMS, ENGLISH_ACRONYMS, PLAIN_WORDS},
     params::*,
     readings::{readings, Reading, TypedMarks},
     Candidate, Engine, Evidence, Lang, Method,
@@ -213,6 +213,7 @@ impl Engine {
         self.add_extended(&keys, &mut found);
         self.weigh_vni_against_codes(&keys, &mut found);
         self.weigh_against_foreign_words(&keys, &mut found);
+        self.weigh_against_names(&keys, &mut found);
         // IMS in capitals, not ÍM
         if keys.all_caps && listed(ENGLISH_ACRONYMS, &keys.low) {
             for c in found.iter_mut().filter(|c| c.text != keys.raw) {
@@ -238,6 +239,9 @@ impl Engine {
         let bound = find_hint(&keys.low).is_some_and(|h| h.bound);
         if self.is_loan(&keys.low) || bound {
             found.push(keys.literal(Lang::Vi, UNKNOWN, self.params.loan_word));
+        }
+        if !self.guess && listed(PLAIN_WORDS, &keys.low) {
+            found.push(keys.literal(Lang::Vi, UNKNOWN, 0.0));
         }
         found
     }
@@ -574,6 +578,21 @@ impl Engine {
                 if c.lang == Lang::Vi && c.text != keys.raw {
                     c.cost += HAT_AFTER_TONE;
                 }
+            }
+        }
+    }
+
+    /// Nora, Lora, Dora: a capital, then r between two vowels, is a name when the syllable it gives is unknown.
+    /// Gira is still Giả
+    fn weigh_against_names(&self, keys: &Keys, found: &mut [Candidate]) {
+        let name = matches!(&keys.chars[..], [first, .., a, 'r', 'a']
+            if is_vowel(*a) && !is_vowel(*first));
+        if !name || !keys.first_cap || keys.all_caps {
+            return;
+        }
+        for c in found.iter_mut() {
+            if c.lang == Lang::Vi && c.id == UNKNOWN && c.marks.mark_keys() == 1 {
+                c.cost += UNKNOWN_NAME;
             }
         }
     }
