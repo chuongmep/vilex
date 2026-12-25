@@ -85,6 +85,16 @@ van-ban.txt mỗi dòng một câu, không có dấu câu. vi_full.txt lấy t�
 
 Cửa sổ là một tiến trình riêng của cùng tệp chạy, chỉ sống khi đang mở. Cài đặt và các từ bạn đã tự đổi nằm trong thư mục vilex ở %APPDATA%, ~/Library/Application Support hoặc ~/.config.
 
+Cửa sổ không có thanh tiêu đề của hệ thống trên Windows và macOS: nút thu xuống, nút đóng và vùng kéo nằm trong ui/cai-dat.html.
+
+| Hệ máy | Cửa sổ | Tệp |
+| --- | --- | --- |
+| Windows | WebView2 có sẵn trong Windows 10 và 11. Máy thiếu hoặc quá cũ thì mở bằng Edge hoặc Chrome, có khung của trình duyệt | webview.rs |
+| macOS | WKWebView | macos.rs |
+| Linux | Chrome hoặc trình duyệt mặc định, có khung của trình duyệt | ui.rs |
+
+Phần khung trên Windows mới thử trong Wine với một WebView2 giả. Chưa chạy với WebView2 thật.
+
 Kiểu gõ lưu ở khoá kieu-go (mix, telex, vni) trong cai-dat.txt. English không phải một kiểu riêng mà là bat=0, nên Ctrl+Shift luôn quay lại đúng kiểu vừa dùng.
 
 ## Giới hạn đầy đủ

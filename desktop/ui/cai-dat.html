@@ -24,6 +24,12 @@ h1,h2,b{font-weight:600}
 aside{background:var(--side);color:#fff;transition:background .25s}
 aside :focus-visible{outline-color:#fff}
 #lang{display:flex}
+/* cửa sổ không có thanh tiêu đề của hệ thống: nút ở đây, và kéo phần đỏ để di chuyển */
+#bar{display:none;gap:2px;margin-right:-6px}.frame #bar{display:flex}
+#bar button{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:9px;background:none;color:#fff;transition:background .12s,color .12s}
+#bar svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#bar button:hover{background:rgb(255 255 255/.2)}#bar #exit:hover{background:#fff;color:var(--letter)}#bar button:active{transform:scale(.92)}
+.frame aside{app-region:drag;user-select:none;-webkit-user-select:none;cursor:default}.frame aside button{app-region:no-drag}
 #lang button{border:0;background:none;border-radius:8px;min-height:30px;padding:3px 9px;font-size:13px;color:rgb(255 255 255/.84)}
 #lang button:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
 #lang button[aria-pressed=true]{background:rgb(255 255 255/.18);color:#fff;font-weight:600;text-decoration:none}
@@ -41,8 +47,8 @@ aside footer #allow,aside footer #pause[aria-pressed=true]{background:#fff;color
 /* thu nhỏ, 300 x 430: chỉ có công tắc. Cửa sổ lỡ to hơn, ví dụ mở trong một thẻ trình duyệt, thì khối này đứng giữa */
 .small main{display:none}
 .small aside{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;padding:max(16px,50vh - 199px) max(22px,50vw - 128px) max(12px,50vh - 203px)}
-.small aside header{display:flex;justify-content:space-between;align-items:center}
-.small aside h1{font-size:16px}
+.small aside header{display:flex;align-items:center;gap:8px}
+.small aside h1{font-size:16px;margin-right:auto}
 .small .mid{margin:auto 0;padding:10px 0 8px}
 .small #say{font-size:22px;margin-top:26px}
 .small #tip{margin-top:4px;min-height:3em}
@@ -51,13 +57,13 @@ aside footer #allow,aside footer #pause[aria-pressed=true]{background:#fff;color
 
 /* mở rộng, 480 x 500: công tắc thành một dải ở trên, phần chỉnh nằm dưới, không phải cuộn */
 html:not(.small) aside,html:not(.small) main{width:100%;padding-inline:max(20px,50vw - 220px)}
-html:not(.small) aside{display:grid;grid-template-columns:auto 1fr auto;column-gap:14px;align-items:center;padding-block:12px}
+html:not(.small) aside{display:grid;grid-template-columns:auto 1fr auto auto;column-gap:14px;align-items:center;padding-block:12px}
 html:not(.small) :is(aside header,.mid){display:contents}
 html:not(.small) :is(aside h1,#ver){display:none}
 html:not(.small) #power{--k:48px;--lift:5px;grid-area:1/1/3/2;align-self:start}
 html:not(.small) #say{grid-area:1/2;font-size:18px}
-html:not(.small) #lang{grid-area:1/3}
-html:not(.small) #tip{grid-area:2/2/3/4;font-size:13px}
+html:not(.small) #lang{grid-area:1/3}html:not(.small) #bar{grid-area:1/4;margin-left:-6px}
+html:not(.small) #tip{grid-area:2/2/3/5;font-size:13px}
 html:not(.small) aside footer{grid-column:1/-1;display:flex;gap:8px;margin-top:11px}
 html:not(.small) aside footer button{flex:1 1 auto;min-height:32px;padding:4px 12px;font-size:13px;text-align:center}
 
@@ -101,7 +107,8 @@ main section{flex:1;min-height:0;display:flex;flex-direction:column;padding-top:
 </head>
 <body>
 <aside>
-  <header><h1>Vilex</h1><div id="lang" role="group" aria-label="Ngôn ngữ, Language"><button lang="vi" data-l="vi">Tiếng Việt</button><button lang="en" data-l="en">English</button></div></header>
+  <header><h1>Vilex</h1><div id="lang" role="group" aria-label="Ngôn ngữ, Language"><button lang="vi" data-l="vi" aria-label="Tiếng Việt" title="Tiếng Việt">VI</button><button lang="en" data-l="en" aria-label="English" title="English">EN</button></div>
+    <div id="bar"><button id="down"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg></button><button id="exit"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div></header>
   <div class="mid">
     <button id="power" role="switch" >V</button>
     <p id="say" aria-live="polite"></p>
@@ -138,7 +145,7 @@ const KEY='__KHOA__',$=i=>document.getElementById(i),set=(e,t)=>{if(e.textConten
 history.replaceState(0,'','/?k='+KEY);
 const TEXT={
 vi:{
-  allow:'Cho phép Vilex nhận phím',how:'Cách gõ',guess:'Đoán dấu còn thiếu',key:'Phím đổi từ',keyD:'Chạm nhanh để đổi từ vừa đoán sai',
+  down:'Thu xuống thanh tác vụ',exit:'Đóng cửa sổ, Vilex vẫn chạy',allow:'Cho phép Vilex nhận phím',how:'Cách gõ',guess:'Đoán dấu còn thiếu',key:'Phím đổi từ',keyD:'Chạm nhanh để đổi từ vừa đoán sai',
   style:'Vị trí dấu thanh',styleD:'Chỉ khác nhau ở các vần oa, oe, uy',login:'Mở cùng máy',loginD:'Bật máy lên là gõ được ngay',words:'Từ đã đổi',
   power:'Gõ tiếng Việt',box:'Ô gõ thử',ph:{mix:'tooi ddang hocj, hoặc to6i d9ang hoc5',telex:'tooi ddang hocj',vni:'to6i d9ang hoc5',english:'hello world'},
   method:'Kiểu gõ',methodD:{mix:'Cả Telex, VNI và tiếng Anh',telex:'Dấu gõ bằng chữ, số vẫn là số',vni:'Dấu gõ bằng số, chữ vẫn là chữ',english:'Phím nào ra chữ đó'},
@@ -154,7 +161,7 @@ vi:{
   help:{windows:'Gõ như ở mọi ứng dụng khác. Chữ V màu đỏ nằm ở khay, cạnh đồng hồ.',macos:'Gõ như ở mọi ứng dụng khác. Chữ V nằm trên thanh trình đơn.',linux:'Thêm Tiếng Việt (Vilex) trong cài đặt bàn phím rồi chọn nó.'},
   home:{windows:'Đóng cửa sổ này, Vilex vẫn chạy ở khay cạnh đồng hồ.',macos:'Đóng cửa sổ này, Vilex vẫn chạy trên thanh trình đơn.',linux:'Đóng cửa sổ này, Vilex vẫn gõ bình thường.'}},
 en:{
-  allow:'Let Vilex receive keys',how:'Typing',guess:'Guess missing marks',key:'Switch key',keyD:'Tap it to change a wrong guess',
+  down:'Minimize',exit:'Close window, Vilex keeps running',allow:'Let Vilex receive keys',how:'Typing',guess:'Guess missing marks',key:'Switch key',keyD:'Tap it to change a wrong guess',
   style:'Tone mark position',styleD:'Only differs in oa, oe and uy',login:'Open at login',loginD:'Ready to type as soon as the computer starts',words:'Changed words',
   power:'Type Vietnamese',box:'Try typing here',ph:{mix:'tooi ddang hocj, or to6i d9ang hoc5',telex:'tooi ddang hocj',vni:'to6i d9ang hoc5',english:'hello world'},
   method:'Input method',methodD:{mix:'Telex, VNI and English',telex:'Letters add marks, digits stay',vni:'Digits add marks, letters stay',english:'Keys stay as typed'},
@@ -173,7 +180,7 @@ let L=TEXT.vi,wide=null,shown='',misses=0,sure=0,turn=0;
 // hai cỡ cố định của phần nội dung, khớp với size() trong ui.rs
 const SIZE={small:[300,430],wide:[480,500]};let mac=true,steps=0,grow=0,calm=0;
 // Edge và Chrome bỏ qua cỡ lúc mở nếu trình duyệt đang chạy sẵn, và luôn cho kéo giãn, nên trang tự đưa cửa sổ về đúng cỡ.
-// macOS thì tiến trình lo, cửa sổ ở đó không kéo giãn được
+// macOS và WebView2 thì tiến trình lo, cửa sổ ở đó không kéo giãn được
 function fit(){
   if(mac)return;
   const [w,h]=SIZE[wide?'wide':'small'],bar=[outerWidth-innerWidth,outerHeight-innerHeight];
@@ -199,12 +206,12 @@ function draw(s){
   const lang=s.en?'en':'vi';L=TEXT[lang];document.documentElement.lang=lang;
   for(const e of document.querySelectorAll('[data-t]'))set(e,L[e.dataset.t]);
   for(const b of $('lang').children)b.setAttribute('aria-pressed',b.dataset.l===lang);
-  $('power').setAttribute('aria-label',L.power);$('try').setAttribute('aria-label',L.box);const way=s.bat?s.kieu:'english';$('try').placeholder=L.ph[way];set($('d9'),L.methodD[way]);
+  $('power').setAttribute('aria-label',L.power);for(const b of ['down','exit'])$(b).title!==L[b]&&($(b).title=L[b],$(b).setAttribute('aria-label',L[b]));$('try').setAttribute('aria-label',L.box);const way=s.bat?s.kieu:'english';$('try').placeholder=L.ph[way];set($('d9'),L.methodD[way]);
   [...$('method').children].forEach(b=>{const v=b.dataset.m9===way;b.setAttribute('aria-checked',v);b.tabIndex=v?0:-1});
   if(!sure)set($('all'),L.forgetAll);
   const on1=s.bat&&!s.nghi,root=document.documentElement.classList;
-  root.toggle('off',!on1);root.toggle('pause',s.nghi);
-  if(wide!==s.rong){grow=wide===null?0:Date.now()+400;wide=s.rong;mac=s.he==='macos';steps=0;fit();setTimeout(mode,420)}
+  root.toggle('frame',s.khung);root.toggle('off',!on1);root.toggle('pause',s.nghi);
+  if(wide!==s.rong){grow=wide===null?0:Date.now()+400;wide=s.rong;mac=s.khung;steps=0;fit();setTimeout(mode,420)}
   mode();
   $('power').setAttribute('aria-checked',on1);set($('power'),on1?'V':'E');
   set($('say'),s.nghi?L.paused:s.bat?L.on:L.off);
@@ -229,6 +236,9 @@ function draw(s){
 }
 // cửa sổ trên macOS không tự mở liên kết ra ngoài, nên nhờ tiến trình mở bằng ứng dụng mặc định
 for(const a of document.querySelectorAll('[data-m]'))a.onclick=e=>{e.preventDefault();run('mo '+a.dataset.m)};
+$('down').onclick=()=>run('xuong');$('exit').onclick=()=>run('thoat');
+// WKWebView không có app-region, nên báo cho tiến trình kéo giúp
+document.querySelector('aside').onmousedown=e=>{if(!e.button&&!e.target.closest('button'))window.webkit?.messageHandlers?.keo?.postMessage('')};
 $('up').onclick=()=>run('cap-nhat');$('power').onclick=()=>run('doi 1');$('pause').onclick=()=>run('doi 8');for(const b of $('lang').children)b.onclick=()=>run('tieng '+b.dataset.l);$('allow').onclick=()=>run('quyen');$('size').onclick=()=>run('rong '+(wide?0:1));
 for(const b of document.querySelectorAll('.sw'))b.onclick=()=>run('doi '+b.dataset.i);
 {const g=$('method'),all=[...g.children],pick=b=>{b.focus();run('doi '+(9+all.indexOf(b)))}; // số hiệu trong Item của app.rs

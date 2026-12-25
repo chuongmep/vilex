@@ -3,6 +3,10 @@ use crate::{app::{is_browser, with, App, Item, Key, Mod, Mode, Tap, CLEAR}, ui};
 use vilex_core::typer::Edit;
 use std::{cell::Cell, ffi::c_void, mem::{size_of, zeroed}, ptr::{null, null_mut}};
 
+#[path = "webview.rs"]
+mod webview;
+pub use webview::{close, framed, minimize, resize, window};
+
 type Ptr = *mut c_void;
 type Proc = unsafe extern "system" fn(i32, usize, isize) -> isize;
 type WndProc = unsafe extern "system" fn(Ptr, u32, usize, isize) -> isize;

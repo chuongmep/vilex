@@ -34,6 +34,12 @@ const PIN: c_uint = 9;
 const RELEASE: c_uint = 1 << 30;
 /// Ctrl, Alt, Super (hai cách ghi), Hyper, Meta
 const SHORTCUT: c_uint = 1 << 2 | 1 << 3 | 1 << 6 | 1 << 26 | 1 << 27 | 1 << 28;
+/// Linux mượn cửa sổ của trình duyệt, nên khung do trình duyệt vẽ
+pub fn framed() -> bool { false }
+pub fn close() {}
+pub fn minimize() {}
+pub fn resize(_: bool) {}
+pub fn window(_: &str) -> bool { false }
 const ITEMS: [Item; 9] = [Item::Settings, Item::Mix, Item::Telex, Item::Vni, Item::English, Item::Pause, Item::Guess, Item::NewStyle, Item::CtrlSwitch];
 
 thread_local! {

@@ -227,31 +227,46 @@ unsafe fn refresh() {
 static WIDE: AtomicBool = AtomicBool::new(false);
 static RESIZE: AtomicBool = AtomicBool::new(false);
 static CLOSE: AtomicBool = AtomicBool::new(false);
+static DOWN: AtomicBool = AtomicBool::new(false);
+pub fn framed() -> bool { true }
+pub fn minimize() { DOWN.store(true, Relaxed); }
 pub fn resize(wide: bool) { WIDE.store(wide, Relaxed); RESIZE.store(true, Relaxed); }
 pub fn close() { CLOSE.store(true, Relaxed); }
 /// Hiện trang trong cửa sổ và chạy tới khi người dùng đóng
-pub fn window(url: &str, (w, h): (u32, u32)) { unsafe {
+pub fn window(url: &str) -> bool { unsafe {
+    let (w, h) = ui::size(false);
     let pool = objc_autoreleasePoolPush();
     let app = msg!(class(c"NSApplication"), c"sharedApplication");
     msg!(app, c"setActivationPolicy:", 1 => isize);
     let r = Rect { x: 0.0, y: 0.0, w: w as f64, h: h as f64 };
-    // có tiêu đề, đóng, thu xuống. Không cho kéo giãn hay phóng to, vì chỉ có hai cỡ cố định
-    let win = msg!(msg!(class(c"NSWindow"), c"alloc"), c"initWithContentRect:styleMask:backing:defer:", r => Rect, 7 => usize, 2 => usize, 0 => i8);
+    // vẫn khai có tiêu đề để nhận được phím và có bo góc, nhưng tiêu đề trong suốt và trang chiếm trọn cửa sổ. Không cho kéo giãn, vì chỉ có hai cỡ cố định
+    let win = msg!(msg!(class(c"NSWindow"), c"alloc"), c"initWithContentRect:styleMask:backing:defer:", r => Rect, 7 | 1 << 15 => usize, 2 => usize, 0 => i8);
     msg!(win, c"setTitle:", string("Vilex") => Ptr); msg!(win, c"setReleasedWhenClosed:", 0 => i8);
-    let web = msg!(msg!(class(c"WKWebView"), c"alloc"), c"initWithFrame:", r => Rect);
+    msg!(win, c"setTitlebarAppearsTransparent:", 1 => i8); msg!(win, c"setTitleVisibility:", 1 => isize);
+    for i in 0..3 { msg!(msg!(win, c"standardWindowButton:", i => isize), c"setHidden:", 1 => i8); } // trang tự vẽ nút
+    let c = objc_allocateClassPair(class(c"NSObject"), c"VilexWindow".as_ptr(), 0);
+    class_addMethod(c, sel_registerName(c"windowWillClose:".as_ptr()), on_close as *const c_void, c"v@:@".as_ptr());
+    class_addMethod(c, sel_registerName(c"userContentController:didReceiveScriptMessage:".as_ptr()), on_drag as *const c_void, c"v@:@@".as_ptr()); objc_registerClassPair(c);
+    let me = msg!(c, c"new"); let set = msg!(class(c"WKWebViewConfiguration"), c"new");
+    msg!(msg!(set, c"userContentController"), c"addScriptMessageHandler:name:", me => Ptr, string("keo") => Ptr);
+    let web = msg!(msg!(class(c"WKWebView"), c"alloc"), c"initWithFrame:configuration:", r => Rect, set => Ptr);
     msg!(web, c"loadRequest:", msg!(class(c"NSURLRequest"), c"requestWithURL:", msg!(class(c"NSURL"), c"URLWithString:", string(url) => Ptr) => Ptr) => Ptr);
     msg!(win, c"setContentView:", web => Ptr); msg!(win, c"center");
-    let c = objc_allocateClassPair(class(c"NSObject"), c"VilexWindow".as_ptr(), 0);
-    class_addMethod(c, sel_registerName(c"windowWillClose:".as_ptr()), on_close as *const c_void, c"v@:@".as_ptr()); objc_registerClassPair(c);
-    msg!(win, c"setDelegate:", msg!(c, c"new") => Ptr); BUTTON.set(win);
+    msg!(win, c"setDelegate:", me => Ptr); BUTTON.set(win);
     CFRunLoopAddTimer(CFRunLoopGetMain(), CFRunLoopTimerCreate(null_mut(), CFAbsoluteTimeGetCurrent(), 0.1, 0, 0, on_window_timer, null_mut()), kCFRunLoopCommonModes);
     msg!(win, c"makeKeyAndOrderFront:", null_mut() => Ptr); msg!(app, c"activateIgnoringOtherApps:", 1 => i8);
     objc_autoreleasePoolPop(pool);
-    msg!(app, c"run");
+    msg!(app, c"run"); true
 } }
+/// Trang báo vừa nhấn chuột vào phần đỏ: hệ thống kéo cửa sổ theo chuột
+unsafe extern "C" fn on_drag(_: Ptr, _: Ptr, _: Ptr, _: Ptr) {
+    let e = msg!(msg!(class(c"NSApplication"), c"sharedApplication"), c"currentEvent");
+    if !e.is_null() { msg!(BUTTON.get(), c"performWindowDragWithEvent:", e => Ptr); }
+}
 unsafe extern "C" fn on_close(_: Ptr, _: Ptr, _: Ptr) { std::process::exit(0) }
 unsafe extern "C" fn on_window_timer(_: Ptr, _: Ptr) {
     if CLOSE.load(Relaxed) { std::process::exit(0) }
+    if DOWN.swap(false, Relaxed) { msg!(BUTTON.get(), c"miniaturize:", null_mut() => Ptr); }
     if RESIZE.swap(false, Relaxed) { let (w, h) = ui::size(WIDE.load(Relaxed)); msg!(BUTTON.get(), c"setContentSize:", Size { w: w as f64, h: h as f64 } => Size); msg!(BUTTON.get(), c"center"); }
 }
 

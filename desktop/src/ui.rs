@@ -1,5 +1,5 @@
 //! Cửa sổ cài đặt: một trang web nhỏ do chính tệp này phát ra ở 127.0.0.1, mở thành cửa sổ riêng.
-//! macOS dùng WKWebView, Windows dùng Edge, Linux dùng Chrome hoặc trình duyệt mặc định.
+//! macOS dùng WKWebView, Windows dùng WebView2, cả hai không có thanh tiêu đề của hệ thống. Linux dùng Chrome hoặc trình duyệt mặc định.
 //! Chạy thành tiến trình riêng và tự tắt khi đóng cửa sổ, nên lúc gõ bình thường không tốn gì.
 use crate::{app::{Config, Item}, os};
 use std::{collections::hash_map::RandomState, hash::{BuildHasher, Hasher}, io::{Read, Write}, net::{Ipv4Addr, TcpListener, TcpStream}, process::{Command, Stdio}, sync::Mutex, time::{Duration, Instant}};
@@ -39,14 +39,12 @@ pub fn run() {
     // lần nào mở cũng bắt đầu ở cỡ thu nhỏ
     if config.wide { config.wide = false; config.save(); os::changed(); }
     std::thread::spawn(move || for c in l.incoming().flatten() { std::thread::spawn(move || s.serve(c)); });
-    #[cfg(target_os = "macos")] return os::window(&url, size(false));
-    #[cfg(not(target_os = "macos"))] s.wait(&url, size(false));
+    if !os::window(&url) { s.wait(&url, size(false)); }
 }
-/// Hai cỡ cố định của phần nội dung: thu nhỏ và mở rộng. Kể cả viền cửa sổ thì không chiều nào quá 500, để vừa màn hình 13 inch. Trang giữ cùng hai số này trong SIZE
+/// Hai cỡ cố định của phần nội dung: thu nhỏ và mở rộng. Không chiều nào quá 500, để vừa màn hình 13 inch. Trang giữ cùng hai số này trong SIZE
 pub fn size(wide: bool) -> (u32, u32) { if wide { (480, 500) } else { (300, 430) } }
 
 impl Server {
-    #[cfg(not(target_os = "macos"))]
     fn wait(&self, url: &str, size: (u32, u32)) {
         if !browse(url, size) { println!("Mở địa chỉ này trong trình duyệt: {url}"); }
         while Instant::now() < *self.end.lock().unwrap() { std::thread::sleep(Duration::from_millis(500)); }
@@ -57,7 +55,6 @@ impl Server {
 fn secret() -> String { (0..2).map(|i| { let mut h = RandomState::new().build_hasher(); h.write_u8(i); format!("{:016x}", h.finish()) }).collect() }
 
 /// Mở trang thành cửa sổ riêng nếu máy có Edge hoặc Chrome, không thì mở bằng trình duyệt mặc định
-#[cfg(not(target_os = "macos"))]
 fn browse(url: &str, (w, h): (u32, u32)) -> bool {
     let go = |cmd: &str, args: &[&str]| Command::new(cmd).args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(|mut c| { std::thread::spawn(move || c.wait()); }).is_ok();
     let app = format!("--app={url}"); let size = &format!("--window-size={w},{h}");
@@ -137,7 +134,9 @@ fn run_command(cmd: &str, id: &str) -> String {
             Some(i @ (Item::On | Item::Pause | Item::Guess | Item::NewStyle | Item::CtrlSwitch | Item::Mix | Item::Telex | Item::Vni | Item::English)) => { c.toggle(i); c.save(); os::changed(); }
             _ => {}
         },
-        "rong" => { c.wide = arg == "1"; c.save(); os::changed(); #[cfg(target_os = "macos")] os::resize(c.wide); }
+        "rong" => { c.wide = arg == "1"; c.save(); os::changed(); os::resize(c.wide); }
+        "thoat" => os::close(),
+        "xuong" => os::minimize(),
         "tieng" => { c.english = arg == "en"; c.save(); os::changed(); }
         "mo" => match arg { "github" => open_link("https://github.com/chuongmep"), "email" => open_link("mailto:chuongpqvn@gmail.com"), _ => {} },
         "cap-nhat" => crate::update::start(),
@@ -147,11 +146,11 @@ fn run_command(cmd: &str, id: &str) -> String {
         _ => {}
     }
     let old = !c.owns_window(id);
-    #[cfg(target_os = "macos")] if old { os::close(); }
+    if old { os::close(); }
     let maybe = |b: Option<bool>| b.map_or("null".into(), |b| b.to_string());
     let words: Vec<String> = c.words.iter().rev().map(|(r, t)| format!("[{},{}]", quote(r), quote(t))).collect();
-    format!("{{\"he\":\"{}\",\"ban\":\"{}\",\"bat\":{},\"kieu\":\"{}\",\"them\":{},\"moi\":{},\"ctrl\":{},\"cung\":{},\"nghi\":{},\"rong\":{},\"en\":{},\"quyen\":{},\"cu\":{},\"cap\":\"{}\",\"tu\":[{}]}}", std::env::consts::OS, env!("CARGO_PKG_VERSION"),
-        c.on, c.method_name(), c.guess, c.new_style, c.ctrl_switch, maybe(os::login()), c.paused, c.wide, c.english, maybe(os::allowed()), old, crate::update::step(), words.join(","))
+    format!("{{\"he\":\"{}\",\"ban\":\"{}\",\"bat\":{},\"kieu\":\"{}\",\"them\":{},\"moi\":{},\"ctrl\":{},\"cung\":{},\"nghi\":{},\"rong\":{},\"en\":{},\"quyen\":{},\"cu\":{},\"khung\":{},\"cap\":\"{}\",\"tu\":[{}]}}", std::env::consts::OS, env!("CARGO_PKG_VERSION"),
+        c.on, c.method_name(), c.guess, c.new_style, c.ctrl_switch, maybe(os::login()), c.paused, c.wide, c.english, maybe(os::allowed()), old, os::framed(), crate::update::step(), words.join(","))
 }
 fn quote(s: &str) -> String {
     let mut o = String::from("\"");

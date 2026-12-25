@@ -67,7 +67,7 @@ Khi có bản mới, bấm Cập nhật trong cửa sổ Vilex, hoặc chạy l�
 
 | Hệ máy | Làm một lần sau khi cài | Gỡ |
 | --- | --- | --- |
-| Windows | Không có | Thoát Vilex, xoá thư mục %LOCALAPPDATA%\Programs\Vilex |
+| Windows | Không có | Thoát Vilex, xoá hai thư mục %LOCALAPPDATA%\Programs\Vilex và %LOCALAPPDATA%\Vilex |
 | macOS 11 trở lên | Bật Vilex trong mục Trợ năng | Thoát Vilex, xoá Vilex.app |
 | Linux có IBus | Thêm Tiếng Việt (Vilex) trong cài đặt bàn phím. GNOME: nhấn Super+Space để chọn | Chạy setup.sh --go trong gói tải về |
 
@@ -77,6 +77,7 @@ Khi có bản mới, bấm Cập nhật trong cửa sổ Vilex, hoặc chạy l�
 | --- | --- |
 | Chạm Shift | Đổi từ vừa gõ sang cách hiểu kế tiếp |
 | Ctrl+Shift | Đổi qua lại giữa English và kiểu gõ tiếng Việt đang chọn |
+| Kéo phần màu đỏ | Di chuyển cửa sổ, trên Windows và macOS |
 | Đóng cửa sổ | Vilex vẫn chạy ở khay hoặc thanh trình đơn |
 | Tạm dừng | Nhường mọi phím cho bộ gõ khác của máy |
 
