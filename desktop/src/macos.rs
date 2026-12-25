@@ -225,7 +225,7 @@ unsafe fn build_menu() {
     let item = msg!(msg!(msg!(class(c"NSStatusBar"), c"systemStatusBar"), c"statusItemWithLength:", -1.0 => f64), c"retain");
     msg!(item, c"setMenu:", menu => Ptr); MENU.set(menu); BUTTON.set(msg!(item, c"button"));
 }
-/// Biểu tượng 18 điểm, vẽ ở cỡ gấp đôi cho màn hình Retina. Là hình mẫu: chỉ có độ trong, macOS tự tô đen hay trắng theo thanh trình đơn
+/// Biểu tượng 18 điểm, vẽ ở cỡ gấp đôi cho màn hình Retina. Chữ trắng trên nền đỏ khi bật, nền xám khi tắt hay tạm dừng, như ở khay Windows
 unsafe fn image(mode: Mode) -> Ptr {
     const SIDE: usize = 36;
     let size = Size { w: SIDE as f64 / 2.0, h: SIDE as f64 / 2.0 };
@@ -235,12 +235,16 @@ unsafe fn image(mode: Mode) -> Ptr {
     if !data.is_null() { for i in 0..SIDE * SIDE {
         // 16 điểm con mỗi điểm ảnh, cho cạnh chéo và góc bo được mịn
         let at = |p: usize, k: usize| p as f32 + (k as f32 + 0.5) / 4.0 - SIDE as f32 / 2.0;
-        let n = (0..16).filter(|k| icon_at(mode, at(i % SIDE, k % 4), at(i / SIDE, k / 4)) == Some(false)).count();
-        data.add(i * 4).copy_from_nonoverlapping([0, 0, 0, (n * 255 / 16) as u8].as_ptr(), 4);
+        let mut sum = [0u32; 4]; // RGBA, màu đã nhân với độ đục
+        for k in 0..16 {
+            let c = match icon_at(mode, at(i % SIDE, k % 4), at(i / SIDE, k / 4)) { Some(true) => [255; 4], None => [0; 4], _ if mode == Mode::Viet => [0xb8, 0x28, 0x1e, 255], _ => [0x70, 0x70, 0x70, 255] };
+            for (s, c) in sum.iter_mut().zip(c) { *s += c; }
+        }
+        data.add(i * 4).copy_from_nonoverlapping(sum.map(|s| (s / 16) as u8).as_ptr(), 4);
     } }
     msg!(rep, c"setSize:", size => Size);
     let img = msg!(msg!(class(c"NSImage"), c"alloc"), c"initWithSize:", size => Size);
-    msg!(img, c"addRepresentation:", rep => Ptr); CFRelease(rep); msg!(img, c"setTemplate:", 1 => i8);
+    msg!(img, c"addRepresentation:", rep => Ptr); CFRelease(rep);
     img
 }
 unsafe fn refresh() {
