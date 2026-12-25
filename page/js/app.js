@@ -33,6 +33,7 @@ function playExample(keys, needsGuess) {
     method.value = '0';
     applyOptions();
   }
+  selfTest.leave(); // câu mẫu chạy ở khung gõ thử, đang đo dở cũng phải trả lõi về
   typingBox.playDemo(keys);
 }
 
