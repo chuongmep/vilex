@@ -179,15 +179,17 @@ free key order | T | duodwcj | được | gonhanh#124 | closed
 free key order | T | did | đi | PHTV#57 | closed
 free key order | T | dod | đo | PHTV#57 | closed
 free key order | T | tieengs | tiếng | VKey#206 | closed
-free key order | T | caamsw | cắm | VietTelex#149 | closed | fails
+free key order | T | caamsw | cắm | VietTelex#149 | closed
 free key order | T | nhuwgx | nhữg | bamboo-core#38 | closed | fails
-free key order | T | thuoww | thuow | xkey#137 | closed | fails
-free key order | T | dduowjcd | đượcd | ngosen#202 | closed | fails
+free key order | T | thuoww | thuow | xkey#137 | closed
+free key order | T | dduowjcd | đượcd | ngosen#202 | closed
 free key order | T | dda | đa | xkey#260 | closed
 free key order | V | minh2 | mình | xkey#127 | closed
 free key order | V | d9a8ng3 ca61p | đẳng cấp | xkey#127 | closed
 free key order | T | duowo | duô | VKey#270 | open | fails
 free key order | T | duowow | dươ | VKey#270 | open | fails
+free key order | T | luowngof | luồng | VKey#270 | open
+free key order | T | luoongwf | lường | VKey#270 | open
 free key order | T | luowngf | lường | VKey#270 | open
 free key order | T | Gisa | Giá | Funput#134 | closed
 

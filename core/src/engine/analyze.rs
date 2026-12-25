@@ -195,7 +195,11 @@ impl Engine {
             return found;
         }
 
-        let readings = readings(&self.params, self.method, &keys.chars);
+        let mut readings = readings(&self.params, self.method, &keys.chars);
+        // anwar, swoon: changing a vowel mark is rarer than writing English
+        if self.model.en.contains_key(keys.low.as_str()) {
+            readings.retain(|r| !r.marks.swapped);
+        }
         self.add_known_syllables(&keys, &readings, &mut found);
         self.add_rare_syllables(&keys, &readings, &mut found);
         self.add_extended(&keys, &mut found);
@@ -278,11 +282,18 @@ impl Engine {
             } else {
                 self.params.unknown_english
             };
+            // almost no word has ww, so the second w is there to cancel the first. aww is a word
+            let word = self.model.en.contains_key(keys.low.as_str()) || keys.low.contains("www");
+            let cancel = if k[i] == 'w' && !word {
+                -DOUBLED_W
+            } else {
+                self.params.cancelled_mark
+            };
             found.push(Candidate {
                 lang: Lang::En,
                 id: UNKNOWN,
                 text,
-                cost: cost + unknown + self.params.cancelled_mark,
+                cost: cost + unknown + cancel,
                 marks: Evidence::default(),
             });
         }
@@ -432,6 +443,10 @@ impl Engine {
                 continue;
             }
             let Some(base) = place_marks(r) else { continue };
+            // w typed twice fills both letters of ươ, anywhere else it cancels the mark
+            if marks.w > 1 && !base.contains("ươ") {
+                continue;
+            }
             let tone = marks.tone.unwrap_or(0);
             if self.model.ids.contains_key(&(base.clone(), tone)) {
                 continue;

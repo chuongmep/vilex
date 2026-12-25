@@ -60,6 +60,7 @@ impl Engine {
         if !held {
             self.add_cancelled_far_mark(keys, found);
         }
+        self.add_stray_letter(keys, found);
     }
 
     /// The last vowel pressed twice to cancel the mark it put on an earlier vowel: toto shows tôt, one
@@ -84,6 +85,22 @@ impl Engine {
             cost: CANCELLED_FAR_MARK,
             marks: Evidence::default(),
         });
+    }
+
+    /// One extra letter at the end of a word that is certainly Vietnamese does not undo its marks:
+    /// dduowcjd gives đượcd, so the typist only has to delete the d
+    fn add_stray_letter(&self, keys: &Keys, found: &mut Vec<Candidate>) {
+        let already = found
+            .iter()
+            .any(|c| c.lang == Lang::Vi && c.marks.is_full());
+        if already || keys.raw.len() < 6 {
+            return;
+        }
+        let (head, tail) = keys.raw.split_at(keys.raw.len() - 1);
+        let mut stray = vec![];
+        self.add_with_tail(head, tail, STRAY_LETTER, &mut stray);
+        stray.retain(|c| c.marks.mark_keys() >= 3);
+        found.append(&mut stray);
     }
 
     /// Initials in capitals keep đ and ư: DDL gives ĐL, SDDT gives SĐT, UWBND gives ƯBND.

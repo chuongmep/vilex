@@ -168,3 +168,7 @@ pub(super) const INITIALS: f32 = 5.0;
 pub(super) const NAME_INITIALS: f32 = 2.0;
 /// Last vowel pressed twice to cancel a mark: totoo
 pub(super) const CANCELLED_FAR_MARK: f32 = 1.0;
+/// Bonus for reading ww as a cancelled w
+pub(super) const DOUBLED_W: f32 = 3.0;
+/// One extra letter after a whole syllable with three marks or more: dduowjcd
+pub(super) const STRAY_LETTER: f32 = 4.0;

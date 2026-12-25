@@ -873,3 +873,22 @@ fn cancelled_far_mark() {
         ("torr Voss Kerr", "torr Voss Kerr"),
     ]);
 }
+
+/// A second vowel mark replaces the first one, ww cancels, and one stray letter does not undo a whole word
+#[test]
+fn changed_vowel_marks() {
+    check_words(&[
+        ("caamsw", "cắm"),
+        ("coomw", "cơm"),
+        ("cawmas", "cấm"),
+        ("luoongwf luowngof", "lường luồng"),
+        ("neww thuoww", "new thuow"),
+        ("thuowwng", "thương"),
+        ("dduowcjd", "đượcd"),
+        (
+            "darwan anwar Palawan Sarawak",
+            "darwan anwar Palawan Sarawak",
+        ),
+        ("aww www", "aww www"),
+    ]);
+}
