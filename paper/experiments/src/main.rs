@@ -1,283 +1,341 @@
 //! Ablation study, bootstrap intervals and latency for the paper. All typing is simulated.
 //! usage: vilex-experiments <model.bin> <text file, one segment per line>
+use std::hint::black_box;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 use std::time::Instant;
 use vilex_core::{engine::*, model::Model, sim::*, syl::*};
-fn norm(w: &str) -> String {
-    match parse(&w.to_lowercase()) {
-        Some((b, t)) if t > 0 => compose(&b, t, false),
-        _ => w.to_lowercase(),
+use vilex_experiments::bootstrap;
+
+const THREADS: usize = 4;
+/// Sections of the model file that hold the pruned n-gram tables
+const BIGRAM_SECTION: usize = 4;
+const TRIGRAM_SECTION: usize = 6;
+
+type Segment = Vec<String>;
+
+const STYLES_TESTED: [Style; 6] = [
+    Style::Telex,
+    Style::Vni,
+    Style::Tone,
+    Style::ToneVni,
+    Style::Bare,
+    Style::Mixed,
+];
+
+/// One part of the system is removed at a time. Full must stay first: the others are compared to it.
+#[derive(Clone, Copy, PartialEq)]
+enum Variant {
+    Full,
+    NoTrigram,
+    Unigram,
+    NoAdapt,
+    NoRevise,
+    NoLiteral,
+    NoLoan,
+    NoSwitchCost,
+    GuessOff,
+}
+
+const VARIANTS: [(Variant, &str); 9] = [
+    (Variant::Full, "full"),
+    (Variant::NoTrigram, "no-trigram"),
+    (Variant::Unigram, "unigram"),
+    (Variant::NoAdapt, "no-adapt"),
+    (Variant::NoRevise, "no-revise"),
+    (Variant::NoLiteral, "no-literal"),
+    (Variant::NoLoan, "no-loan"),
+    (Variant::NoSwitchCost, "no-switchcost"),
+    (Variant::GuessOff, "guess-off"),
+];
+
+impl Variant {
+    fn engine(self, model: &[u8]) -> Engine {
+        let model = match self {
+            Variant::NoTrigram => without_tables(model, &[TRIGRAM_SECTION]),
+            Variant::Unigram => without_tables(model, &[BIGRAM_SECTION, TRIGRAM_SECTION]),
+            _ => model.to_vec(),
+        };
+        let mut engine = Engine::new(Model::load(&model).unwrap());
+        // omitted marks can only be restored with the option on; it is off by default since 0.1.0-alpha.3
+        engine.guess = self != Variant::GuessOff;
+        let params = &mut engine.params;
+        match self {
+            Variant::NoLiteral => {
+                params.add_hat = 0.0;
+                params.add_hat_first = 0.0;
+            }
+            Variant::NoLoan => params.loan_word = 100.0,
+            Variant::NoSwitchCost => {
+                params.stay_language = 0.0;
+                params.switch_to_english = 0.0;
+                params.switch_to_vietnamese = 0.0;
+                params.start_english = 0.0;
+            }
+            _ => {}
+        }
+        engine
     }
 }
-#[derive(Clone, Copy)]
-struct Opt {
-    win: usize,
-    adapt: bool,
-}
-// per sentence: n, ok, vi, viok, en, enok, keys, tap1
-type Row = [usize; 8];
-fn live(e: &mut Engine, ls: &[Vec<String>], s: Style, o: Opt) -> Vec<Row> {
-    let rules = Rules::new();
-    let mut rnd = 7;
-    e.hist = [0.0; STYLES];
-    let mut out = vec![];
-    for l in ls {
-        let ks: Vec<String> = l.iter().map(|w| keys(w, s, &rules, &mut rnd)).collect();
-        let kr: Vec<&str> = ks.iter().map(|x| x.as_str()).collect();
-        let mut cx = Ctx::default();
-        let mut done: Vec<Tok> = vec![];
-        for i in 0..kr.len() {
-            let a = done.len();
-            let t = e.decode(&kr[a..=i], &[], cx);
-            if t.len() > o.win || i + 1 == kr.len() {
-                let k = if i + 1 == kr.len() { t.len() } else { 1 };
-                for x in t.into_iter().take(k) {
-                    cx = e.push(cx, &x);
-                    if o.adapt {
-                        e.learn(&x);
-                    }
-                    done.push(x);
-                }
-            }
+
+/// Copy of the model with the fingerprints of the given hash tables cleared, so no key is found.
+/// Each table section follows a 4 byte section that holds its number of slots.
+fn without_tables(model: &[u8], sections: &[usize]) -> Vec<u8> {
+    let number = |at: usize| u32::from_le_bytes(model[at..at + 4].try_into().unwrap()) as usize;
+    let mut out = model.to_vec();
+    let (mut at, mut section, mut slots) = (0, 0, 0);
+    while at + 4 <= model.len() {
+        let (len, start) = (number(at), at + 4);
+        if sections.contains(&section) {
+            out[start..start + 2 * slots].fill(0);
         }
-        let mut r = [0; 8];
-        for (w, t) in l.iter().zip(&done) {
-            let g = norm(w);
-            let ok = (norm(&t.text) == g) as usize;
-            r[0] += 1;
-            r[1] += ok;
-            if is_vi(w, &rules).is_some() {
-                r[2] += 1;
-                r[3] += ok;
-                r[6] += t.raw.chars().count();
-            } else {
-                r[4] += 1;
-                r[5] += ok;
-            }
-            if ok == 0 && t.alts.iter().find(|a| a.0 != t.text).map_or(false, |a| norm(&a.0) == g) {
-                r[7] += 1;
-            }
+        if len == 4 {
+            slots = number(start);
         }
-        out.push(r);
+        at = start + len;
+        section += 1;
     }
     out
 }
-fn classic_rows(ls: &[Vec<String>], vni: bool, chk: bool) -> Vec<Row> {
+
+/// Counts for one segment
+#[derive(Default, Clone, Copy)]
+struct Row {
+    words: usize,
+    right: usize,
+    vietnamese: usize,
+    vietnamese_right: usize,
+    others: usize,
+    others_right: usize,
+    /// keys typed for the Vietnamese words
+    keys: usize,
+    /// wrong words fixed by the first alternative
+    one_tap: usize,
+}
+
+impl Row {
+    fn add_word(&mut self, right: bool, vietnamese: bool, keys: usize) {
+        self.words += 1;
+        self.right += right as usize;
+        if vietnamese {
+            self.vietnamese += 1;
+            self.vietnamese_right += right as usize;
+            self.keys += keys;
+        } else {
+            self.others += 1;
+            self.others_right += right as usize;
+        }
+    }
+
+    fn sum(rows: &[Row]) -> Row {
+        rows.iter().fold(Row::default(), |a, b| Row {
+            words: a.words + b.words,
+            right: a.right + b.right,
+            vietnamese: a.vietnamese + b.vietnamese,
+            vietnamese_right: a.vietnamese_right + b.vietnamese_right,
+            others: a.others + b.others,
+            others_right: a.others_right + b.others_right,
+            keys: a.keys + b.keys,
+            one_tap: a.one_tap + b.one_tap,
+        })
+    }
+}
+
+fn vilex_rows(engine: &mut Engine, text: &[Segment], style: Style, variant: Variant) -> Vec<Row> {
     let rules = Rules::new();
-    let mut rnd = 1;
-    ls.iter()
-        .map(|l| {
-            let mut r = [0; 8];
-            for w in l {
-                let k = keys(w, if vni { Style::Vni } else { Style::Telex }, &rules, &mut rnd);
-                let ok = (norm(&classic(&k, vni, chk, &rules)) == norm(w)) as usize;
-                r[0] += 1;
-                r[1] += ok;
-                if is_vi(w, &rules).is_some() {
-                    r[2] += 1;
-                    r[3] += ok;
-                    r[6] += k.chars().count();
-                } else {
-                    r[4] += 1;
-                    r[5] += ok;
+    let mut seed = 7;
+    let window = (variant != Variant::NoRevise) as usize;
+    let learn = variant != Variant::NoAdapt;
+    engine.habits = [0.0; STYLES];
+    text.iter()
+        .map(|segment| {
+            let typed: Vec<String> = segment
+                .iter()
+                .map(|word| keys(word, style, &rules, &mut seed))
+                .collect();
+            let mut row = Row::default();
+            let done = type_sentence(engine, &typed, window, learn);
+            for (word, (token, _)) in segment.iter().zip(&done) {
+                let want = normalize(word);
+                let right = normalize(&token.text) == want;
+                let vietnamese = is_vi(word, &rules).is_some();
+                row.add_word(right, vietnamese, token.raw.chars().count());
+                let next = token.alts.iter().find(|a| a.0 != token.text);
+                if !right && next.is_some_and(|a| normalize(&a.0) == want) {
+                    row.one_tap += 1;
                 }
             }
-            r
+            row
         })
         .collect()
 }
-fn rep(name: &str, v: &[Row]) {
-    let sum = |ix: &mut dyn Iterator<Item = usize>| {
-        let mut t = [0usize; 8];
-        for i in ix {
-            for k in 0..8 {
-                t[k] += v[i][k];
+
+fn classic_rows(text: &[Segment], vni: bool, check: bool) -> Vec<Row> {
+    let rules = Rules::new();
+    let mut seed = 1;
+    let style = if vni { Style::Vni } else { Style::Telex };
+    text.iter()
+        .map(|segment| {
+            let mut row = Row::default();
+            for word in segment {
+                let typed = keys(word, style, &rules, &mut seed);
+                let right = normalize(&classic(&typed, vni, check, &rules)) == normalize(word);
+                let vietnamese = is_vi(word, &rules).is_some();
+                row.add_word(right, vietnamese, typed.chars().count());
             }
-        }
-        t
-    };
-    let t = sum(&mut (0..v.len()));
-    let mut rng = 12345u64;
-    let mut b: Vec<f64> = (0..2000)
-        .map(|_| {
-            let mut n = 0;
-            let mut ok = 0;
-            for _ in 0..v.len() {
-                rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-                let i = ((rng >> 33) as usize) % v.len();
-                n += v[i][0];
-                ok += v[i][1];
-            }
-            100.0 * ok as f64 / n as f64
+            row
         })
-        .collect();
-    b.sort_by(|a, b| a.total_cmp(b));
-    let p = |a: usize, b: usize| 100.0 * a as f64 / b.max(1) as f64;
+        .collect()
+}
+
+fn print_rows(name: &str, rows: &[Row]) {
+    let total = Row::sum(rows);
+    let accuracy = bootstrap(12345, 2000, rows.len(), |draw| {
+        let (mut words, mut right) = (0, 0);
+        for _ in 0..rows.len() {
+            let row = rows[draw()];
+            words += row.words;
+            right += row.right;
+        }
+        100.0 * right as f64 / words as f64
+    });
+    let percent = |part: usize, whole: usize| 100.0 * part as f64 / whole.max(1) as f64;
+    let perfect = rows.iter().filter(|r| r.words == r.right).count();
+    let columns = [
+        name.to_string(),
+        format!("n {}", total.words),
+        format!(
+            "acc {:.2} [{:.2},{:.2}]",
+            percent(total.right, total.words),
+            accuracy[50],
+            accuracy[1949]
+        ),
+        format!(
+            "vi {:.2}",
+            percent(total.vietnamese_right, total.vietnamese)
+        ),
+        format!(
+            "nonvi {:.2} (n {})",
+            percent(total.others_right, total.others),
+            total.others
+        ),
+        format!("keys {:.3}", total.keys as f64 / total.vietnamese as f64),
+        format!("sent {:.1}", percent(perfect, rows.len())),
+        format!(
+            "tap1 {:.0}",
+            percent(total.one_tap, total.words - total.right)
+        ),
+    ];
+    println!("{}", columns.join(" | "));
+}
+
+/// Difference in accuracy to the full system on the same segments
+fn print_difference(name: &str, rows: &[Row], full: &[Row]) {
+    let (total, total_full) = (Row::sum(rows), Row::sum(full));
+    let difference = 100.0 * (total.right as f64 - total_full.right as f64) / total.words as f64;
+    let interval = bootstrap(99, 4000, rows.len(), |draw| {
+        let (mut words, mut gained) = (0, 0);
+        for _ in 0..rows.len() {
+            let i = draw();
+            words += rows[i].words as i64;
+            gained += rows[i].right as i64 - full[i].right as i64;
+        }
+        100.0 * gained as f64 / words as f64
+    });
     println!(
-        "{name} | n {} | acc {:.2} [{:.2},{:.2}] | vi {:.2} | nonvi {:.2} (n {}) | keys {:.3} | sent {:.1} | tap1 {:.0}",
-        t[0],
-        p(t[1], t[0]),
-        b[50],
-        b[1949],
-        p(t[3], t[2]),
-        p(t[5], t[4]),
-        t[4],
-        t[6] as f64 / t[2] as f64,
-        p(v.iter().filter(|r| r[0] == r[1]).count(), v.len()),
-        p(t[7], t[0] - t[1])
+        "D {name} {difference:+.2} [{:+.2},{:+.2}]",
+        interval[100], interval[3899]
     );
 }
-fn zero(d: &[u8], secs: &[usize]) -> Vec<u8> {
-    let mut o = d.to_vec();
-    let (mut p, mut i) = (0, 0);
-    let mut prev = 0usize;
-    while p + 4 <= d.len() {
-        let n = u32::from_le_bytes(d[p..p + 4].try_into().unwrap()) as usize;
-        if secs.contains(&i) {
-            for x in &mut o[p + 4..p + 4 + 2 * prev] {
-                *x = 0;
-            }
+
+/// Every variant with every typing style, in the order of VARIANTS then STYLES_TESTED
+fn ablation(model: &[u8], text: &[Segment]) -> Vec<(String, Vec<Row>)> {
+    let jobs: Vec<(Variant, &str, Style)> = VARIANTS
+        .iter()
+        .flat_map(|(variant, name)| STYLES_TESTED.map(|style| (*variant, *name, style)))
+        .collect();
+    let next = AtomicUsize::new(0);
+    let results = Mutex::new(vec![]);
+    std::thread::scope(|scope| {
+        for _ in 0..THREADS {
+            scope.spawn(|| loop {
+                let job = next.fetch_add(1, Ordering::SeqCst);
+                let Some((variant, name, style)) = jobs.get(job) else {
+                    break;
+                };
+                let rows = vilex_rows(&mut variant.engine(model), text, *style, *variant);
+                let name = format!("{name} {style:?}");
+                results.lock().unwrap().push((job, (name, rows)));
+            });
         }
-        if n == 4 {
-            prev = u32::from_le_bytes(d[p + 4..p + 8].try_into().unwrap()) as usize;
-        }
-        p += 4 + n;
-        i += 1;
-    }
-    o
+    });
+    let mut results = results.into_inner().unwrap();
+    results.sort_by_key(|(job, _)| *job);
+    results.into_iter().map(|(_, result)| result).collect()
 }
+
+/// Each keystroke decodes the previous word and the current one
+fn print_latency(model: &[u8], text: &[Segment]) {
+    let start = Instant::now();
+    let mut engine = Engine::new(Model::load(model).unwrap());
+    engine.guess = true;
+    println!("load ms {:.1}", start.elapsed().as_secs_f64() * 1e3);
+    let rules = Rules::new();
+    let mut seed = 7;
+    let mut times: Vec<f64> = vec![];
+    for segment in text.iter().take(300) {
+        let mut before: Option<String> = None;
+        for word in segment {
+            let typed = keys(word, Style::Telex, &rules, &mut seed);
+            for (at, c) in typed.char_indices() {
+                let current = &typed[..at + c.len_utf8()];
+                let words: Vec<&str> = before.as_deref().into_iter().chain([current]).collect();
+                let start = Instant::now();
+                black_box(engine.decode(&words, &[], Context::default()));
+                times.push(start.elapsed().as_secs_f64() * 1e6);
+            }
+            before = Some(typed);
+        }
+    }
+    times.sort_by(f64::total_cmp);
+    let quantile = |p: f64| times[((times.len() - 1) as f64 * p) as usize];
+    println!(
+        "latency us n {} median {:.0} p95 {:.0} p99 {:.0} max {:.0}",
+        times.len(),
+        quantile(0.5),
+        quantile(0.95),
+        quantile(0.99),
+        quantile(1.0)
+    );
+}
+
 fn main() {
-    let a: Vec<String> = std::env::args().collect();
-    let d = std::fs::read(&a[1]).unwrap();
-    let ls: Vec<Vec<String>> = std::fs::read_to_string(&a[2])
+    let args: Vec<String> = std::env::args().collect();
+    let model = std::fs::read(&args[1]).unwrap();
+    let text: Vec<Segment> = std::fs::read_to_string(&args[2])
         .unwrap()
         .lines()
-        .filter(|l| !l.trim().is_empty())
-        .map(|l| l.split_whitespace().map(|x| x.to_string()).collect())
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| line.split_whitespace().map(str::to_string).collect())
         .collect();
-    println!("{} segments", ls.len());
-    for (n, v, c) in [
+    println!("{} segments", text.len());
+    for (name, vni, check) in [
         ("telex-plain", false, false),
         ("telex-check", false, true),
         ("vni-plain", true, false),
         ("vni-check", true, true),
     ] {
-        rep(n, &classic_rows(&ls, v, c));
+        print_rows(name, &classic_rows(&text, vni, check));
     }
-    let st = [Style::Telex, Style::Vni, Style::Tone, Style::ToneVni, Style::Bare, Style::Mixed];
-    let names = [
-        "full",
-        "no-trigram",
-        "unigram",
-        "no-adapt",
-        "no-revise",
-        "no-literal",
-        "no-loan",
-        "no-switchcost",
-        "guess-off",
-    ];
-    let jobs: Vec<(usize, usize)> = (0..names.len()).flat_map(|i| (0..st.len()).map(move |j| (i, j))).collect();
-    let nx = std::sync::atomic::AtomicUsize::new(0);
-    let res = std::sync::Mutex::new(vec![]);
-    std::thread::scope(|sc| {
-        for _ in 0..4 {
-            sc.spawn(|| loop {
-                let k = nx.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                if k >= jobs.len() {
-                    break;
-                }
-                let (i, j) = jobs[k];
-                let m = match i {
-                    1 => zero(&d, &[6]),
-                    2 => zero(&d, &[4, 6]),
-                    _ => d.clone(),
-                };
-                let mut e = Engine::new(Model::load(&m).unwrap());
-                // omitted marks can only be restored with the option on; it is off by default since 0.1.0-alpha.3
-                e.guess = i != 8;
-                let mut o = Opt { win: 1, adapt: true };
-                match i {
-                    3 => o.adapt = false,
-                    4 => o.win = 0,
-                    5 => {
-                        e.p.lit = 0.0;
-                        e.p.lit_first = 0.0
-                    }
-                    6 => e.p.loan = 100.0,
-                    7 => {
-                        e.p.stay = 0.0;
-                        e.p.hop_ve = 0.0;
-                        e.p.hop_ev = 0.0;
-                        e.p.start_en = 0.0
-                    }
-                    _ => {}
-                }
-                let r = live(&mut e, &ls, st[j], o);
-                res.lock().unwrap().push((k, r));
-            });
-        }
-    });
-    let mut v = res.into_inner().unwrap();
-    v.sort_by_key(|x| x.0);
-    for (k, r) in &v {
-        let (i, j) = jobs[*k];
-        rep(&format!("{} {:?}", names[i], st[j]), r);
+
+    let results = ablation(&model, &text);
+    for (name, rows) in &results {
+        print_rows(name, rows);
     }
     println!("paired diff vs full");
-    for (k, r) in &v {
-        let (i, j) = jobs[*k];
-        if i == 0 {
-            continue;
-        }
-        let f = &v[j].1;
-        let mut g = 99u64;
-        let l = r.len();
-        let nt: f64 = r.iter().map(|x| x[0] as f64).sum();
-        let dd: f64 = 100.0 * r.iter().zip(f).map(|(a, b)| a[1] as f64 - b[1] as f64).sum::<f64>() / nt;
-        let mut b: Vec<f64> = (0..4000)
-            .map(|_| {
-                let (mut n, mut d) = (0i64, 0i64);
-                for _ in 0..l {
-                    g = g.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-                    let q = ((g >> 33) as usize) % l;
-                    n += r[q][0] as i64;
-                    d += r[q][1] as i64 - f[q][1] as i64;
-                }
-                100.0 * d as f64 / n as f64
-            })
-            .collect();
-        b.sort_by(|a, b| a.total_cmp(b));
-        println!("D {} {:?} {:+.2} [{:+.2},{:+.2}]", names[i], st[j], dd, b[100], b[3899]);
+    let (full, others) = results.split_at(STYLES_TESTED.len());
+    for (i, (name, rows)) in others.iter().enumerate() {
+        print_difference(name, rows, &full[i % full.len()].1);
     }
-    // latency: each keystroke decodes previous + current word
-    let t0 = Instant::now();
-    let mut e = Engine::new(Model::load(&d).unwrap());
-    e.guess = true;
-    println!("load ms {:.1}", t0.elapsed().as_secs_f64() * 1e3);
-    let rules = Rules::new();
-    let mut rnd = 7;
-    let mut ts: Vec<f64> = vec![];
-    for l in ls.iter().take(300) {
-        let ks: Vec<String> = l.iter().map(|w| keys(w, Style::Telex, &rules, &mut rnd)).collect();
-        for i in 0..ks.len() {
-            let c: Vec<char> = ks[i].chars().collect();
-            for j in 1..=c.len() {
-                let cur: String = c[..j].iter().collect();
-                let v: Vec<&str> = if i > 0 { vec![&ks[i - 1], &cur] } else { vec![&cur] };
-                let t = Instant::now();
-                std::hint::black_box(e.decode(&v, &[], Ctx::default()));
-                ts.push(t.elapsed().as_secs_f64() * 1e6);
-            }
-        }
-    }
-    e.reset();
-    ts.sort_by(|a, b| a.total_cmp(b));
-    let q = |p: f64| ts[((ts.len() - 1) as f64 * p) as usize];
-    println!(
-        "latency us n {} median {:.0} p95 {:.0} p99 {:.0} max {:.0}",
-        ts.len(),
-        q(0.5),
-        q(0.95),
-        q(0.99),
-        q(1.0)
-    );
+    print_latency(&model, &text);
 }

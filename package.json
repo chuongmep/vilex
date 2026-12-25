@@ -1,0 +1,14 @@
+{
+  "name": "vilex",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "node tests/web-bridge.mjs && node tests/web-page.mjs && node tests/ui-layout.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0",
+    "prettier": "3.10.3"
+  }
+}

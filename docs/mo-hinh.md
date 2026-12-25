@@ -48,7 +48,7 @@ Cần xác nhận: train.rs có thể đọc thêm tệp lời nói talk.txt. Re
 4. Trộn tần suất đơn: 30% Wikipedia, 45% phụ đề, 25% wordfreq, để bớt giọng bách khoa.
 5. Tỉa: cặp gặp dưới 2 lần và bộ ba dưới 3 lần bị bỏ, rồi chỉ giữ những mục giúp đoán tốt hơn nhiều nhất.
 6. Nén: mỗi xác suất 1 byte, mỗi khoá 2 byte. Đôi khi hai khoá có thể trùng, đổi lại tệp nhỏ.
-7. Chỉnh tham số của lõi bằng tune.rs trên tập dev. Tham số nằm trong core/src/engine.rs, không nằm trong ship.bin.
+7. Chỉnh tham số của lõi bằng tune.rs trên tập dev. Tham số nằm trong core/src/engine/params.rs, không nằm trong ship.bin.
 
 ### Khi gõ
 

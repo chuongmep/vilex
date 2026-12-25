@@ -1,38 +1,277 @@
-//! Đo trên văn bản giữ riêng. bench <mô hình> <chế độ> <tệp...>  Kết quả là mô phỏng, không phải người thật.
+//! Đo trên văn bản giữ riêng. Kết quả là mô phỏng, không phải người thật.
+//! Chạy: bench <mô hình> <chế độ> <tệp...>
+//! Chế độ: all, classic, hoặc tên các Style cách nhau bằng dấu phẩy.
+//! Biến môi trường: WIN số từ được sửa lùi, SHOW số câu sai in ra, MAX số câu đọc mỗi tệp
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 use vilex_core::{engine::*, model::Model, sim::*, syl::*};
-fn norm(w: &str) -> String { match parse(&w.to_lowercase()) { Some((b, t)) if t > 0 => { let c = compose(&b, t, false); if w.starts_with(|c: char| c.is_uppercase()) { let mut x = c.chars(); x.next().unwrap().to_uppercase().collect::<String>() + x.as_str() } else { c } } _ => w.to_string() } }
-#[derive(Default, Clone, Debug)]
-pub struct R { n: usize, ok: usize, vi: usize, viok: usize, en: usize, enok: usize, keys: usize, tap1: usize, tap2: usize, tapn: usize, lost: usize, late: usize, lateok: usize, sent: usize, sentok: usize }
-/// gõ trực tiếp: mỗi lần có một từ mới thì giải mã lại win từ trước đó, từ cũ hơn thì khoá
-pub fn live(e: &mut Engine, lines: &[Vec<String>], s: Style, win: usize, show: usize) -> R {
-    let mut r = R::default(); let rules = Rules::new(); let mut rnd = 7u32; let mut shown = 0;
-    e.hist = [0.0; STYLES];
-    for l in lines {
-        let ks: Vec<String> = l.iter().map(|w| keys(w, s, &rules, &mut rnd)).collect(); let kr: Vec<&str> = ks.iter().map(|x| x.as_str()).collect();
-        let mut cx = Ctx::default(); let mut done: Vec<Tok> = vec![]; let mut first: Vec<String> = vec![];
-        for i in 0..kr.len() { let a = done.len(); let t = e.decode(&kr[a..=i], &[], cx); first.push(t.last().unwrap().text.clone());
-            if t.len() > win || i + 1 == kr.len() { let k = if i + 1 == kr.len() { t.len() } else { 1 }; for x in t.into_iter().take(k) { cx = e.push(cx, &x); e.learn(&x); done.push(x); } } }
-        let mut all = true;
-        for ((w, t), f) in l.iter().zip(&done).zip(&first) {
-            let g = norm(w); let ok = norm(&t.text) == g; let vi = is_vi(w, &rules).is_some(); r.n += 1; r.ok += ok as usize; all &= ok;
-            if vi { r.vi += 1; r.viok += ok as usize; r.keys += t.raw.chars().count(); } else { r.en += 1; r.enok += ok as usize; }
-            if *f != t.text { r.late += 1; r.lateok += ok as usize; }
-            if !ok { let p = t.alts.iter().filter(|a| a.0 != t.text).position(|a| norm(&a.0) == g); match p { Some(0) => r.tap1 += 1, Some(1) => r.tap2 += 1, Some(_) => r.tapn += 1, None => r.lost += 1 } }
-        }
-        r.sent += 1; r.sentok += all as usize;
-        if !all && shown < show { shown += 1; println!("  go  : {}\n  dung: {}\n  ra  : {}", ks.join(" "), l.join(" "), done.iter().zip(l).map(|(t, w)| if norm(&t.text) == norm(w) { t.text.clone() } else { format!("[{}|{:.1}]", t.text, t.margin) }).collect::<Vec<_>>().join(" ")); }
-    } r
+
+const THREADS: usize = 4;
+
+type Text = Vec<Vec<String>>;
+
+/// Đặt lại dấu thanh kiểu cũ, giữ chữ hoa đầu từ
+fn normalize_keep_case(word: &str) -> String {
+    let Some((base, tone)) = parse(&word.to_lowercase()).filter(|(_, tone)| *tone > 0) else {
+        return word.to_string();
+    };
+    let text = compose(&base, tone, false);
+    if word.starts_with(char::is_uppercase) {
+        let mut rest = text.chars();
+        let first = rest.next().unwrap().to_uppercase();
+        first.collect::<String>() + rest.as_str()
+    } else {
+        text
+    }
 }
-fn pc(a: usize, b: usize) -> f64 { if b == 0 { f64::NAN } else { 100.0 * a as f64 / b as f64 } }
+
+fn same(a: &str, b: &str) -> bool {
+    normalize_keep_case(a) == normalize_keep_case(b)
+}
+
+fn percent(part: usize, whole: usize) -> f64 {
+    if whole == 0 {
+        f64::NAN
+    } else {
+        100.0 * part as f64 / whole as f64
+    }
+}
+
+/// Đếm số lần đúng trên tổng số
+#[derive(Default, Clone, Copy)]
+struct Tally {
+    total: usize,
+    right: usize,
+}
+
+impl Tally {
+    fn add(&mut self, right: bool) {
+        self.total += 1;
+        self.right += right as usize;
+    }
+
+    fn percent(&self) -> f64 {
+        percent(self.right, self.total)
+    }
+}
+
+#[derive(Default)]
+struct Report {
+    words: Tally,
+    vietnamese: Tally,
+    others: Tally,
+    sentences: Tally,
+    /// từ được sửa lùi, và sửa có đúng không
+    revised: Tally,
+    /// số phím của các từ tiếng Việt
+    keys: usize,
+    /// từ sai cứu được bằng một lần chạm, hai lần, nhiều hơn, hoặc không cứu được
+    one_tap: usize,
+    two_taps: usize,
+    more_taps: usize,
+    lost: usize,
+}
+
+impl Report {
+    fn add_word(&mut self, word: &str, token: &Token, first_guess: &str, rules: &Rules) -> bool {
+        let right = same(&token.text, word);
+        self.words.add(right);
+        if is_vi(word, rules).is_some() {
+            self.vietnamese.add(right);
+            self.keys += token.raw.chars().count();
+        } else {
+            self.others.add(right);
+        }
+        if first_guess != token.text {
+            self.revised.add(right);
+        }
+        if !right {
+            let mut others = token.alts.iter().filter(|a| a.0 != token.text);
+            match others.position(|a| same(&a.0, word)) {
+                Some(0) => self.one_tap += 1,
+                Some(1) => self.two_taps += 1,
+                Some(_) => self.more_taps += 1,
+                None => self.lost += 1,
+            }
+        }
+        right
+    }
+}
+
+fn print_mistakes(line: &[String], typed: &[String], done: &[(Token, String)]) {
+    let shown: Vec<String> = done
+        .iter()
+        .zip(line)
+        .map(|((token, _), word)| {
+            if same(&token.text, word) {
+                token.text.clone()
+            } else {
+                format!("[{}|{:.1}]", token.text, token.margin)
+            }
+        })
+        .collect();
+    println!("  go  : {}", typed.join(" "));
+    println!("  dung: {}", line.join(" "));
+    println!("  ra  : {}", shown.join(" "));
+}
+
+fn measure(engine: &mut Engine, text: &Text, style: Style, window: usize, show: usize) -> Report {
+    let rules = Rules::new();
+    let mut seed = 7;
+    let mut shown = 0;
+    let mut report = Report::default();
+    engine.habits = [0.0; STYLES];
+    for line in text {
+        let typed: Vec<String> = line
+            .iter()
+            .map(|word| keys(word, style, &rules, &mut seed))
+            .collect();
+        let done = type_sentence(engine, &typed, window, true);
+        let mut all_right = true;
+        for (word, (token, first_guess)) in line.iter().zip(&done) {
+            all_right &= report.add_word(word, token, first_guess, &rules);
+        }
+        report.sentences.add(all_right);
+        if !all_right && shown < show {
+            shown += 1;
+            print_mistakes(line, &typed, &done);
+        }
+    }
+    report
+}
+
+fn print_classic(files: &[(String, Text)]) {
+    let rules = Rules::new();
+    println!("tep | kieu | dung % | Anh bi doi % | phim/am tiet");
+    for (file, text) in files {
+        for (name, vni, check) in [
+            ("telex", false, false),
+            ("telex+luat", false, true),
+            ("vni", true, false),
+            ("vni+luat", true, true),
+        ] {
+            let style = if vni { Style::Vni } else { Style::Telex };
+            let (mut words, mut others) = (Tally::default(), Tally::default());
+            let (mut syllables, mut key_count, mut seed) = (0, 0, 1);
+            for word in text.iter().flatten() {
+                let typed = keys(word, style, &rules, &mut seed);
+                let right = same(&classic(&typed, vni, check, &rules), word);
+                words.add(right);
+                if is_vi(word, &rules).is_some() {
+                    syllables += 1;
+                    key_count += typed.chars().count();
+                } else {
+                    others.add(right);
+                }
+            }
+            println!(
+                "{file} | {name} | {:.2} | {:.2} | {:.3}",
+                words.percent(),
+                percent(others.total - others.right, others.total),
+                key_count as f64 / syllables as f64
+            );
+        }
+    }
+}
+
+fn print_report(file: &str, style: Style, r: &Report) {
+    let wrong = r.words.total - r.words.right;
+    let columns = [
+        file.to_string(),
+        format!("{style:?}"),
+        format!("{:.2}", r.words.percent()),
+        format!("{:.2}", r.vietnamese.percent()),
+        format!("{:.2}", r.others.percent()),
+        format!("{:.1}", r.sentences.percent()),
+        format!("{:.3}", r.keys as f64 / r.vietnamese.total.max(1) as f64),
+        format!("{:.0}", percent(r.one_tap, wrong)),
+        format!("{:.0}", percent(r.two_taps, wrong)),
+        format!("{:.0}", percent(r.more_taps, wrong)),
+        format!("{:.0}", percent(r.lost, wrong)),
+        format!(
+            "{:.2} ({:.0})",
+            percent(r.revised.total, r.words.total),
+            r.revised.percent()
+        ),
+    ];
+    println!("{}", columns.join(" | "));
+}
+
+fn number_from_env(name: &str, default: usize) -> usize {
+    let value = std::env::var(name).ok();
+    value.and_then(|x| x.parse().ok()).unwrap_or(default)
+}
+
+fn read_text(path: &str, max_lines: usize) -> (String, Text) {
+    let name = path.rsplit('/').next().unwrap().to_string();
+    let text = std::fs::read_to_string(path).unwrap();
+    let lines = text
+        .lines()
+        .take(max_lines)
+        .map(|line| line.split(' ').map(str::to_string).collect())
+        .collect();
+    (name, lines)
+}
+
 fn main() {
-    let a: Vec<String> = std::env::args().collect(); let d = std::fs::read(&a[1]).unwrap(); let mode = a[2].as_str();
-    let env = |k: &str, v: usize| std::env::var(k).ok().and_then(|x| x.parse().ok()).unwrap_or(v); let (win, show, max) = (env("WIN", 1), env("SHOW", 0), env("MAX", 600));
-    let sel: Vec<Style> = ALL.iter().copied().filter(|s| mode == "all" || mode.split(',').any(|m| m.eq_ignore_ascii_case(&format!("{s:?}")))).collect();
-    let files: Vec<(String, Vec<Vec<String>>)> = a[3..].iter().map(|p| (p.rsplit('/').next().unwrap().to_string(), std::fs::read_to_string(p).unwrap().lines().take(max).map(|l| l.split(' ').map(|x| x.to_string()).collect()).collect())).collect();
-    if mode == "classic" { let rules = Rules::new(); println!("tep | kieu | dung % | Anh bi doi % | phim/am tiet"); for (f, ls) in &files { for (nm, vni, chk) in [("telex", false, false), ("telex+luat", false, true), ("vni", true, false), ("vni+luat", true, true)] { let (mut n, mut ok, mut en, mut eb, mut vi, mut k) = (0, 0, 0, 0, 0, 0); let mut rnd = 1; for w in ls.iter().flatten() { let ks = keys(w, if vni { Style::Vni } else { Style::Telex }, &rules, &mut rnd); let g = norm(&classic(&ks, vni, chk, &rules)) == norm(w); n += 1; ok += g as usize; if is_vi(w, &rules).is_some() { vi += 1; k += ks.chars().count(); } else { en += 1; eb += !g as usize; } } println!("{f} | {nm} | {:.2} | {:.2} | {:.3}", pc(ok, n), pc(eb, en), k as f64 / vi as f64); } } return; }
-    println!("tep | kieu | tu dung % | Viet % | khong phai Viet % | cau dung % | phim/am tiet | 1 cham % | 2 cham % | nhieu cham % | khong cuu % | sua lui % (dung)");
-    let jobs: Vec<(usize, Style)> = files.iter().enumerate().flat_map(|(i, _)| sel.iter().map(move |s| (i, *s))).collect(); let next = std::sync::atomic::AtomicUsize::new(0); let res = std::sync::Mutex::new(vec![]);
-    std::thread::scope(|sc| { for _ in 0..if show > 0 { 1 } else { 4 } { sc.spawn(|| { let mut e = Engine::new(Model::load(&d).unwrap()); loop { let j = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst); if j >= jobs.len() { break; } let (f, s) = jobs[j]; let r = live(&mut e, &files[f].1, s, win, show); res.lock().unwrap().push((j, r)); } }); } });
-    let mut v = res.into_inner().unwrap(); v.sort_by_key(|x| x.0);
-    for (j, r) in v { let (f, s) = jobs[j]; let bad = r.n - r.ok; println!("{} | {s:?} | {:.2} | {:.2} | {:.2} | {:.1} | {:.3} | {:.0} | {:.0} | {:.0} | {:.0} | {:.2} ({:.0})", files[f].0, pc(r.ok, r.n), pc(r.viok, r.vi), pc(r.enok, r.en), pc(r.sentok, r.sent), r.keys as f64 / r.vi.max(1) as f64, pc(r.tap1, bad), pc(r.tap2, bad), pc(r.tapn, bad), pc(r.lost, bad), pc(r.late, r.n), pc(r.lateok, r.late)); }
+    let args: Vec<String> = std::env::args().collect();
+    let model = std::fs::read(&args[1]).unwrap();
+    let mode = args[2].as_str();
+    let window = number_from_env("WIN", 1);
+    let show = number_from_env("SHOW", 0);
+    let max_lines = number_from_env("MAX", 600);
+    let files: Vec<(String, Text)> = args[3..].iter().map(|p| read_text(p, max_lines)).collect();
+    if mode == "classic" {
+        return print_classic(&files);
+    }
+
+    let chosen = |style: &Style| {
+        let name = format!("{style:?}");
+        mode == "all" || mode.split(',').any(|m| m.eq_ignore_ascii_case(&name))
+    };
+    let styles: Vec<Style> = ALL.into_iter().filter(chosen).collect();
+    let jobs: Vec<(&(String, Text), Style)> = files
+        .iter()
+        .flat_map(|file| styles.iter().map(move |s| (file, *s)))
+        .collect();
+    let header = [
+        "tep",
+        "kieu",
+        "tu dung %",
+        "Viet %",
+        "khong phai Viet %",
+        "cau dung %",
+        "phim/am tiet",
+        "1 cham %",
+        "2 cham %",
+        "nhieu cham %",
+        "khong cuu %",
+        "sua lui % (dung)",
+    ];
+    println!("{}", header.join(" | "));
+    let next = AtomicUsize::new(0);
+    let results = Mutex::new(vec![]);
+    // in câu sai thì chạy một luồng, để các câu không lẫn vào nhau
+    let threads = if show > 0 { 1 } else { THREADS };
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                let mut engine = Engine::new(Model::load(&model).unwrap());
+                loop {
+                    let job = next.fetch_add(1, Ordering::SeqCst);
+                    let Some(((_, text), style)) = jobs.get(job) else {
+                        break;
+                    };
+                    let report = measure(&mut engine, text, *style, window, show);
+                    results.lock().unwrap().push((job, report));
+                }
+            });
+        }
+    });
+    let mut results = results.into_inner().unwrap();
+    results.sort_by_key(|(job, _)| *job);
+    for (job, report) in results {
+        let ((file, _), style) = jobs[job];
+        print_report(file, style, &report);
+    }
 }

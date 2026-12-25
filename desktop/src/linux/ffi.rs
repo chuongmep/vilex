@@ -1,0 +1,69 @@
+//! Các hàm của IBus và GObject mà Vilex dùng.
+
+use std::{
+    ffi::{c_char, c_int, c_uint, c_void, CStr},
+    ptr::null_mut,
+};
+
+pub type Ptr = *mut c_void;
+
+#[link(name = "ibus-1.0")]
+extern "C" {
+    pub fn ibus_init();
+    pub fn ibus_main();
+    pub fn ibus_quit();
+    pub fn ibus_bus_new() -> Ptr;
+    pub fn ibus_bus_is_connected(bus: Ptr) -> c_int;
+    pub fn ibus_bus_get_connection(bus: Ptr) -> Ptr;
+    pub fn ibus_bus_request_name(bus: Ptr, name: *const c_char, flags: c_uint) -> c_uint;
+    pub fn ibus_factory_new(conn: Ptr) -> Ptr;
+    pub fn ibus_engine_new(name: *const c_char, path: *const c_char, conn: Ptr) -> Ptr;
+    pub fn ibus_engine_commit_text(e: Ptr, text: Ptr);
+    pub fn ibus_engine_update_preedit_text_with_mode(
+        e: Ptr,
+        text: Ptr,
+        cursor: c_uint,
+        visible: c_int,
+        mode: c_uint,
+    );
+    pub fn ibus_engine_register_properties(e: Ptr, list: Ptr);
+    pub fn ibus_text_new_from_string(s: *const c_char) -> Ptr;
+    pub fn ibus_text_append_attribute(
+        t: Ptr,
+        kind: c_uint,
+        value: c_uint,
+        start: c_uint,
+        end: c_int,
+    );
+    pub fn ibus_prop_list_new() -> Ptr;
+    pub fn ibus_prop_list_append(list: Ptr, p: Ptr);
+    pub fn ibus_property_new(
+        key: *const c_char,
+        kind: c_uint,
+        label: Ptr,
+        icon: *const c_char,
+        tip: Ptr,
+        sensitive: c_int,
+        visible: c_int,
+        state: c_uint,
+        sub: Ptr,
+    ) -> Ptr;
+    pub fn ibus_keyval_to_unicode(k: c_uint) -> u32;
+}
+
+#[link(name = "gobject-2.0")]
+extern "C" {
+    pub fn g_signal_connect_data(
+        obj: Ptr,
+        signal: *const c_char,
+        cb: *const c_void,
+        data: Ptr,
+        destroy: Ptr,
+        flags: c_uint,
+    ) -> usize;
+}
+
+/// Gọi cb mỗi khi obj phát ra signal
+pub unsafe fn connect(obj: Ptr, signal: &CStr, cb: *const c_void) {
+    g_signal_connect_data(obj, signal.as_ptr(), cb, null_mut(), null_mut(), 0);
+}

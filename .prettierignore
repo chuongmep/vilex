@@ -1,0 +1,11 @@
+# Mô hình, từ điển, văn bản đo và tài liệu không phải mã nguồn
+*.md
+*.txt
+model/
+paper/
+results/
+target/
+desktop/dist/
+desktop/out/
+.wrangler/
+wrangler.jsonc

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="vi" translate="no" class="small">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="google" content="notranslate" />
+    <title>Vilex</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23b8281e'/%3E%3Cpath d='M15 16h10l7 22 7-22h10L37 48H27z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="settings.css" />
+  </head>
+  <body>
+    <aside>
+      <header>
+        <h1>Vilex</h1>
+        <div id="language" role="group" aria-label="Ngôn ngữ, Language">
+          <button lang="vi" data-language="vi" aria-label="Tiếng Việt" title="Tiếng Việt">
+            VI
+          </button>
+          <button lang="en" data-language="en" aria-label="English" title="English">EN</button>
+        </div>
+        <div id="window-buttons">
+          <button id="minimize">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9" /></svg>
+          </button>
+          <button id="close-window">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+          </button>
+        </div>
+      </header>
+      <div class="power-area">
+        <button id="power" role="switch">V</button>
+        <p id="state" aria-live="polite"></p>
+        <p id="state-hint"></p>
+      </div>
+      <footer>
+        <button data-text="allow" id="allow" hidden></button>
+        <button id="pause" aria-pressed="false"></button>
+        <button id="resize"></button>
+        <p id="closing-hint"></p>
+      </footer>
+    </aside>
+    <main>
+      <div class="tabs" role="tablist">
+        <button
+          role="tab"
+          id="tab-typing"
+          aria-controls="panel-typing"
+          data-text="tabTyping"
+        ></button>
+        <button role="tab" id="tab-words" aria-controls="panel-words" data-text="tabWords"></button>
+        <button id="update" aria-live="polite"></button>
+      </div>
+      <section id="panel-typing" role="tabpanel" aria-labelledby="tab-typing">
+        <textarea id="try-box" rows="1" spellcheck="false"></textarea>
+        <p class="hint" id="typing-hint"></p>
+        <div class="row">
+          <div>
+            <b data-text="method" id="method-label"></b>
+            <p id="method-detail"></p>
+          </div>
+          <div
+            class="choice four"
+            id="method"
+            role="radiogroup"
+            aria-labelledby="method-label"
+            aria-describedby="method-detail"
+          >
+            <button role="radio" data-method="mix">Mix</button>
+            <button role="radio" data-method="telex">Telex</button>
+            <button role="radio" data-method="vni">VNI</button>
+            <button role="radio" data-method="english" lang="en">English</button>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <b data-text="guess" id="guess-label"></b>
+            <p id="guess-detail"></p>
+          </div>
+          <button
+            class="switch"
+            data-item="guess"
+            role="switch"
+            aria-labelledby="guess-label"
+            aria-describedby="guess-detail"
+          ></button>
+        </div>
+        <div class="row">
+          <div>
+            <b data-text="switchKey" id="switch-key-label"></b>
+            <p data-text="switchKeyDetail"></p>
+          </div>
+          <div
+            class="choice"
+            data-item="ctrlSwitch"
+            role="radiogroup"
+            aria-labelledby="switch-key-label"
+          >
+            <button role="radio">Shift</button>
+            <button role="radio">Ctrl</button>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <b data-text="toneStyle" id="tone-style-label"></b>
+            <p data-text="toneStyleDetail"></p>
+          </div>
+          <div
+            class="choice"
+            data-item="newStyle"
+            role="radiogroup"
+            aria-labelledby="tone-style-label"
+          >
+            <button role="radio">hòa, thúy</button>
+            <button role="radio">hoà, thuý</button>
+          </div>
+        </div>
+        <div class="row" id="login-row">
+          <div>
+            <b data-text="login" id="login-label"></b>
+            <p data-text="loginDetail"></p>
+          </div>
+          <button
+            class="switch"
+            data-item="login"
+            role="switch"
+            aria-labelledby="login-label"
+          ></button>
+        </div>
+      </section>
+      <section id="panel-words" role="tabpanel" aria-labelledby="tab-words" hidden>
+        <div class="words-header">
+          <p class="hint" id="words-hint"></p>
+          <button class="text-button" id="forget-all"></button>
+        </div>
+        <ul id="words"></ul>
+      </section>
+      <footer id="about" class="hint">
+        <p>
+          <span id="version"></span> © 2026
+          <a href="https://github.com/chuongmep" data-open="github">@chuongmep</a>
+        </p>
+        <p><a href="mailto:chuongpqvn@gmail.com" data-open="email">chuongpqvn@gmail.com</a></p>
+      </footer>
+    </main>
+    <p id="lost" role="alert" hidden></p>
+    <script src="settings-text.js"></script>
+    <script src="settings.js"></script>
+  </body>
+</html>
