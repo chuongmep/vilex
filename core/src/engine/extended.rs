@@ -114,23 +114,43 @@ impl Engine {
     }
 
     /// Two words shortened into one: khphas gives khphá (khám phá), qcaos gives qcáo (quảng cáo).
-    /// Only kh and q with another consonant after them, because no English word starts like that
+    /// Only kh and q with another consonant after them, because no English word starts like that.
+    /// Also quá, quà, quả written without u: qas gives qá
     fn add_shortened_word(&self, keys: &Keys, found: &mut Vec<Candidate>) {
         let first = if keys.low.starts_with("kh") { 2 } else { 1 };
         let next = keys.chars.get(first);
         let consonant = next.is_some_and(|c| c.is_ascii_alphabetic() && !is_vowel(*c) && *c != 'w');
-        if !(first == 2 || keys.low.starts_with('q')) || !consonant {
+        let shortened = (first == 2 || keys.low.starts_with('q')) && consonant;
+        let cost = if shortened {
+            SHORTENED
+        } else if self.is_qua_without_u(keys) {
+            QUA_WITHOUT_U
+        } else {
             return;
+        };
+        if !shortened {
+            // qas is also the plural of qa, so an English sentence keeps it
+            found[0].cost = found[0].cost.min(PLAIN_QAS);
         }
         for c in self.marked_syllables(&keys.raw[first..], false) {
             found.push(Candidate {
                 lang: Lang::Vi,
                 id: UNKNOWN,
                 text: format!("{}{}", &keys.raw[..first], c.text),
-                cost: c.cost + SHORTENED,
+                cost: c.cost + cost,
                 marks: c.marks,
             });
         }
+    }
+
+    /// qas, qaf, qar, or qa1, qa2, qa3 in VNI. In Mix qa1 is a code, and QAs is English
+    fn is_qua_without_u(&self, keys: &Keys) -> bool {
+        let small = !keys.raw[1..].contains(|c: char| c.is_ascii_uppercase());
+        let typed: &[&str] = match self.method {
+            Method::Vni => &["qa1", "qa2", "qa3"],
+            _ => &["qas", "qaf", "qar"],
+        };
+        small && typed.contains(&keys.low.as_str())
     }
 
     /// ootoo gives ôtô, mo6to6 gives môtô

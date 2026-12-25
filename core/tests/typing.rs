@@ -947,6 +947,24 @@ fn odd_reports() {
     ]);
 }
 
+/// quá is often written qá in chat. qas in English, QAs and the code qa1 keep their letters
+#[test]
+fn qua_without_u() {
+    check_words(&[
+        (
+            "gox tieengs vieetj thaatj laf roois rawms qas chuwngf",
+            "gõ tiếng việt thật là rối rắm qá chừng",
+        ),
+        ("vui qas", "vui qá"),
+        ("Qas ddepj", "Qá đẹp"),
+        ("cho qaf nef", "cho qà nè"),
+        ("the qas said", "the qas said"),
+        ("our qas signed off", "our qas signed off"),
+        ("hoir QAs nhes", "hỏi QAs nhé"),
+        ("qa1 qatar qantas qos", "qa1 qatar qantas qos"),
+    ]);
+}
+
 /// Pressing the last vowel once more cancels the mark it put on an earlier vowel
 #[test]
 fn cancelled_far_mark() {
