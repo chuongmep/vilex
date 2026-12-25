@@ -30,6 +30,11 @@ const fn bound(raw: &'static str, vi_before: &'static str, vi_after: &'static st
     }
 }
 
+/// Words that come before DDL, the database term
+pub(super) const DATABASE_WORDS: &str = " sql mysql postgres postgresql sqlite oracle database db \
+    schema dbt hive snowflake bigquery flyway migration query script file export generate run dml \
+    dcl lệnh câu pháp ngữ ";
+
 /// To add a word, add one line to this table
 #[rustfmt::skip]
 const HINTS: &[Hint] = &[
@@ -64,6 +69,16 @@ const HINTS: &[Hint] = &[
         " đồn lô ",
         " giặc gác ",
     ),
+    // DDL, the database term, or ĐL. On its own it is ĐL
+    Hint {
+        raw: "ddl",
+        before: DATABASE_WORDS,
+        after: " sql dml dcl script file statement statements query trigger migration schema \
+            database db create alter drop table ",
+        vi_before: "",
+        vi_after: "",
+        bound: true,
+    },
     // docs or dóc
     bound(
         "docs",
