@@ -5,7 +5,7 @@ use super::{
     lexicon::{find_hint, listed, Hint},
     next_english_run,
     params::*,
-    Candidate, Context, Engine, Evidence, Lang, Token, STYLES,
+    Candidate, Context, Engine, Evidence, Lang, Method, Token, STYLES,
 };
 use crate::model::{NONE, SENTENCE_START, UNKNOWN};
 use crate::syl::compose;
@@ -105,7 +105,7 @@ impl Engine {
     // ---- chuẩn bị từng từ
 
     fn slots(&self, words: &[&str], locked: &[&str], before: Context) -> Vec<Slot> {
-        let candidates: Vec<Vec<Candidate>> = words
+        let mut candidates: Vec<Vec<Candidate>> = words
             .iter()
             .enumerate()
             .map(|(i, word)| {
@@ -114,6 +114,7 @@ impl Engine {
                 self.candidates(word, lock, first)
             })
             .collect();
+        self.keep_real_numbers(words, &mut candidates);
         let hints: Vec<Vec<f32>> = (0..words.len())
             .map(|i| self.hint_scores(words, &candidates, i, before))
             .collect();
@@ -173,6 +174,55 @@ impl Engine {
             }
         }
         found
+    }
+
+    /// Người đang gõ dấu bằng chữ mà viết a4, co2, top1 thì số đó là số thật, không phải thanh.
+    /// Chỉ ở kiểu Mix. hoc5 thì vẫn là học, vì có người gõ mũ bằng chữ mà gõ thanh bằng số
+    fn keep_real_numbers(&self, words: &[&str], candidates: &mut [Vec<Candidate>]) {
+        if self.method != Method::Mix {
+            return;
+        }
+        let h = &self.habits;
+        // dương: quen gõ dấu bằng chữ, âm: quen gõ bằng số
+        let habit = h[2].min(h[3]) - h[0].min(h[1]);
+        let mut by_letters = habit > SURE_CHANNEL;
+        for (i, word) in words.iter().enumerate() {
+            if by_letters && self.is_numbered(word) {
+                for c in candidates[i].iter_mut().filter(|c| c.marks.digits > 0) {
+                    c.cost += REAL_NUMBER;
+                }
+            }
+            by_letters |= habit > -SURE_CHANNEL && self.marked_by_letters(word, &candidates[i]);
+        }
+    }
+
+    /// Một chữ cái, từ mượn hoặc công thức, rồi tới số: a4, top1, co2.
+    /// Một chữ cái mà có cả số của mũ lẫn số của thanh thì vẫn là VNI: o73 là ở.
+    /// Từ người dùng đã tự đổi thì theo ý họ
+    fn is_numbered(&self, word: &str) -> bool {
+        let low = word.to_ascii_lowercase();
+        let letters = low.trim_end_matches(|c: char| c.is_ascii_digit());
+        let digits = &low[letters.len()..];
+        let hat_and_tone = digits.len() == 2 && digits.starts_with(['6', '7', '8']);
+        !digits.is_empty()
+            && ((letters.len() == 1 && !hat_and_tone)
+                || self.is_loan(letters)
+                || listed(super::lexicon::CODES, &low))
+            && !self.fixed.iter().any(|f| f.0 == low)
+    }
+
+    /// Phím ra trọn một chữ Việt có dấu gõ bằng chữ. Từ Anh như box, mix thì chưa nói lên gì
+    fn marked_by_letters(&self, word: &str, candidates: &[Candidate]) -> bool {
+        let marked = |c: &Candidate| {
+            c.is_known_syllable()
+                && c.cost < 1.0
+                && c.marks.letters > 0
+                && c.marks.digits == 0
+                && c.marks.is_full()
+        };
+        !self.is_loan(word)
+            && !self.is_english(word, COMMON_ENGLISH)
+            && candidates.iter().any(marked)
     }
 
     /// Chữ đã chốt mà không nằm trong các cách hiểu
