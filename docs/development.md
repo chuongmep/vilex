@@ -111,21 +111,19 @@ core/tests/phu.rs has 47,046 cases for areas the sets above do not cover: backsp
 
 desktop/src/app/tests.rs adds 3,000 cases at the desktop layer: Ctrl+Shift in the middle of a sentence, Pause and resume, Enter finishing a word, and changing the input method in the middle of a sentence. tests/web-bridge.mjs has 6,000 cases for the web page bridge, with emoji, Chinese characters and characters outside the BMP between Vietnamese words, and also checks the cursor position in UTF-16. Neither set has any failures. Vietnamese attached directly to letters of another language, such as ban5日本, is counted separately because it has two readings.
 
-core/tests/community.rs replays 543 cases taken from bug reports of 35 other projects and from threads on voz.vn, listed with their reports in core/tests/community.txt. Each case runs in an input box and through the system layer. Of the 521 cases with one right answer, 492 are right and 29 are marked as failing. The other 22 have two sensible answers and are only printed. The test fails when another case breaks, and also when a marked case starts working, so the marks stay true. To see the table: cargo test --test community -- --nocapture
+core/tests/community.rs replays 543 cases taken from bug reports of 35 other projects and from threads on voz.vn, listed with their reports in core/tests/community.txt. Each case runs in an input box and through the system layer. Of the 521 cases with one right answer, 501 are right and 20 are marked as failing. The other 22 have two sensible answers and are only printed. The test fails when another case breaks, and also when a marked case starts working, so the marks stay true. To see the table: cargo test --test community -- --nocapture
 
 desktop/src/app/tests.rs replays 14 more reports about Enter, mouse clicks, Backspace, Shift and English mode. All of them pass. Bugs inside other apps and operating systems cannot be tested here.
 
 Short forms with đ from that round now work: ddc, ddt, sddt, d9c, D9T, HDDLDD and amounts of money such as 10.000d9. English next to them (the ddc file, install ddt, dd if=) and dates keep their letters. The word lists are SHORT_FORMS, ENGLISH_SHORT_FORMS and BEFORE_ENGLISH_NOUN in core/src/engine/lexicon.rs.
 
-These 21 failing cases came from the second round of reports and are not fixed yet:
+The single reports of that round work too: looongf, hijc, khphas, qcaos, horoo, nheree, a0 followed by Backspace, and codes such as e3e and e2e. Acronyms with the keys of a rare syllable, such as IMS and POS, are in ENGLISH_ACRONYMS. GIF, UPS and AIS are not, because gì, úp and ái are words people write in capitals.
 
-- Acronyms (1): IMS in capitals gives ÍM.
+These 12 failing cases came from the second round of reports:
+
 - ww typed for w (7): wwork, wwhat, qww and similar words keep both letters, for the same reason as ww below.
 - Undoing a mark on a bare vowel (4): aaa, AAA, aww and E2200 keep every key.
-- Deleting, then typing a mark again (2): a0 shows a, and Backspace takes the whole letter instead of the 0. thâ typed again after deleting stays thaa because it is an unfinished word.
-- Rare or shortened syllables (4): looongf, hijc, khphas and qcaos.
-- Long letters (2): horoo and nheree move the hook to ổ and ể. nhesee and asaa are right.
-- e3e (1): gives ể in the Mix method. Telex is right.
+- Deleting, then typing again (1): after thaaa and three Backspaces, aa shows thaa, not thâ, because thâ is an unfinished word. One more letter fixes it: thaan gives thân.
 
 The 8 failing cases from the first round are left as they are, because a fix would cost more than it gives:
 
@@ -135,7 +133,7 @@ The 8 failing cases from the first round are left as they are, because a fix wou
 - nhuwgx: nhữg is a slip for những and not a syllable, so the keys stay as typed.
 - d9ot87: đot is not a syllable. Words that are, such as phôi87 and tôi2024, are right.
 
-core/tests/typing.rs has 81 hard cases, 76 of them right today. The five that still fail are listed by name in the test, not hidden. Use plain cargo test, because cargo test --release fails to link when LTO is combined with cdylib.
+core/tests/typing.rs has 81 hard cases, 77 of them right today. The four that still fail are listed by name in the test, not hidden. Use plain cargo test, because cargo test --release fails to link when LTO is combined with cdylib.
 
 English words inside a Vietnamese sentence that share keys with a Vietnamese word, such as docs and dóc, are handled in core/src/engine in three ways:
 

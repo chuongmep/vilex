@@ -208,6 +208,11 @@ pub(super) const ENGLISH_INITIALS: &str =
     " bdd ddc ddd ddk ddos ddp ddr dds ddt ddx fdd hdd mdd pdd sdd \
     ssdd tdd vdd ";
 
+/// English acronyms whose keys give a rare syllable: IMS is not ÍM, POS is not PÓ.
+/// Not GIF, UPS or AIS: gì, úp and ái are words people write in capitals
+pub(super) const ENGLISH_ACRONYMS: &str =
+    " ats emr ems eof eor gis imf ims inf inr ips ir mis oms os pes pis pos sos ux wms ";
+
 /// English words in small letters that start with dd and have no vowel
 pub(super) const ENGLISH_SHORT_FORMS: &str = " ddl ddr dds ddp ddx ddns ";
 

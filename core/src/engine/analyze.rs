@@ -1,7 +1,7 @@
 //! Lists every reading of a word: Vietnamese, English, loanword, code. Does not look at neighbours yet.
 use super::{
     keys::{is_tone_letter, to_keys},
-    lexicon::{find_hint, listed, CAPITAL_VNI, CODES, DIGIT_TERMS},
+    lexicon::{find_hint, listed, CAPITAL_VNI, CODES, DIGIT_TERMS, ENGLISH_ACRONYMS},
     params::*,
     readings::{readings, Reading, TypedMarks},
     Candidate, Engine, Evidence, Lang, Method,
@@ -86,6 +86,12 @@ fn is_iphone(low: &str) -> bool {
         .is_some_and(|n| n.len() == 2 && n.bytes().all(|c| c.is_ascii_digit()))
 }
 
+/// e2e, a2a, e3e: a tone digit between two equal vowels is a code. Digits and letters are rarely mixed that
+/// way. 6 to 9 are not here, because u7u is ưu
+fn is_vowel_code(chars: &[char]) -> bool {
+    matches!(chars, [a, digit, b] if a == b && is_vowel(*a) && matches!(digit, '0'..='5'))
+}
+
 /// Capitalizes the output the way the user typed it
 pub(super) fn match_case(raw: &str, text: String) -> String {
     let letters: Vec<char> = raw.chars().filter(|c| c.is_alphabetic()).collect();
@@ -111,6 +117,8 @@ fn place_marks(r: &Reading) -> Option<String> {
     let mut b = r.letters.clone();
     let marks = &r.marks;
     let vowel = (0..b.len()).find(|&i| is_vowel(b[i]) && !(i == 1 && b[0] == 'q'))?;
+    // looongf: three o's are the vowel oo of xoong, not ô
+    let long_o = marks.doubled[2] > 0 && b.windows(2).any(|w| w == ['o', 'o']);
     let find = |b: &[char], want: &[char]| (vowel..b.len()).find(|&i| want.contains(&b[i]));
 
     if marks.bar > 0 {
@@ -121,7 +129,7 @@ fn place_marks(r: &Reading) -> Option<String> {
         (marks.doubled[1], 'e', 'ê'),
         (marks.doubled[2], 'o', 'ô'),
     ] {
-        if count > 0 {
+        if count > 0 && !(plain == 'o' && long_o) {
             let i = find(&b, &[plain])?;
             b[i] = hat;
         }
@@ -191,7 +199,7 @@ impl Engine {
             return found;
         }
 
-        if is_iphone(&keys.low) || listed(DIGIT_TERMS, &keys.low) {
+        if is_iphone(&keys.low) || listed(DIGIT_TERMS, &keys.low) || is_vowel_code(&keys.chars) {
             return found;
         }
 
@@ -205,6 +213,12 @@ impl Engine {
         self.add_extended(&keys, &mut found);
         self.weigh_vni_against_codes(&keys, &mut found);
         self.weigh_against_foreign_words(&keys, &mut found);
+        // IMS in capitals, not ÍM
+        if keys.all_caps && listed(ENGLISH_ACRONYMS, &keys.low) {
+            for c in found.iter_mut().filter(|c| c.text != keys.raw) {
+                c.cost += ACRONYM;
+            }
+        }
         self.apply_user_choices(&keys, &mut found);
         found
     }

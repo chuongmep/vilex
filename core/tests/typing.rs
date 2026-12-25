@@ -445,13 +445,7 @@ fn unknown_text_is_left_alone() {
 /// the list.
 #[test]
 fn hard_cases() {
-    const KNOWN: [&str; 5] = [
-        "nghe nhacj too quas",
-        "own",
-        "nhaf cos car",
-        "khphas",
-        "okie nha",
-    ];
+    const KNOWN: [&str; 4] = ["nghe nhacj too quas", "own", "nhaf cos car", "okie nha"];
     let mut e = engine();
     let (mut ok, mut all, mut wrong) = (0, 0, vec![]);
     for (group, cases) in CASES {
@@ -934,6 +928,22 @@ fn short_forms_with_bar() {
             "dd/mm/yyyy yyyy-mm-dd ddmmyyyy",
         ),
         ("192.168.100.200", "192.168.100.200"),
+    ]);
+}
+
+/// Single cases from bug reports of other input methods, with the neighbours a fix could break
+#[test]
+fn odd_reports() {
+    check_words(&[
+        ("looongf xooong", "loòng xoong"),
+        ("hijc hisc", "hịc híc"),
+        ("khphas qcaos Qcaos", "khphá qcáo Qcáo"),
+        ("sql khws", "sql khứ"),
+        ("heej thoongs POS OS IMS", "hệ thống POS OS IMS"),
+        ("GIF CUXNG UPS", "GÌ CŨNG ÚP"),
+        ("horoo horooo nheree", "hỏoo hỏooo nhẻee"),
+        ("e3e e2e a2a", "e3e e2e a2a"),
+        ("a0", "a0"),
     ]);
 }
 

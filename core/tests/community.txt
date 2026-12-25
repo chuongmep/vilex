@@ -35,7 +35,7 @@ deleted keys | T | Meee<<<Phee | Phê | gonhanh#217 | closed
 deleted keys | T | airrw< | air | VietTelex#25 | closed
 deleted keys | T | serv<r | ser | gonhanh#197 | closed
 deleted keys | T | gox<<<gox | gõ | fcitx5-unikey#9 | closed
-deleted keys | V | a0<1 | á | VKey#70 | closed | fails
+deleted keys | V | a0<1 | á | VKey#70 | closed
 
 # Going back into a finished word
 fix after space | T | bong,s<<s | bóng | VKey#281 | open
@@ -236,13 +236,13 @@ rare syllables | T | quets | quét | gonhanh#400 | open
 rare syllables | T | huychj | huỵch | OpenKey#275 | closed
 rare syllables | T | quowrn | quởn | OpenKey#86 | closed
 rare syllables | T | thooongf | thoòng | Lotus#521 | closed
-rare syllables | T | looongf | loòng | Lotus#521 | closed | fails
+rare syllables | T | looongf | loòng | Lotus#521 | closed
 rare syllables | T | thuowr | thuở | xkey#93 | closed
 rare syllables | T | Quoiws | Quới | gonhanh#243 | closed
 rare syllables | T | xinj | xịn | ibus-teni#16 | closed
 rare syllables | T | xijn | xịn | ibus-teni#16 | closed
 rare syllables | T | sajc sacj | sạc sạc | ibus-bamboo#109 | closed
-rare syllables | T | hijc | hịc | ibus-bamboo#213 | closed | fails
+rare syllables | T | hijc | hịc | ibus-bamboo#213 | closed
 rare syllables | T | moas | móa | ibus-ngosen#235 | closed
 rare syllables | T | quyts quyjt | quýt quỵt | VietTelex#29 | closed
 rare syllables | T | quynhf | quỳnh | VietTelex#30 | closed
@@ -287,8 +287,8 @@ teencode | V | za5 zo6 zoi2 zo7n4 | zạ zô zòi zỡn | gonhanh#393 | closed
 teencode | V | ko6ng ku7ng ka8ng | kông kưng kăng | gonhanh#393 | closed
 teencode | T | ddeso | đéo | gonhanh#48 | closed
 teencode | T | zas | zá | xkey#266 | closed
-teencode | T | khphas | khphá | gonhanh#359 | open | fails
-teencode | T | qcaos | qcáo | gonhanh#359 | open | fails
+teencode | T | khphas | khphá | gonhanh#359 | open
+teencode | T | qcaos | qcáo | gonhanh#359 | open
 
 # Short forms that keep their marks
 abbreviations | T | UWCLN | ƯCLN | Lotus#672 | closed
@@ -311,7 +311,7 @@ abbreviations | T | TGDDM | TGĐM | VKey#105 | closed
 abbreviations | T | CTDDT CSCDD | CTĐT CSCĐ | voz#970301 | closed
 abbreviations | T | JWT | JWT | ibus-bamboo#267 | closed
 abbreviations | T | OTR | OTR | gonhanh#403 | closed
-abbreviations | T | IMS | IMS | gonhanh#118 | closed | fails
+abbreviations | T | IMS | IMS | gonhanh#118 | closed
 
 # Mark keys may come in any order
 free key order | T | caanf | cần | xkey#237 | closed
@@ -494,8 +494,8 @@ long letters | V | meo2ooooo | mèoooooo | VKey#58 | closed
 long letters | T | nhesee | nhéee | PHTV#98 | closed
 long letters | T | asaa | áaa | PHTV#98 | closed
 long letters | T | asaaa | áaaa | gonhanh#211 | closed
-long letters | T | horoo | hỏoo | xkey#164 | closed | fails
-long letters | T | nheree | nhẻee | xkey#164 | closed | fails
+long letters | T | horoo | hỏoo | xkey#164 | closed
+long letters | T | nheree | nhẻee | xkey#164 | closed
 long letters | T | axaaa | ãaaa | xkey#164 | closed
 long letters | T | nuwxaaa | nữaaa | xkey#164 | closed
 long letters | T | bofoo | bòoo | ibus-teni#52 | closed
@@ -516,7 +516,7 @@ digits and symbols | V | a76 | a76 | OpenKey#344 | open
 digits and symbols | V | a71 | a71 | OpenKey#344 | open
 digits and symbols | T | [ ] | [ ] | xkey#70 | closed
 digits and symbols | T | a6a | a6a | goxviet#30 | closed
-digits and symbols | T | e3e | e3e | goxviet#30 | closed | fails
+digits and symbols | T | e3e | e3e | goxviet#30 | closed
 digits and symbols | T | abc123 | abc123 | Lotus#217 | closed
 digits and symbols | T | Sose2026 | Sose2026 | ngosen#613 | closed
 digits and symbols | T | /cost | /cost | ngosen#769 | closed

@@ -164,6 +164,12 @@ pub(super) const REAL_NUMBER: f32 = 20.0;
 pub(super) const HELD_LETTER: f32 = 2.0;
 /// Vietnamese initials: ĐL, SĐT, ƯCLN. High enough that DDL in an English sentence stays as typed
 pub(super) const INITIALS: f32 = 5.0;
+/// Penalty for reading a word of ENGLISH_ACRONYMS as a syllable
+pub(super) const ACRONYM: f32 = 13.0;
+/// The tone key stands between two equal vowels that are held: horoo is hỏoo, not hổo
+pub(super) const TONE_BEFORE_HELD: f32 = 12.0;
+/// Shortened words: khphá, qcáo
+pub(super) const SHORTENED: f32 = 2.0;
 /// Vietnamese short forms in small letters: đc, đt, sđt
 pub(super) const SHORT_FORM: f32 = 5.5;
 /// A marked name followed by initials: KiênTV
