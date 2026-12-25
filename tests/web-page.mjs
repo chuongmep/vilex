@@ -105,6 +105,25 @@ clear();
 for (const key of ['caps', 'D', 'd', 'i', ' ', 'h', 'o', 'c', 'j', ' ', 'switch']) tapKey(key);
 check('gõ bằng bàn phím trên trang', box.value, 'Đi hocj ');
 
+// ---- chạm Shift khi đang chọn chữ: đổi từ, không xoá đoạn chọn
+
+clear();
+type(box, 'mua mix ngon');
+box.setSelectionRange(0, 3);
+tapShift(box);
+check('chạm Shift khi chọn một từ', box.value, 'mùa mix ngon');
+box.setSelectionRange(0, 4);
+tapShift(box);
+check('chọn cả dấu cách sau từ', box.value, 'mua mix ngon');
+box.setSelectionRange(9, 11);
+tapKey('switch');
+check('chọn một phần của từ đang gõ', box.value, 'mua mix ngôn');
+box.select();
+tapShift(box);
+check('chạm Shift khi chọn nhiều từ', box.value, 'mua mix ngôn');
+check('đoạn chọn còn nguyên', [box.selectionStart, box.selectionEnd], [0, 12]);
+check('thông báo khi chọn nhiều từ', byId('message').textContent, 'Hãy chọn một từ thôi để đổi.');
+
 // ---- tiếng Nhật
 
 byId('japanese').click();
