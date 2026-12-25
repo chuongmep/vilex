@@ -1194,3 +1194,29 @@ fn no_marks_that_were_not_typed() {
         ),
     ]);
 }
+
+#[test]
+fn chat_spelling_with_the_bar_typed_late() {
+    check(&[
+        (
+            Method::Mix,
+            "k sao ddaau, minhf dcd nghir ",
+            "k sao đâu, mình đc nghỉ ",
+        ),
+        (Method::Mix, "mai la2m cu4ng dc9 ", "mai làm cũng đc "),
+        (Method::Vni, "dg9 la2m gi2 ", "đg làm gì "),
+        (Method::Mix, "ddag lafm gif ", "đag làm gì "),
+        (Method::Telex, "dagd lamf gif ", "đag làm gì "),
+        (Method::Mix, "dag9 la2m gi2 ", "đag làm gì "),
+        (Method::Mix, "qtqdd rooif ", "qtqđ rồi "),
+        (Method::Mix, "qtqd9 ro62i ", "qtqđ rồi "),
+        // English and codes keep their letters
+        (
+            Method::Mix,
+            "the dcd and the dmd file ",
+            "the dcd and the dmd file ",
+        ),
+        (Method::Mix, "DC9 HD9 D9 d9 ", "DC9 HD9 D9 d9 "),
+        (Method::Mix, "filef dtd nayf ", "filef dtd này "),
+    ]);
+}

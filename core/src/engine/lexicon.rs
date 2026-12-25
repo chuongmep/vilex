@@ -237,8 +237,12 @@ pub(super) const ENGLISH_ACRONYMS: &str =
 /// English words in small letters that start with dd and have no vowel
 pub(super) const ENGLISH_SHORT_FORMS: &str = " ddl ddr dds ddp ddx ddns ";
 
-/// Vietnamese short forms with đ inside: bđs, gđ, hđlđ, qđ, sđt
-pub(super) const SHORT_FORMS: &str = " bdds gdd hddld hddldd qdd sddt ";
+/// Vietnamese short forms with đ inside: bđs, cđm, gđ, hđlđ, qđ, qtqđ, sđt
+pub(super) const SHORT_FORMS: &str = " bdds cddm gdd hddld hddldd qdd qtqdd sddt ";
+/// Short forms whose bar was typed last, in Telex: đc, đcm, đg, đm. Not dtd, a file format
+pub(super) const LATE_BAR_FORMS: &str = " dcd dcmd dgd dmd ";
+/// The same in VNI. Not d9, a code
+pub(super) const LATE_BAR_VNI: &str = " dc9 dcm9 dg9 dk9 dm9 dt9 ";
 
 /// English loanwords often mixed into Vietnamese that share keys with a syllable. Hand-written list.
 #[rustfmt::skip]

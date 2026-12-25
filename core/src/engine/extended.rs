@@ -3,7 +3,10 @@
 use super::{
     analyze::{match_case, Keys},
     keys::{is_tone_letter, to_keys},
-    lexicon::{listed, ENGLISH_INITIALS, ENGLISH_SHORT_FORMS, JOINED_WORDS, SHORT_FORMS},
+    lexicon::{
+        listed, ENGLISH_INITIALS, ENGLISH_SHORT_FORMS, JOINED_WORDS, LATE_BAR_FORMS, LATE_BAR_VNI,
+        SHORT_FORMS,
+    },
     params::*,
     readings::readings,
     Candidate, Engine, Evidence, Lang, Method,
@@ -56,6 +59,7 @@ impl Engine {
             self.add_short_form(keys, found);
             return;
         }
+        self.add_late_bar(keys, found);
         let before = found.len();
         self.add_held_letter(keys, found);
         let held = found[before..].iter().any(|c| c.marks.typed_tone > 0);
@@ -242,6 +246,34 @@ impl Engine {
             self.add_initials(keys, low.replacen("dd", "đ", 1), SHORT_FORM, false, found);
             // as likely in an English sentence as dd and ddt, which the dictionary has
             found[0].cost = found[0].cost.min(12.0);
+        }
+    }
+
+    /// Chat spelling with the bar typed anywhere: dcd and dc9 give đc, qtqd9 gives qtqđ, dagd and d9ag give đag (đang)
+    fn add_late_bar(&self, keys: &Keys, found: &mut Vec<Candidate>) {
+        if keys.raw != keys.low {
+            return;
+        }
+        let low = keys.low.as_str();
+        let short_form = low.replace("d9", "dd");
+        let (text, digits) = match low {
+            "ddag" | "dagd" => ("đag".to_string(), false),
+            "d9ag" | "dag9" => ("đag".to_string(), true),
+            _ if listed(LATE_BAR_FORMS, low) || listed(LATE_BAR_VNI, low) => {
+                let rest = &low[1..low.len() - 1];
+                (format!("đ{rest}"), keys.has_digit)
+            }
+            _ if keys.has_digit && listed(SHORT_FORMS, &short_form) => {
+                (short_form.replace("dd", "đ"), true)
+            }
+            _ => return,
+        };
+        let other_method = if digits { Method::Telex } else { Method::Vni };
+        if self.method != other_method {
+            self.add_initials(keys, text, SHORT_FORM, digits, found);
+            if !digits {
+                found[0].cost = found[0].cost.min(PLAIN_LATE_BAR);
+            }
         }
     }
 

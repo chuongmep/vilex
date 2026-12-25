@@ -180,6 +180,8 @@ pub(super) const PLAIN_QAS: f32 = 12.0;
 pub(super) const QUA_WITHOUT_U: f32 = 7.0;
 /// Vietnamese short forms in small letters: đc, đt, sđt
 pub(super) const SHORT_FORM: f32 = 5.5;
+/// dcd, dmd kept as typed, low enough that an English sentence keeps them
+pub(super) const PLAIN_LATE_BAR: f32 = 7.0;
 /// A marked name followed by initials: KiênTV
 pub(super) const NAME_INITIALS: f32 = 2.0;
 /// Last vowel pressed twice to cancel a mark: totoo
