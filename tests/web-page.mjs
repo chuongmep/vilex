@@ -1,5 +1,5 @@
 // Runs the demo page in jsdom: loading, typing, changing, deleting, on-screen keyboard, Japanese, self-test, switching language.
-// Run: npm install, then node tests/web-page.mjs. Add COARSE=1 to act as a phone.
+// Run: bun install, then bun tests/web-page.mjs. Add COARSE=1 to act as a phone.
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { openPage } from './helpers/page.mjs';

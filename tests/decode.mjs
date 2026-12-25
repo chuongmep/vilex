@@ -1,5 +1,5 @@
 // Shows how the core guesses each word of a sentence, where a later word may revise the one before. For tuning the model, reports no failures.
-// Run: node tests/decode.mjs "hom nay troi mua"      without a sentence it runs the samples
+// Run: bun tests/decode.mjs "hom nay troi mua"      without a sentence it runs the samples
 // Add T="context|word|word" to print the core's raw answer. MODEL points to another model.
 import { loadCore } from './helpers/core.mjs';
 

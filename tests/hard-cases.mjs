@@ -1,6 +1,6 @@
 // Cases made hard on purpose: names, code, English that matches Vietnamese, slang, rare rhymes, late marks.
 // The first run got 64 of 81: 7 cases had a wrong expected text (fixed here), 4 real bugs were fixed in the core, the rest was left.
-// Run: node tests/hard-cases.mjs. It only prints results to look at, reports no failures.
+// Run: bun tests/hard-cases.mjs. It only prints results to look at, reports no failures.
 import { loadCore, typeKeys } from './helpers/core.mjs';
 
 // each case is [keys, expected text]. A single string means that the keys give exactly that text

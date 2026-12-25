@@ -1,5 +1,5 @@
 // Types Japanese mixed with Vietnamese, and checks whether turning on Japanese breaks Vietnamese or English.
-// Run: GO_TEST=/path/to/test-text/ node tests/japanese.mjs
+// Run: GO_TEST=/path/to/test-text/ bun tests/japanese.mjs
 import fs from 'node:fs';
 import { createJapanese } from '../page/js/japanese.js';
 import { loadCore, loadWasm, readHeldOut, root, typeKeys } from './helpers/core.mjs';

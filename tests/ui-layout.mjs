@@ -7,7 +7,7 @@
 //   scroll   expanded: scrolling is needed to see all of the Typing tab, collapsed: scrolling is needed at all
 //   empty    a box with data-text but no text
 //   small    a button smaller than 24x24 pixels (WCAG 2.5.8)
-// Run: node tests/ui-layout.mjs        Another browser: BROWSER=/path/to/chrome node tests/ui-layout.mjs
+// Run: bun tests/ui-layout.mjs        Another browser: BROWSER=/path/to/chrome bun tests/ui-layout.mjs
 // Add CHI_TIET=1 to print every failing state of each problem.
 import fs from 'node:fs';
 import { evaluateInBrowser } from './helpers/browser.mjs';

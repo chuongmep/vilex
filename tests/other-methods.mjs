@@ -1,5 +1,5 @@
 // Compares keys and correct output of the options on the same text. Gõ Tâm and Gõ Kết use the old core in nhat-loi-cu.wasm.
-// Run: node tests/other-methods.mjs text-file.txt ...
+// Run: bun tests/other-methods.mjs text-file.txt ...
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadWasm, percent, root } from './helpers/core.mjs';

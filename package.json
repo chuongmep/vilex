@@ -5,8 +5,9 @@
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node tests/web-bridge.mjs && node tests/web-page.mjs && node tests/ui-layout.mjs"
+    "test": "bun tests/web-bridge.mjs && bun tests/web-page.mjs && bun tests/ui-layout.mjs"
   },
+  "packageManager": "bun@1.5.0",
   "devDependencies": {
     "jsdom": "^26.1.0",
     "prettier": "3.10.3"

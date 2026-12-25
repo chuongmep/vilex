@@ -1,5 +1,5 @@
 // How many English words the classic Telex rules change: plain Telex, then Telex with syllable check.
-// Run: GO_TEST=/path/to/test-text/ node tests/classic-rules.mjs
+// Run: GO_TEST=/path/to/test-text/ bun tests/classic-rules.mjs
 import { loadCore, percent, readHeldOut } from './helpers/core.mjs';
 
 const RULES = [

@@ -1,5 +1,5 @@
 // Tries typing through the web page bridge: sentences, backspace, taps on Shift, cursor moves, classic rules, and held-out text.
-// Run: GO_TEST=/path/to/test-text/ node tests/typing.mjs        N=150 is the number of sentences per file
+// Run: GO_TEST=/path/to/test-text/ bun tests/typing.mjs        N=150 is the number of sentences per file
 import assert from 'node:assert/strict';
 import { Typer } from '../page/js/core.js';
 import { loadCore, percent, readHeldOut, typeKeys } from './helpers/core.mjs';

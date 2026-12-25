@@ -1,6 +1,6 @@
 // 6,000 cases for the bridge between the web page (page/js/core.js) and the wasm core: non-Vietnamese text such as emoji, Chinese, characters outside the BMP
 // before, after or between words. Browsers count positions in UTF-16, the Rust core counts characters, so they can easily drift.
-// The answers are Vietnamese text from core/tests/thuan.txt. Run: node tests/web-bridge.mjs
+// The answers are Vietnamese text from core/tests/thuan.txt. Run: bun tests/web-bridge.mjs
 import fs from 'node:fs';
 import { loadCore, root, typeKeys } from './helpers/core.mjs';
 
