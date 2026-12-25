@@ -71,7 +71,8 @@ fn marks_code(engine: &Engine, sep: char, keys: &str) -> bool {
     match sep {
         '@' | '_' | '\\' => true,
         // DD/MM/YYYY, DD-MM: the day in a date, not Đ
-        '/' | '-' | '.' if keys == "DD" => true,
+        '/' | '-' if keys.eq_ignore_ascii_case("dd") => true,
+        '.' if keys == "DD" => true,
         '-' | '(' | '[' | '=' => engine.is_loan(keys),
         _ => false,
     }
@@ -84,6 +85,12 @@ fn spells(keys: &str, text: &str) -> bool {
     [false, true]
         .iter()
         .any(|vni| set(&to_keys(text, *vni)) == set(keys))
+}
+
+/// The last three digits of an amount of money: 000đ
+fn is_thousands(text: &str) -> bool {
+    let number = text.strip_suffix('đ').unwrap_or("");
+    number.len() == 3 && number.bytes().all(|c| c.is_ascii_digit())
 }
 
 // ---- for input boxes
@@ -317,6 +324,10 @@ impl Typer {
         };
         let text = token.text.to_lowercase();
         let text = text.trim_matches('\'');
+        // 10.000d9 is money: three digits right after the period, then đ
+        if word.after_dot == AfterDot::Likely && is_thousands(text) {
+            return true;
+        }
         if CODE_ENDINGS.contains(&low) || low.len() < 3 || !spells(low, text) {
             return false;
         }

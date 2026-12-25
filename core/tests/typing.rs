@@ -910,6 +910,33 @@ fn vietnamese_initials() {
     ]);
 }
 
+/// Short forms people use in chat: đc, đt, sđt, and the đ of an amount of money
+#[test]
+fn short_forms_with_bar() {
+    check_words(&[
+        ("em ddc nghir", "em đc nghỉ"),
+        ("mai ddt cho anh nhes", "mai đt cho anh nhé"),
+        ("cho em xin sddt", "cho em xin sđt"),
+        ("em d9c nghi3", "em đc nghỉ"),
+        ("SD9T cua3 em", "SĐT của em"),
+        ("HDDLDD hddldd", "HĐLĐ hđlđ"),
+        ("Ddc roofi", "Đc rồi"),
+        ("gias 50d9 thooi", "giá 50đ thôi"),
+        ("gias 1.500.000dd thooi", "giá 1.500.000đ thôi"),
+        // English words, dates and commands stay
+        ("the ddc file", "the ddc file"),
+        ("install ddt for debugging", "install ddt for debugging"),
+        ("use dd to copy", "use dd to copy"),
+        ("dd if=a", "dd if=a"),
+        ("ddr hdd tdd DDT D9 HD9", "ddr hdd tdd DDT D9 HD9"),
+        (
+            "dd/mm/yyyy yyyy-mm-dd ddmmyyyy",
+            "dd/mm/yyyy yyyy-mm-dd ddmmyyyy",
+        ),
+        ("192.168.100.200", "192.168.100.200"),
+    ]);
+}
+
 /// Pressing the last vowel once more cancels the mark it put on an earlier vowel
 #[test]
 fn cancelled_far_mark() {

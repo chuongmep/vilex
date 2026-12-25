@@ -157,7 +157,7 @@ pub(super) fn looks_like_code(run: &[char]) -> bool {
     };
     let long = run.len() > 1;
     // YYYY-MM-DD, MM/DD: a date pattern
-    let date = run.ends_with(&['M', 'M', '-']) || run.ends_with(&['M', 'M', '/']);
+    let date = matches!(run, [.., 'M', 'M', '-' | '/'] | [.., 'm', 'm', '-' | '/']);
     let path_ahead = run.iter().any(|c| matches!(c, '.' | ':' | '~' | '\\'));
     matches!(end, '@' | '_' | '\\' | '#')
         || date

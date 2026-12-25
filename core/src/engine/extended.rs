@@ -3,7 +3,7 @@
 use super::{
     analyze::{match_case, Keys},
     keys::to_keys,
-    lexicon::{listed, ENGLISH_INITIALS, JOINED_WORDS},
+    lexicon::{listed, ENGLISH_INITIALS, ENGLISH_SHORT_FORMS, JOINED_WORDS, SHORT_FORMS},
     params::*,
     readings::readings,
     Candidate, Engine, Evidence, Lang, Method,
@@ -52,12 +52,17 @@ impl Engine {
     pub(super) fn add_extended(&self, keys: &Keys, found: &mut Vec<Candidate>) {
         // DD is in the English list because of dates (DD/MM), the typing layer handles those
         if self.model.en.contains_key(keys.low.as_str()) && keys.raw != "DD" {
+            // the list also has ddt and other strings that are short forms in Vietnamese
+            self.add_short_form(keys, found);
             return;
         }
         let before = found.len();
         self.add_held_letter(keys, found);
         let held = found[before..].iter().any(|c| c.marks.typed_tone > 0);
         self.add_abbreviation(keys, found);
+        self.add_short_form(keys, found);
+        self.add_vni_initials(keys, found);
+        self.add_money(keys, found);
         // vaofoo is vào held down, not a cancelled mark. Without a tone, dadaa is dada
         if !held {
             self.add_cancelled_far_mark(keys, found);
@@ -164,26 +169,109 @@ impl Engine {
         let horns = keys.low.starts_with("uw") as usize;
         // UWB and the like are English, ư only starts longer initials: ƯCLN, ƯBND
         let enough = bars > 0 || len >= 4;
-        if keys.has_digit || bars + horns != 1 || !enough || listed(ENGLISH_INITIALS, &keys.low) {
+        // two bars only in longer initials: HĐLĐ
+        let marks = bars + horns;
+        let few = marks == 1 || (marks == 2 && len >= 6);
+        if keys.has_digit || !few || !enough || listed(ENGLISH_INITIALS, &keys.low) {
             return;
         }
         let text = keys.low.replace("dd", "đ").replacen("uw", "ư", horns);
         if text.chars().any(|c| is_vowel(c) && c != 'ư') || text.contains('w') {
             return;
         }
-        // CHUWX is chữ in capitals
-        if found
-            .iter()
-            .any(|c| c.lang == Lang::Vi && c.marks.typed() > 0)
-        {
+        self.add_initials(keys, text, INITIALS, false, found);
+    }
+
+    /// Short forms in small letters: ddc gives đc, ddt gives đt, sddt gives sđt. Only words that start
+    /// with đ and the forms in SHORT_FORMS, because hdd and tdd are English
+    fn add_short_form(&self, keys: &Keys, found: &mut Vec<Candidate>) {
+        let low = &keys.low;
+        if self.method == Method::Vni || keys.all_caps || keys.has_digit {
             return;
+        }
+        let Some(rest) = low.strip_prefix("dd") else {
+            if listed(SHORT_FORMS, low) {
+                self.add_initials(keys, low.replace("dd", "đ"), SHORT_FORM, false, found);
+            }
+            return;
+        };
+        // ddmm, ddyy are dates
+        let consonants = rest.len() <= 2 && !rest.contains(|c| is_vowel(c) || c == 'w' || c == 'd');
+        if consonants && rest != "mm" && rest != "yy" && !listed(ENGLISH_SHORT_FORMS, low) {
+            self.add_initials(keys, low.replacen("dd", "đ", 1), SHORT_FORM, false, found);
+            // as likely in an English sentence as dd and ddt, which the dictionary has
+            found[0].cost = found[0].cost.min(12.0);
+        }
+    }
+
+    /// The same with digits: d9c gives đc, SD9T gives SĐT, HD9LD9 gives HĐLĐ.
+    /// In Mix a letter must follow the first 9, because D9 and HD9 are codes
+    fn add_vni_initials(&self, keys: &Keys, found: &mut Vec<Candidate>) {
+        let len = keys.chars.len();
+        if self.method == Method::Telex || !(2..=MAX_INITIALS).contains(&len) {
+            return;
+        }
+        let text = keys.low.replace("d9", "đ");
+        let inside = keys
+            .low
+            .split_once("d9")
+            .is_some_and(|(_, after)| !after.is_empty());
+        let letters = text.chars().all(|c| c.is_alphabetic() && !is_vowel(c));
+        if letters && (inside || self.method == Method::Vni) {
+            self.add_initials(keys, text, INITIALS, true, found);
+        }
+    }
+
+    fn add_initials(
+        &self,
+        keys: &Keys,
+        text: String,
+        cost: f32,
+        digits: bool,
+        found: &mut Vec<Candidate>,
+    ) {
+        // CHUWX is chữ in capitals
+        let word = |c: &Candidate| c.lang == Lang::Vi && c.marks.typed() > 0;
+        if found.iter().any(word) {
+            return;
+        }
+        if digits {
+            // the digits are marks, so this is not a code
+            found[0].cost = found[0].cost.max(18.0);
         }
         found.push(Candidate {
             lang: Lang::Vi,
             id: UNKNOWN,
-            text: text.to_uppercase(),
-            cost: INITIALS,
-            marks: one_mark(),
+            text: match_case(&keys.raw, text),
+            cost,
+            marks: Evidence {
+                letters: !digits as u8,
+                digits: digits as u8,
+                ..one_mark()
+            },
+        });
+    }
+
+    /// An amount of money, two digits or more: 50dd and 50d9 give 50đ. The part of 10.000d9 after the period comes here as 000d9
+    fn add_money(&self, keys: &Keys, found: &mut Vec<Candidate>) {
+        let by_letters = self.method != Method::Vni && keys.low.ends_with("dd");
+        let by_digits = self.method != Method::Telex && keys.low.ends_with("d9");
+        let number = &keys.raw[..keys.raw.len().saturating_sub(2)];
+        let is_number = number.len() > 1 && number.bytes().all(|c| c.is_ascii_digit());
+        if !is_number || !(by_letters || by_digits) {
+            return;
+        }
+        found[0].cost = found[0].cost.max(18.0);
+        found.push(Candidate {
+            lang: Lang::Vi,
+            id: UNKNOWN,
+            text: format!("{number}đ"),
+            cost: 0.0,
+            marks: Evidence {
+                letters: by_letters as u8,
+                digits: by_digits as u8,
+                ..one_mark()
+            },
         });
     }
 

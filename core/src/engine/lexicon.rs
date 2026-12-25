@@ -35,6 +35,23 @@ pub(super) const DATABASE_WORDS: &str = " sql mysql postgres postgresql sqlite o
     schema dbt hive snowflake bigquery flyway migration query script file export generate run dml \
     dcl lệnh câu pháp ngữ ";
 
+/// English words that come right before a noun or a command. None of them is a common Vietnamese word
+pub(super) const BEFORE_ENGLISH_NOUN: &str =
+    " the this that these with use used using install run running of \
+    for from and or sudo rm man brew apt ";
+
+/// Strings in the English dictionary that Vietnamese typists use as short forms: đc, đt
+const fn short_form(raw: &'static str) -> Hint {
+    Hint {
+        raw,
+        before: BEFORE_ENGLISH_NOUN,
+        after: "",
+        vi_before: "",
+        vi_after: "",
+        bound: false,
+    }
+}
+
 /// To add a word, add one line to this table
 #[rustfmt::skip]
 const HINTS: &[Hint] = &[
@@ -85,6 +102,19 @@ const HINTS: &[Hint] = &[
         " nói chuyện ",
         " tổ ",
     ),
+    // dd, the Unix command, or đ
+    Hint {
+        raw: "dd",
+        before: BEFORE_ENGLISH_NOUN,
+        after: " if of bs command status count ",
+        vi_before: "",
+        vi_after: "",
+        bound: false,
+    },
+    // ddc or đc
+    short_form("ddc"),
+    // ddt or đt
+    short_form("ddt"),
     // def or dè
     bound(
         "def",
@@ -177,6 +207,12 @@ pub(super) const CAPITAL_VNI: &str = " o73 u73 ";
 pub(super) const ENGLISH_INITIALS: &str =
     " bdd ddc ddd ddk ddos ddp ddr dds ddt ddx fdd hdd mdd pdd sdd \
     ssdd tdd vdd ";
+
+/// English words in small letters that start with dd and have no vowel
+pub(super) const ENGLISH_SHORT_FORMS: &str = " ddl ddr dds ddp ddx ddns ";
+
+/// Vietnamese short forms with đ inside: bđs, gđ, hđlđ, qđ, sđt
+pub(super) const SHORT_FORMS: &str = " bdds gdd hddld hddldd qdd sddt ";
 
 /// English loanwords often mixed into Vietnamese that share keys with a syllable. Hand-written list.
 #[rustfmt::skip]
