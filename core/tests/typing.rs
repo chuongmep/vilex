@@ -812,3 +812,35 @@ fn this_or_thi() {
         }
     }
 }
+
+/// Every key order people use for chuẩn, in each method, alone, after other words and in capitals
+#[test]
+fn chuan_in_every_key_order() {
+    const TELEX: [&str; 5] = ["chuaanr", "chuaarn", "chuanar", "chuanra", "chuarna"];
+    const VNI: [&str; 5] = ["chuan63", "chuan36", "chua6n3", "chua63n", "chua3n6"];
+    let telex = TELEX.map(|keys| (keys, Method::Telex));
+    let vni = VNI.map(|keys| (keys, Method::Vni));
+    let mut e = plain();
+    for (keys, method) in telex.into_iter().chain(vni) {
+        for method in [method, Method::Mix] {
+            for guess in [false, true] {
+                for before in ["", "this is the ", "ISO 9001, ", "file json "] {
+                    for after in [" ", ".", ", "] {
+                        (e.method, e.guess) = (method, guess);
+                        for (keys, word) in [
+                            (keys.to_string(), "chuẩn"),
+                            (keys.replacen('c', "C", 1), "Chuẩn"),
+                            (keys.to_uppercase(), "CHUẨN"),
+                        ] {
+                            assert_eq!(
+                                simulate(&mut e, Kind::Vilex, &format!("{before}{keys}{after}")),
+                                format!("{before}{word}{after}"),
+                                "keys {keys}, {method:?}, guessing {guess}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

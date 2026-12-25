@@ -22,6 +22,31 @@ fn types_only_when_on() {
     assert_eq!(feed(&mut a, "vieetj nam "), "vieetj nam ");
 }
 
+/// What the app is told to do at each key of chuẩn: the marks go on with two deletes, never more
+#[test]
+fn chuan_key_by_key() {
+    let mut a = App::at(None);
+    let mut shown: Vec<char> = vec![];
+    for (key, want, delete) in [
+        ('c', "c", 0),
+        ('h', "ch", 0),
+        ('u', "chu", 0),
+        ('a', "chua", 0),
+        ('a', "chuaa", 0),
+        ('n', "chuân", 2),
+        ('r', "chuẩn", 2),
+        (' ', "chuẩn ", 0),
+    ] {
+        let edit = a.press(Key::Char(key));
+        assert_eq!(edit.as_ref().map_or(0, |e| e.delete), delete, "at {want}");
+        match edit {
+            None => shown.push(key),
+            Some(edit) => edit.apply(&mut shown),
+        }
+        assert_eq!(shown.iter().collect::<String>(), want);
+    }
+}
+
 #[test]
 fn close_corrects_the_last_word() {
     let mut a = App::at(None);
