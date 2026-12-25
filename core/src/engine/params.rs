@@ -158,6 +158,8 @@ pub(super) const GUESS_OFF: f32 = 12.0;
 /// When the two ways of typing marks (letters, digits) differ by more than this, we know which one
 /// this person uses. One typed mark is enough, see other_channel
 pub(super) const SURE_CHANNEL: f32 = 2.0;
+/// Penalty for reading a name such as Nora as a syllable nobody uses: nỏa
+pub(super) const UNKNOWN_NAME: f32 = 14.0;
 /// Least cost of keeping U27 or A2 as a code when it starts a sentence
 pub(super) const OPENING_CODE: f32 = 18.0;
 /// Penalty for reading the digit as a mark in a4, co2, top1 when the typist uses letters for marks

@@ -1175,3 +1175,22 @@ fn one_vowel_that_starts_a_sentence_in_vni() {
         (Method::Telex, "A2 U72 O62 ", "A2 U72 O62 "),
     ]);
 }
+
+#[test]
+fn no_marks_that_were_not_typed() {
+    check(&[
+        (Method::Mix, "nhows nghen em ", "nhớ nghen em "),
+        (Method::Mix, "bij nghenx mangj ", "bị nghẽn mạng "),
+        (Method::Mix, "minhf gawpj Nora rooif ", "mình gặp Nora rồi "),
+        (Method::Telex, "Gira suwr ", "Giả sử "),
+        (Method::Telex, "Cura tooi ", "Của tôi "),
+        (Method::Mix, "Khoong cos drama nafo ", "Không có drama nào "),
+        (Method::Mix, "cais xoong naaus canh ", "cái xoong nấu canh "),
+        (Method::Mix, "treen boong tauf ", "trên boong tàu "),
+        (
+            Method::Mix,
+            "boong hoa vaf xoong hoiw ",
+            "bông hoa và xông hơi ",
+        ),
+    ]);
+}
