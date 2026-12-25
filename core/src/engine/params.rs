@@ -164,6 +164,8 @@ pub(super) const REAL_NUMBER: f32 = 20.0;
 pub(super) const HELD_LETTER: f32 = 2.0;
 /// Vietnamese initials: ĐL, SĐT, ƯCLN. High enough that DDL in an English sentence stays as typed
 pub(super) const INITIALS: f32 = 5.0;
+/// Vietnamese short forms in small letters: đc, đt, sđt
+pub(super) const SHORT_FORM: f32 = 5.5;
 /// A marked name followed by initials: KiênTV
 pub(super) const NAME_INITIALS: f32 = 2.0;
 /// Last vowel pressed twice to cancel a mark: totoo

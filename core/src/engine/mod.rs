@@ -22,7 +22,7 @@ pub use params::Params;
 
 use crate::model::{Model, NONE, SENTENCE_START, UNKNOWN};
 use crate::syl::Rules;
-use lexicon::{listed, DATABASE_WORDS, LOAN_WORDS};
+use lexicon::{listed, BEFORE_ENGLISH_NOUN, DATABASE_WORDS, LOAN_WORDS};
 use params::{BASIC_ENGLISH, COMMON_ENGLISH, ENGLISH_STREAK_MAX, SHARED_WORD};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -136,8 +136,9 @@ pub struct Context {
     pub lang: Lang,
     /// number of English words right before
     pub english_run: u8,
-    /// the last word is one of DATABASE_WORDS. The model does not know SQL or script, so last cannot tell
-    pub database: bool,
+    /// the last word in the word lists of lexicon.rs, when the model does not know it: sql stands for all of
+    /// DATABASE_WORDS, the for all of BEFORE_ENGLISH_NOUN. Empty: none of them
+    pub clue: &'static str,
 }
 
 impl Default for Context {
@@ -147,7 +148,7 @@ impl Default for Context {
             last: SENTENCE_START,
             lang: Lang::Neutral,
             english_run: 0,
-            database: false,
+            clue: "",
         }
     }
 }
@@ -231,6 +232,7 @@ impl Engine {
             return Context {
                 before_last: NONE,
                 last: NONE,
+                clue: "",
                 ..before
             };
         }
@@ -252,12 +254,19 @@ impl Engine {
             id
         };
         let basic = self.is_basic(text);
+        let clue = if listed(DATABASE_WORDS, &low) && last == UNKNOWN {
+            "sql"
+        } else if listed(BEFORE_ENGLISH_NOUN, &low) && lang == Lang::En {
+            "the"
+        } else {
+            ""
+        };
         Context {
             before_last: before.last,
             last,
             lang,
             english_run: next_english_run(before.english_run, lang, token.lang, basic),
-            database: listed(DATABASE_WORDS, &low),
+            clue,
         }
     }
 

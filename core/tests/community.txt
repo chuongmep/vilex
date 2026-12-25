@@ -297,16 +297,16 @@ abbreviations | T | DDN | ĐN | xkey#299 | closed
 abbreviations | T | DD | Đ | gonhanh#247 | closed
 abbreviations | T | PhuwowngTH | PhươngTH | VietTelex#138 | closed
 abbreviations | T | KieenTV | KiênTV | VietTelex#138 | closed
-abbreviations | T | em ddc nghir | em đc nghỉ | Lotus#98 | closed | fails
-abbreviations | T | ddc | đc | VietType#16 | closed | fails
-abbreviations | T | ddb | đb | Lotus#98 | closed | fails
-abbreviations | T | dd | đ | VietType#16 | closed | fails
-abbreviations | T | ddt | đt | xkey#217 | closed | fails
-abbreviations | V | d9c | đc | rustkey#99 | closed | fails
-abbreviations | V | D9T | ĐT | buttre#11 | open | fails
+abbreviations | T | em ddc nghir | em đc nghỉ | Lotus#98 | closed
+abbreviations | T | ddc | đc | VietType#16 | closed
+abbreviations | T | ddb | đb | Lotus#98 | closed
+abbreviations | T | dd | đ | VietType#16 | closed
+abbreviations | T | ddt | đt | xkey#217 | closed
+abbreviations | V | d9c | đc | rustkey#99 | closed
+abbreviations | V | D9T | ĐT | buttre#11 | open
 abbreviations | T | SDDT QDD NDD | SĐT QĐ NĐ | OpenKey#48 | closed
 abbreviations | T | CDDT DDH | CĐT ĐH | TuiGoTiengViet#2 | closed
-abbreviations | T | HDDLDD | HĐLĐ | VKey#105 | closed | fails
+abbreviations | T | HDDLDD | HĐLĐ | VKey#105 | closed
 abbreviations | T | TGDDM | TGĐM | VKey#105 | closed
 abbreviations | T | CTDDT CSCDD | CTĐT CSCĐ | voz#970301 | closed
 abbreviations | T | JWT | JWT | ibus-bamboo#267 | closed
@@ -526,7 +526,7 @@ digits and symbols | V | 1234567890 | 1234567890 | VietTelex#124 | closed
 digits and symbols | V | A15 | A15 | buttre#10 | closed
 digits and symbols | V | A16 | A16 | buttre#10 | closed
 digits and symbols | V | (no1 | (nó | goxviet#33 | closed
-digits and symbols | V | 10.000d9 | 10.000đ | goxkey#120 | closed | fails
+digits and symbols | V | 10.000d9 | 10.000đ | goxkey#120 | closed
 digits and symbols | V | a7 | a7 | OpenKey#59 | closed
 digits and symbols | T | (hinhf nhuw laf | (hình như là | OpenKey#26 | closed
 digits and symbols | T | [Toorng soos | [Tổng số | OpenKey#85 | closed
