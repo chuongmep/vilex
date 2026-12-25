@@ -30,6 +30,18 @@ const fn bound(raw: &'static str, vi_before: &'static str, vi_after: &'static st
     }
 }
 
+/// Keys that spell a word with oo exactly as typed, but usually the word with ô
+const fn bound_oo(raw: &'static str, before: &'static str, after: &'static str) -> Hint {
+    Hint {
+        raw,
+        before,
+        after,
+        vi_before: "",
+        vi_after: "",
+        bound: false,
+    }
+}
+
 /// Words that come before DDL, the database term
 pub(super) const DATABASE_WORDS: &str = " sql mysql postgres postgresql sqlite oracle database db \
     schema dbt hive snowflake bigquery flyway migration query script file export generate run dml \
@@ -115,6 +127,8 @@ const HINTS: &[Hint] = &[
     short_form("ddc"),
     // ddt or đt
     short_form("ddt"),
+    // boong or bông
+    bound_oo("boong", " tàu trên khoang sàn mặt ", " tàu ke thuyền "),
     // def or dè
     bound(
         "def",
@@ -185,6 +199,8 @@ const HINTS: &[Hint] = &[
         vi_after: " điểm sinh nghiệm chủ mạng ",
         bound: false,
     },
+    // xoong or xông
+    bound_oo("xoong", " cái nồi chiếc bộ rửa nắp quai đáy ", " nồi chảo canh "),
     // trust or trút
     bound(
         "trust",
@@ -200,8 +216,13 @@ pub(super) const CODES: &str = " co2 so2 no2 ";
 pub(super) const LONE_CODES: &str = " a4 e1 i3 i5 o1 co2 so2 no2 top1 top5 ";
 /// Business terms read with English letters and a digit in the middle. o2o is not ồ
 pub(super) const DIGIT_TERMS: &str = " b2b b2c c2c o2o p2p ";
-/// Capital codes with one letter are still read as VNI: O73 is Ở, U73 is Ử
-pub(super) const CAPITAL_VNI: &str = " o73 u73 ";
+/// Capital codes with one letter are still read as VNI: O73 is Ở, U72 is Ừ. Not U17, U22, U23: football ages
+pub(super) const CAPITAL_VNI: &str = " o61 o62 o63 o71 o72 o73 u71 u72 u73 ";
+/// The same with the tone typed first, only at the start of a sentence: U27 is Ừ
+pub(super) const OPENING_VNI: &str = " o26 o27 o37 u27 u37 ";
+/// One capital and one digit, only at the start of a sentence and only from someone who types VNI: A2 is À, E6 is Ê.
+/// Not A1, A4: a class, a paper size
+pub(super) const OPENING_VOWELS: &str = " a2 e6 o6 o7 y1 ";
 
 /// English initials with two d's: a hard disk, memory types, development methods
 pub(super) const ENGLISH_INITIALS: &str =
@@ -216,14 +237,18 @@ pub(super) const ENGLISH_ACRONYMS: &str =
 /// English words in small letters that start with dd and have no vowel
 pub(super) const ENGLISH_SHORT_FORMS: &str = " ddl ddr dds ddp ddx ddns ";
 
-/// Vietnamese short forms with đ inside: bđs, gđ, hđlđ, qđ, sđt
-pub(super) const SHORT_FORMS: &str = " bdds gdd hddld hddldd qdd sddt ";
+/// Vietnamese short forms with đ inside: bđs, cđm, gđ, hđlđ, qđ, qtqđ, sđt
+pub(super) const SHORT_FORMS: &str = " bdds cddm gdd hddld hddldd qdd qtqdd sddt ";
+/// Short forms whose bar was typed last, in Telex: đc, đcm, đg, đm. Not dtd, a file format
+pub(super) const LATE_BAR_FORMS: &str = " dcd dcmd dgd dmd ";
+/// The same in VNI. Not d9, a code
+pub(super) const LATE_BAR_VNI: &str = " dc9 dcm9 dg9 dk9 dm9 dt9 ";
 
 /// English loanwords often mixed into Vietnamese that share keys with a syllable. Hand-written list.
 #[rustfmt::skip]
 pub(super) const LOAN_WORDS: &str = " app asap bar bias boom boost boot boots bot box bug burn bus case cast charm chat check \
     cheers chef chip chips class clip code combo cool cost course cron cup cups deal demo \
-    design dev disk door dress drums error ex farm file fit fix flex fomo food form free game gas \
+    design dev disk door drama dress drums error ex farm file fit fix flex fomo food form free game gas \
     gif gift gifts gym host hosts how hub inbox jeans jet job laser last lazy lens less like \
     link list live look loop loops loot mail mask max meet meme menu mess message mix mobile \
     momo mood most nerf next norm now offer order out owner page paper park part party pass past \
@@ -233,6 +258,9 @@ pub(super) const LOAN_WORDS: &str = " app asap bar bias boom boost boot boots bo
     star start status step stock store story stress style super support surf task tasks tax \
     taxi team test text theme themes there these tips toast tool top topic tour toxic trap \
     trend trip type update user vest video view virus visa vs wax web week wow zoom ";
+
+/// Words without marks that the model has never seen, so it would add a mark nobody typed: nghen is a southern nhé
+pub(super) const PLAIN_WORDS: &str = " nghen ";
 
 /// Loanwords of several syllables written as one word. To add one, add it here with its marks
 pub(super) const JOINED_WORDS: [&str; 9] = [

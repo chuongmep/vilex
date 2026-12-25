@@ -117,8 +117,9 @@ impl Typer {
             Place::Last => self.ctx.clone(),
             Place::Old => self.neighbours(word.start),
         };
+        let opens = self.opens(word.start);
         let alts = |keys: &str| {
-            let done = Self::decode(engine, self.english, &context, &[(keys, "")]).pop();
+            let done = Self::decode(engine, self.english, opens, &context, &[(keys, "")]).pop();
             done.map(|t| t.alts).unwrap_or_default()
         };
         let mut found = alts(&typed);

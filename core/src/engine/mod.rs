@@ -139,6 +139,8 @@ pub struct Context {
     /// the last word in the word lists of lexicon.rs, when the model does not know it: sql stands for all of
     /// DATABASE_WORDS, the for all of BEFORE_ENGLISH_NOUN. Empty: none of them
     pub clue: &'static str,
+    /// the next word starts a sentence, not only a part of one after a comma
+    pub opens: bool,
 }
 
 impl Default for Context {
@@ -149,6 +151,7 @@ impl Default for Context {
             lang: Lang::Neutral,
             english_run: 0,
             clue: "",
+            opens: false,
         }
     }
 }
@@ -233,6 +236,7 @@ impl Engine {
                 before_last: NONE,
                 last: NONE,
                 clue: "",
+                opens: false,
                 ..before
             };
         }
@@ -267,6 +271,7 @@ impl Engine {
             lang,
             english_run: next_english_run(before.english_run, lang, token.lang, basic),
             clue,
+            opens: false,
         }
     }
 

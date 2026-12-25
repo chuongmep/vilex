@@ -1,6 +1,6 @@
 //! A word in the typing layer, and small functions that check characters.
 use crate::engine::Lang;
-use crate::syl::{is_vowel, plain, TONED};
+use crate::syl::{compose, is_vowel, parse, plain, TONED};
 
 /// A word right after a period: only the keys can tell whether it is code or Vietnamese
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -18,6 +18,18 @@ pub(super) struct BeforeDot {
     pub text: String,
     /// showing raw keys
     pub shows_raw: bool,
+}
+
+/// The word before one more letter was typed
+#[derive(Clone, Debug)]
+pub(super) struct Earlier {
+    /// the letter typed next
+    key: char,
+    raw: String,
+    out: Vec<char>,
+    toned: bool,
+    /// a word without marks: tranh
+    plain_word: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -43,6 +55,8 @@ pub struct Word {
     pub joined: bool,
     /// just after a backspace with nothing typed since: when the word ends keep the text shown, such as đầ, trướ
     pub(super) kept: bool,
+    /// the word before each of the last plain letters, so that deleting one of them brings back the exact keys
+    pub(super) earlier: Vec<Earlier>,
     pub choices: Vec<String>,
     pub(super) pick: usize,
     pub(super) ja: Vec<String>,
@@ -64,6 +78,7 @@ impl Word {
             locked: false,
             joined: false,
             kept: false,
+            earlier: vec![],
             choices: vec![],
             pick: 0,
             ja: vec![],
@@ -93,6 +108,50 @@ impl Word {
         string(&self.out)
     }
 
+    /// Saves the word before a letter that is never a mark key. plain_word: the keys are a word without marks
+    pub(super) fn remember(&mut self, key: char, plain_word: bool) {
+        let plain = matches!(
+            key.to_ascii_lowercase(),
+            'b' | 'c' | 'g' | 'h' | 'i' | 'k' | 'l' | 'm' | 'n' | 'p' | 'q' | 't' | 'u' | 'v' | 'y'
+        );
+        if !plain || self.code || !self.rest.is_empty() || self.out.is_empty() {
+            self.earlier.clear();
+            return;
+        }
+        self.earlier.push(Earlier {
+            key,
+            raw: self.raw.clone(),
+            out: self.out.clone(),
+            toned: self.toned,
+            plain_word,
+        });
+    }
+
+    /// Undoes the last letter when the word before it is the text left on screen, so its exact keys come back:
+    /// drama is not drâm. Also when that letter turned the letters of a plain word into marks: tranhh shows
+    /// tảnhh. False: nothing was done
+    pub(super) fn take_back(&mut self) -> bool {
+        let Some(earlier) = self.earlier.pop() else {
+            return false;
+        };
+        let left = match self.out.split_last() {
+            Some((last, left)) if *last == earlier.key => left,
+            _ => &[],
+        };
+        let same = left == earlier.out;
+        // contactlessv shows contactlesv, as if the second s cancelled a tone
+        let swallowed = left.iter().all(char::is_ascii);
+        let plain = (earlier.plain_word || swallowed) && string(&earlier.out) == earlier.raw;
+        if left.is_empty() || !(same || (plain && left.len() < earlier.out.len())) {
+            self.earlier.clear();
+            return false;
+        }
+        self.raw = earlier.raw;
+        self.out = earlier.out;
+        self.toned = earlier.toned;
+        true
+    }
+
     /// Adds a key at the cursor
     pub(super) fn push_key(&mut self, key: char) {
         let tone_key = matches!(key.to_ascii_lowercase(), 's' | 'f' | 'r' | 'x' | 'j' | 'z');
@@ -107,6 +166,24 @@ impl Word {
             self.toned = false;
         }
     }
+}
+
+/// Moves the tone of a whole syllable to where the chosen style puts it: khoá becomes khóa
+pub(super) fn place_tone(text: &str, new_style: bool) -> String {
+    let low = text.to_lowercase();
+    let Some((base, tone)) = parse(&low) else {
+        return text.to_string();
+    };
+    let moved = compose(&base, tone, new_style);
+    if moved.chars().count() != text.chars().count() {
+        return text.to_string();
+    }
+    let upper = text.chars().map(char::is_uppercase);
+    let letter = |(c, upper): (char, bool)| match upper {
+        true => c.to_uppercase().collect::<String>(),
+        false => c.to_string(),
+    };
+    moved.chars().zip(upper).map(letter).collect()
 }
 
 fn is_combining(c: char) -> bool {
