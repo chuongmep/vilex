@@ -108,6 +108,70 @@ check('delete twice', box.value, 'mix đồ uống, s');
 byId('undo').click();
 check('undo', box.value, 'mix đồ uống, sex ');
 
+// ---- the computer's own Vietnamese input method is on (Windows Telex): Vilex leaves the text to it
+
+const imeKey = (code, data) => {
+  box.dispatchEvent(
+    new window.KeyboardEvent('keydown', { key: 'Process', keyCode: 229, code, bubbles: true }),
+  );
+  const event = new window.InputEvent('beforeinput', {
+    inputType: 'insertText',
+    data,
+    cancelable: true,
+    bubbles: true,
+  });
+  box.dispatchEvent(event);
+  return event.defaultPrevented;
+};
+// what the input method writes into the box itself, as the browser would
+const imeWrites = text => {
+  box.value = text;
+  box.selectionStart = box.selectionEnd = text.length;
+  box.dispatchEvent(new window.InputEvent('input', { bubbles: true }));
+};
+clear();
+check('a key the input method took is left to it', imeKey('KeyL', 'l'), false);
+imeWrites('l');
+imeKey('KeyE', 'e');
+imeWrites('le');
+imeKey('KeyE', 'ê');
+imeWrites('lê');
+check('Vilex does not change what the input method wrote', box.value, 'lê');
+check(
+  'and says why',
+  byId('message').textContent,
+  'Bộ gõ của máy đang bật. Hãy chuyển sang bàn phím tiếng Anh, hoặc bật bàn phím trên trang.',
+);
+const plainKey = key => {
+  box.dispatchEvent(
+    new window.KeyboardEvent('keydown', { key, code: 'Key' + key.toUpperCase(), bubbles: true }),
+  );
+  input(box, 'insertText', key);
+};
+// the input method was switched off after lê: the first three keys still go to the browser as typed
+for (const key of 'n a') plainKey(key);
+check(
+  'right after switching the input method off, keys still go through as typed',
+  box.value,
+  'lê',
+);
+imeWrites('lên a');
+for (const key of 'bc leen ') plainKey(key);
+check('a few keys later Vilex types again', box.value, 'lên abc lên ');
+clear();
+for (const key of 'leen ') {
+  box.dispatchEvent(
+    new window.KeyboardEvent('keydown', {
+      key: 'Unidentified',
+      keyCode: 229,
+      code: '',
+      bubbles: true,
+    }),
+  );
+  input(box, 'insertText', key);
+}
+check('phone keyboards also send 229, with no key code, and still work', box.value, 'lên ');
+
 const examples = [...document.querySelectorAll('.examples button')];
 check('number of examples', examples.length, 9);
 for (const example of examples) {
