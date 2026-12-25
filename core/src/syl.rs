@@ -149,6 +149,10 @@ impl Rules {
         if base == "gi" {
             return 2;
         }
+        // the only word with the rhyme ic, the sound of a hiccup: hịc
+        if base == "hic" {
+            return matches!(tone, 1 | 5) as u8;
+        }
         let letters: Vec<char> = base.chars().collect();
         let split = onset_len(&letters);
         if split == letters.len() {

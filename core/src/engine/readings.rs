@@ -234,7 +234,8 @@ impl Search<'_> {
         let tone = key as u8 - b'0';
         let vni = self.method == Method::Vni;
         let marks = &mut r.marks;
-        let real_zero = tone == 0 && !vni && marks.tone.is_some_and(|t| t > 0);
+        // 0 removes a tone. In Mix it is a number even then, and with no tone it is always a number: a0
+        let real_zero = tone == 0 && (!vni || marks.tone.is_none());
         let has_vowel = r.letters.iter().any(|c| is_vowel(*c));
         if !has_vowel || marks.tone == Some(tone) || real_zero {
             return false;

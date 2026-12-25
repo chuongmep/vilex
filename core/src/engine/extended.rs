@@ -2,7 +2,7 @@
 //! abbreviations (ĐL) and loanwords written as one word (ôtô).
 use super::{
     analyze::{match_case, Keys},
-    keys::to_keys,
+    keys::{is_tone_letter, to_keys},
     lexicon::{listed, ENGLISH_INITIALS, ENGLISH_SHORT_FORMS, JOINED_WORDS, SHORT_FORMS},
     params::*,
     readings::readings,
@@ -69,6 +69,7 @@ impl Engine {
         }
         self.add_stray_letter(keys, found);
         self.add_joined_word(keys, found);
+        self.add_shortened_word(keys, found);
         self.add_number_tail(keys, found);
     }
 
@@ -110,6 +111,26 @@ impl Engine {
         self.add_with_tail(head, tail, STRAY_LETTER, &mut stray);
         stray.retain(|c| c.marks.mark_keys() >= 3);
         found.append(&mut stray);
+    }
+
+    /// Two words shortened into one: khphas gives khphá (khám phá), qcaos gives qcáo (quảng cáo).
+    /// Only kh and q with another consonant after them, because no English word starts like that
+    fn add_shortened_word(&self, keys: &Keys, found: &mut Vec<Candidate>) {
+        let first = if keys.low.starts_with("kh") { 2 } else { 1 };
+        let next = keys.chars.get(first);
+        let consonant = next.is_some_and(|c| c.is_ascii_alphabetic() && !is_vowel(*c) && *c != 'w');
+        if !(first == 2 || keys.low.starts_with('q')) || !consonant {
+            return;
+        }
+        for c in self.marked_syllables(&keys.raw[first..], false) {
+            found.push(Candidate {
+                lang: Lang::Vi,
+                id: UNKNOWN,
+                text: format!("{}{}", &keys.raw[..first], c.text),
+                cost: c.cost + SHORTENED,
+                marks: c.marks,
+            });
+        }
     }
 
     /// ootoo gives ôtô, mo6to6 gives môtô
@@ -325,6 +346,18 @@ impl Engine {
             // siri, zara: a letter mark between two equal vowels is more often a name
             let looks_like_name =
                 split == start && tail.len() == 1 && matches!(letter, 'a' | 'e' | 'i' | 'o' | 'u');
+            // horoo: one o more than horo, but nobody holds a key for hổo
+            let k = &keys.chars;
+            let tone_between = start >= 2
+                && split == start + 1
+                && run >= 2
+                && is_tone_letter(k[start - 1])
+                && k[start - 2] == letter;
+            if tone_between {
+                for c in held.iter_mut() {
+                    c.cost += TONE_BEFORE_HELD;
+                }
+            }
             held.retain(|c| {
                 let syllable = &c.text[..c.text.len() - tail.len()];
                 last_letter(syllable) == Some(letter)
