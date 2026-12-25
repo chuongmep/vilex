@@ -41,6 +41,9 @@ gnome() {
   case "$1$now" in
     them*\'vilex\'*) return 0 ;;
     them*\)\]) new="${now%]}, ('ibus', 'vilex')]" ;;
+    them*\[\]) new="[('xkb', 'us'), ('ibus', 'vilex')]" ;;
+    # chỉ còn mình Vilex thì để lại bàn phím us, như with_vilex trong register.rs
+    bot"[('ibus', 'vilex')]") new="[('xkb', 'us')]" ;;
     bot*\'vilex\'*) new=$(echo "$now" | sed "s/, ('ibus', 'vilex')//; s/('ibus', 'vilex'), //") ;;
     *) return 1 ;;
   esac
