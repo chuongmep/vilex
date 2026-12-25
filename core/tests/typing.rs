@@ -325,6 +325,19 @@ fn cursor_inside_text() {
     set(&mut t, "duoc roi", 2);
     t.key(&mut e, 'd');
     assert_eq!((text(&t).as_str(), t.pos), ("được roi", 2));
+    // letters after the cursor that look like Telex keys but stay as typed
+    for (before, pos, keys, want, end) in [
+        ("abcdef", 3, "mo", "abcmodef", 5),
+        ("tests", 2, "x", "texsts", 3),
+        ("tas", 1, "h", "thá", 2),
+    ] {
+        set(&mut t, before, pos);
+        for (i, key) in keys.chars().enumerate() {
+            t.key(&mut e, key);
+            assert!(i + 1 < keys.len() || text(&t) == want, "{}", text(&t));
+        }
+        assert_eq!(t.pos, end, "{before}");
+    }
 }
 
 /// System input method: the deletes and inserts must add up to the right text, and the part handed to the app must not be
