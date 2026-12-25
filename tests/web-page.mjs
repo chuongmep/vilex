@@ -92,7 +92,7 @@ for (const example of examples) {
   check(`ví dụ ${keys}`, box.value.trim(), result);
 }
 check('câu mẫu không được nhớ', JSON.parse(window.localStorage.getItem('go-thuan-nho-1')), [
-  ['sex', 'sex'],
+  ['sex', 'sẽ'],
 ]);
 
 // ---- bàn phím trên trang

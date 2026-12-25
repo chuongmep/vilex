@@ -97,8 +97,8 @@ function createChoiceButton({ text, index }) {
   const button = create('button', { textContent: text });
   button.onmousedown = event => event.preventDefault(); // không lấy mất con trỏ của ô nhập
   button.onclick = () => {
-    typer.switchWord(index);
-    render();
+    stopDemo();
+    switchWord({ index });
     focus();
   };
   return button;
@@ -170,8 +170,9 @@ export function pressKey(key) {
   applyKey(key);
 }
 
-function switchWord({ remember = true } = {}) {
-  const word = typer.switchWord();
+// index là cách hiểu người dùng chọn, bỏ trống thì sang cách kế tiếp
+function switchWord({ index, remember = true } = {}) {
+  const word = typer.switchWord(index);
   if (!word) {
     showMessage(t('Chưa có từ nào để đổi.'));
     return;
