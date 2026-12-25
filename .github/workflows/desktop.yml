@@ -30,25 +30,61 @@ jobs:
       - name: Kiểm tra bản desktop
         run: cd desktop && cargo test
       - name: Đóng gói
+        # tên tệp phải khớp với cai.sh, cai.ps1 và nút Cập nhật
         run: |
-          cd desktop && mkdir dist
+          cd desktop && mkdir -p dist out
           case ${{ matrix.name }} in
-            linux) cargo build --release; cp target/release/vilex linux/setup.sh ui/vilex.svg dist/ ;;
-            windows) RUSTFLAGS="-C target-feature=+crt-static" cargo build --release; cp target/release/vilex.exe dist/ ;;
-            macos) ./macos/dong-goi.sh; cp -R "target/Vilex.app" dist/ ;;
+            linux)
+              cargo build --release
+              mkdir dist/vilex && cp target/release/vilex linux/setup.sh ui/vilex.svg dist/vilex/
+              tar -czf out/vilex-linux-x64.tar.gz -C dist vilex
+              ./linux/package-deb.sh && mv vilex-linux-x64.deb out/ ;;
+            windows)
+              RUSTFLAGS="-C target-feature=+crt-static" cargo build --release
+              cp target/release/vilex.exe dist/ && cp target/release/vilex.exe out/vilex-windows-x64.exe ;;
+            macos)
+              ./macos/package-app.sh && cp -R target/Vilex.app dist/
+              tar -czf out/vilex-macos.tar.gz -C dist Vilex.app
+              ./macos/package-dmg.sh && mv vilex-macos.dmg out/ ;;
           esac
-          tar -czf vilex-${{ matrix.name }}.tar.gz -C dist .
+          ls -la out
       - name: Chạy thử tệp đã đóng gói
         run: |
           cd desktop/dist
-          exe=$(find . -type f \( -name vilex -o -name vilex.exe \))
+          exe=$(find . -type f \( -name vilex -o -name vilex.exe \) | head -1)
           out=$(echo 'Tooi ddang hocj tieengs vieetj ' | "$exe" --thu | tr -d '\r')
           echo "$out"
           [ "$out" = "Tôi đang học tiếng việt " ]
           if [ "${{ matrix.name }}" != linux ]; then
             "$exe" & pid=$!; sleep 4; kill -0 $pid; kill $pid
           fi
+      - if: matrix.name == 'linux'
+        name: Cài thử gói .deb
+        run: |
+          sudo apt-get install -y -qq ./desktop/out/vilex-linux-x64.deb
+          grep -q "/usr/local/bin/vilex --ibus" /usr/share/ibus/component/vilex.xml
+          /usr/local/bin/vilex --phien-ban
+          sudo apt-get remove -y -qq vilex
+          [ ! -e /usr/share/ibus/component/vilex.xml ]
       - uses: actions/upload-artifact@v4
         with:
           name: vilex-${{ matrix.name }}
-          path: desktop/vilex-${{ matrix.name }}.tar.gz
+          path: desktop/out/*
+  release:
+    # chạy workflow trên một tag (v0.1.0-beta.1) thì tạo luôn bản phát hành
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Tạo bản phát hành
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+          gh release create "${{ github.ref_name }}" * -R "${{ github.repository }}" --verify-tag --title "Vilex ${GITHUB_REF_NAME#v}" --generate-notes

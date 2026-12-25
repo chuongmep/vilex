@@ -22,7 +22,9 @@ Tài liệu cho người muốn sửa mã, tự build hoặc đo lại. Cách c�
 cd desktop
 cargo build --release      # Windows, Linux. Linux cần gói libibus-1.0-dev
 ./linux/setup.sh           # Linux: build rồi cài
-./macos/dong-goi.sh        # macOS: tạo target/Vilex.app
+./macos/package-app.sh        # macOS: tạo target/Vilex.app
+./macos/package-dmg.sh        # macOS: tạo vilex-macos.dmg, kéo Vilex vào Applications là cài xong
+./linux/package-deb.sh        # Linux: tạo vilex-linux-x64.deb, bấm đúp để cài. Cần dpkg-deb
 ```
 
 Vì sao làm cách này: hook bàn phím trên Windows và event tap trên macOS chỉ cần một tiến trình. TSF nạp bộ gõ vào từng ứng dụng, nên muốn nhẹ thì phải tách thêm một tiến trình phục vụ, để dành cho bản sau.

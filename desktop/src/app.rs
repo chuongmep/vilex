@@ -59,7 +59,7 @@ impl Item {
 /// Những gì nằm trên đĩa. Bộ gõ và cửa sổ cài đặt là hai tiến trình, nói chuyện với nhau qua hai tệp này
 pub struct Config { /** false: gõ tiếng Anh, không thêm dấu */ pub on: bool, /** kiểu gõ khi đang bật: Mix, Telex hoặc VNI */ pub method: Method, /** đứng hẳn sang một bên cho bộ gõ khác, chỉ tới lần mở sau */ pub paused: bool, /** cửa sổ đang mở rộng */ pub wide: bool, /** giao diện tiếng Anh */ pub english: bool, pub guess: bool, pub new_style: bool, pub ctrl_switch: bool, /** phím thô và chữ đã chọn, cũ trước mới sau */ pub words: Vec<(String, String)>, dir: Option<PathBuf> }
 
-fn config_dir() -> Option<PathBuf> {
+pub fn config_dir() -> Option<PathBuf> {
     let var = |k| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     let base = if cfg!(windows) { var("APPDATA") }
         else if cfg!(target_os = "macos") { var("HOME").map(|h| h.join("Library/Application Support")) }

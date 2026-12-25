@@ -51,25 +51,33 @@ Mỗi lần sửa mã còn chạy hơn 200.000 ca tự sinh, từ một chữ t�
 
 ## Cài đặt
 
-macOS và Linux:
+Tải tệp cho máy bạn ở [trang phát hành](https://github.com/chuongmep/vilex/releases/latest), không cần gõ lệnh:
+
+| Hệ máy | Tệp | Cài |
+| --- | --- | --- |
+| macOS 11 trở lên | vilex-macos.dmg | Mở tệp, kéo Vilex vào Applications, rồi mở Vilex |
+| Ubuntu, Debian, Mint | vilex-linux-x64.deb | Bấm đúp tệp, bấm Cài đặt, rồi mở Vilex từ danh sách ứng dụng |
+| Windows 10 trở lên | vilex-windows-x64.exe | Chạy tệp |
+
+Hoặc cài bằng một dòng lệnh. macOS và Linux:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/chuongmep/vilex/main/cai.sh | sh
 ```
 
-Windows 10 trở lên:
+Windows:
 
 ```
 curl.exe -fsSL https://raw.githubusercontent.com/chuongmep/vilex/main/cai.ps1 | powershell -NoProfile -Command -
 ```
 
-Khi có bản mới, bấm Cập nhật trong cửa sổ Vilex, hoặc chạy lại lệnh trên. Vilex chỉ nối mạng khi bạn bấm nút này. Lệnh chỉ dùng được cho mọi người khi repo công khai và đã có bản phát hành.
+Khi có bản mới, bấm Cập nhật trong cửa sổ Vilex, hoặc chạy lại lệnh trên. Vilex chỉ nối mạng khi bạn bấm nút này. Tệp tải về và lệnh chỉ dùng được cho mọi người khi repo công khai.
 
 | Hệ máy | Làm một lần sau khi cài | Gỡ |
 | --- | --- | --- |
 | Windows | Không có | Thoát Vilex, xoá hai thư mục %LOCALAPPDATA%\Programs\Vilex và %LOCALAPPDATA%\Vilex |
-| macOS 11 trở lên | Bật Vilex trong mục Trợ năng | Thoát Vilex, xoá Vilex.app |
-| Linux có IBus | Thêm Tiếng Việt (Vilex) trong cài đặt bàn phím. GNOME: nhấn Super+Space để chọn | Chạy setup.sh --go trong gói tải về |
+| macOS 11 trở lên | Bật Vilex trong mục Trợ năng. Bản chưa được Apple công chứng thì lần mở đầu macOS sẽ chặn: vào Cài đặt hệ thống, Quyền riêng tư và bảo mật, bấm Vẫn mở | Thoát Vilex, xoá Vilex.app |
+| Linux có IBus | GNOME: Vilex tự thêm vào danh sách bàn phím lần đầu mở, nhấn Super+Space để chọn. Máy khác: thêm Tiếng Việt (Vilex) trong cài đặt bàn phím | Gỡ gói vilex trong trình quản lý ứng dụng, hoặc chạy setup.sh --go nếu cài bằng lệnh |
 
 ## Dùng
 

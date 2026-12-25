@@ -54,8 +54,9 @@ pub fn run(arg: Option<&str>) {
     match arg {
         Some("--ibus") => unsafe { serve() },
         Some("--xml") => print!("{}", component()),
-        None => ui::run(),
-        _ => println!("Vilex chạy qua IBus. Cài bằng setup.sh, rồi thêm Vilex trong phần cài đặt bàn phím.\n\n  --cai-dat   mở cửa sổ cài đặt, cũng là việc khi không ghi gì thêm\n  --ibus   do IBus tự gọi\n  --xml    in tệp khai báo cho IBus\n  --thu    gõ thử, mỗi dòng nhập là một chuỗi phím"),
+        Some("--dang-ky") => register(),
+        None => { register(); ui::run() }
+        _ => println!("Vilex chạy qua IBus. Cài bằng gói .deb hoặc setup.sh.\n\n  --cai-dat   mở cửa sổ cài đặt, cũng là việc khi không ghi gì thêm\n  --ibus   do IBus tự gọi\n  --xml    in tệp khai báo cho IBus\n  --dang-ky   thêm Vilex vào danh sách bàn phím GNOME, một lần cho mỗi người dùng\n  --thu    gõ thử, mỗi dòng nhập là một chuỗi phím"),
     }
 }
 
@@ -66,6 +67,33 @@ pub fn set_login(_: bool) {}
 pub fn changed() {}
 pub fn allowed() -> Option<bool> { None }
 pub fn ask_permission() {}
+
+/// Cài bằng gói .deb thì không có setup.sh chạy dưới tên người dùng. Lần đầu mở Vilex, hoặc lần đăng nhập đầu
+/// sau khi cài (tệp tự chạy trong /etc/xdg/autostart), Vilex tự thêm mình vào danh sách bàn phím GNOME.
+/// Chỉ làm một lần cho mỗi người dùng: ai đã tự bỏ Vilex khỏi danh sách thì không bị thêm lại
+fn register() {
+    use std::process::Command;
+    let Some(dir) = crate::app::config_dir() else { return };
+    let mark = dir.join("da-them-bo-go");
+    if mark.exists() { return; }
+    let key = ["org.gnome.desktop.input-sources", "sources"];
+    let Ok(o) = Command::new("gsettings").arg("get").args(key).output() else { return };
+    if !o.status.success() { return; } // không phải GNOME: người dùng tự thêm trong cài đặt bàn phím
+    let now = String::from_utf8_lossy(&o.stdout).trim().to_string();
+    if !now.contains("'vilex'") {
+        let new = if now.ends_with(")]") { format!("{}, ('ibus', 'vilex')]", &now[..now.len() - 1]) }
+            else if now.ends_with("[]") { "[('xkb', 'us'), ('ibus', 'vilex')]".to_string() }
+            else { return };
+        // gsettings báo thành công cả khi không lưu được (chưa có D-Bus), nên đọc lại mới tin
+        let _ = Command::new("gsettings").arg("set").args(key).arg(&new).status();
+        let saved = Command::new("gsettings").arg("get").args(key).output().map(|o| String::from_utf8_lossy(&o.stdout).contains("'vilex'"));
+        if !saved.unwrap_or(false) { return; }
+        // IBus đang chạy chưa biết tệp khai báo mới của gói vừa cài
+        let _ = Command::new("ibus").arg("restart").status();
+    }
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::write(mark, "");
+}
 
 /// Khai báo để IBus biết bộ gõ này nằm ở đâu
 fn component() -> String {
