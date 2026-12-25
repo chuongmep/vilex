@@ -105,6 +105,6 @@ This is a beta. The macOS version has only run on one MacBook, from a local buil
 
 ## License
 
-The source code is under [MIT](LICENSE), so anyone may copy and use it for free. The model is under CC BY-SA 4.0, see [data sources](docs/model.md#data-sources). The Japanese dictionary on the demo page is under the [BSD license of Mozc and IPAdic](LICENSE-MOZC-IPADIC.txt), and the font is under the [SIL OFL](desktop/ui/OFL.txt).
+The source code is under [MIT](LICENSE), so anyone may copy and use it for free. The model is under CC BY-SA 4.0, see [data sources](docs/model.md#data-sources). The Japanese dictionary on the demo page is under the [BSD license of Mozc and IPAdic](LICENSE-MOZC-IPADIC.txt), the font is under the [SIL OFL](desktop/ui/OFL.txt), and the test sentences in core/tests/conversations.txt are from [Everyday English Conversations by Lin Says](https://linsays.com), under CC BY 4.0.
 
 Copyright 2026 [@chuongmep](https://github.com/chuongmep). Contact: chuongpqvn@gmail.com

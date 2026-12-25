@@ -113,6 +113,17 @@ desktop/src/app/tests.rs adds 3,000 cases at the desktop layer: Ctrl+Shift in th
 
 core/tests/community.rs replays 543 cases taken from bug reports of 35 other projects and from threads on voz.vn, listed with their reports in core/tests/community.txt. Each case runs in an input box and through the system layer. Of the 521 cases with one right answer, 501 are right and 20 are marked as failing. The other 22 have two sensible answers and are only printed. The test fails when another case breaks, and also when a marked case starts working, so the marks stay true. To see the table: cargo test --test community -- --nocapture
 
+core/tests/spoken.rs types 84,540 cases of everyday conversation in about a minute. Every word gets one of the many key orders people really use: each mark key right after its letter, after the vowels or at the end of the word, đ early or late, and a wrong key now and then that is deleted at once. The text is 11,818 lines of [Everyday English Conversations by Lin Says](https://linsays.com) (CC BY 4.0, only the Vietnamese lines, in core/tests/conversations.txt), 242 hand-written spoken sentences and 42 lines of chat spelling. Telex and VNI are typed in the Mix method and in their own method. Of 1,043,412 words, 2,349 with one certain answer are wrong on the first run, and this number may only go down:
+
+- A single vowel typed with VNI, nearly always a capital (2,051): U72, O62 and A2 at the start of a sentence stay as typed instead of Ừ, Ồ and À. Only O73 and U73 are read as words. This also happens when VNI is chosen on its own.
+- đ in chat spelling (110): dc9, dcd, ddag, qtqdd.
+- Marks added although no mark key was typed (93): nghen gives nghẽn, Nora gives Nỏa, boong gives bông.
+- A period right before a closing single quote (36): 'dduwowcj.' stays as typed. With double quotes it works.
+- The old tone style after a deleted letter (18): khoasm, Backspace gives khoá, not khóa.
+- Other words (41), such as ua3 alo and a single aj or af after an English word.
+
+Another 553 words are Telex keys that are also an English word, such as these (thế) and theme (thêm). They are counted apart. To see every wrong word: VILEX_LOI=loi.txt cargo test --test spoken -- --nocapture. To try your own sentences: VILEX_CAU=file.txt.
+
 desktop/src/app/tests.rs replays 14 more reports about Enter, mouse clicks, Backspace, Shift and English mode. All of them pass. Bugs inside other apps and operating systems cannot be tested here.
 
 Short forms with đ from that round now work: ddc, ddt, sddt, d9c, D9T, HDDLDD and amounts of money such as 10.000d9. English next to them (the ddc file, install ddt, dd if=) and dates keep their letters. The word lists are SHORT_FORMS, ENGLISH_SHORT_FORMS and BEFORE_ENGLISH_NOUN in core/src/engine/lexicon.rs.
