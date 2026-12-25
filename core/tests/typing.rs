@@ -1142,3 +1142,36 @@ fn a_period_before_a_closing_quote() {
         (Method::Mix, "import 'os.path' ", "import 'os.path' "),
     ]);
 }
+
+#[test]
+fn one_vowel_that_starts_a_sentence_in_vni() {
+    let vni = Method::Vni;
+    check(&[
+        (Method::Mix, "U72, ho75p ly1. ", "Ừ, hợp lý. "),
+        (Method::Mix, "U27, ho75p ly1. ", "Ừ, hợp lý. "),
+        (
+            Method::Mix,
+            "Vay65 a2? O62, minh2 bie61t. ",
+            "Vậy à? Ồ, mình biết. ",
+        ),
+        (
+            Method::Mix,
+            "Minh2 bie61t. A2! Ro62i. ",
+            "Mình biết. À! Rồi. ",
+        ),
+        (
+            vni,
+            "A2, minh2 bie61t. E6, ban5 o7i! ",
+            "À, mình biết. Ê, bạn ơi! ",
+        ),
+        // codes keep their digits
+        (vni, "A3, A2 ", "A3, A2 "),
+        (vni, "U23 Vie65t Nam. A4 nhe1 ", "U23 Việt Nam. A4 nhé "),
+        (
+            Method::Mix,
+            "U17 Vieetj Nam. A2 laf phongf nafo ",
+            "U17 Việt Nam. A2 là phòng nào ",
+        ),
+        (Method::Telex, "A2 U72 O62 ", "A2 U72 O62 "),
+    ]);
+}

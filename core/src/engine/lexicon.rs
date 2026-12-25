@@ -200,8 +200,13 @@ pub(super) const CODES: &str = " co2 so2 no2 ";
 pub(super) const LONE_CODES: &str = " a4 e1 i3 i5 o1 co2 so2 no2 top1 top5 ";
 /// Business terms read with English letters and a digit in the middle. o2o is not ồ
 pub(super) const DIGIT_TERMS: &str = " b2b b2c c2c o2o p2p ";
-/// Capital codes with one letter are still read as VNI: O73 is Ở, U73 is Ử
-pub(super) const CAPITAL_VNI: &str = " o73 u73 ";
+/// Capital codes with one letter are still read as VNI: O73 is Ở, U72 is Ừ. Not U17, U22, U23: football ages
+pub(super) const CAPITAL_VNI: &str = " o61 o62 o63 o71 o72 o73 u71 u72 u73 ";
+/// The same with the tone typed first, only at the start of a sentence: U27 is Ừ
+pub(super) const OPENING_VNI: &str = " o26 o27 o37 u27 u37 ";
+/// One capital and one digit, only at the start of a sentence and only from someone who types VNI: A2 is À, E6 is Ê.
+/// Not A1, A4: a class, a paper size
+pub(super) const OPENING_VOWELS: &str = " a2 e6 o6 o7 y1 ";
 
 /// English initials with two d's: a hard disk, memory types, development methods
 pub(super) const ENGLISH_INITIALS: &str =

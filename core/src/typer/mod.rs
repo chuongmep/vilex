@@ -187,13 +187,18 @@ impl Typer {
     /// words: (raw keys, final text or empty).
     /// english: how long this has been English, see Engine::english_streak.
     /// 2 or more counts as still inside an English passage
+    /// opens: the first word starts a sentence
     fn decode(
         engine: &Engine,
         english: u8,
+        opens: bool,
         before: &[(String, Lang)],
         words: &[(&str, &str)],
     ) -> Vec<Token> {
-        let mut context = Context::default();
+        let mut context = Context {
+            opens,
+            ..Context::default()
+        };
         if english > 1 {
             context.lang = Lang::En;
             context.english_run = english;
@@ -203,6 +208,12 @@ impl Typer {
         }
         let (raw, locked): (Vec<&str>, Vec<&str>) = words.iter().copied().unzip();
         engine.decode(&raw, &locked, context)
+    }
+
+    /// Whether a word at this place starts a sentence. After a comma it does not: A1, A2
+    fn opens(&self, start: usize) -> bool {
+        let before = self.text[..start].iter().rev().find(|c| **c != ' ');
+        before.is_none_or(|c| "\n.!?…:\"'“‘([-–—".contains(*c))
     }
 
     /// The two words right before the word being typed
@@ -327,7 +338,8 @@ impl Typer {
         let keys = word.keys();
         let low = keys.to_lowercase();
         let low = low.trim_matches('\'');
-        let done = Self::decode(engine, self.english, &self.context(), &[(&keys, "")]).pop();
+        let opens = self.opens(word.start);
+        let done = Self::decode(engine, self.english, opens, &self.context(), &[(&keys, "")]).pop();
         let Some(token) = done.filter(|t| t.lang == Lang::Vi) else {
             return false;
         };
@@ -425,7 +437,8 @@ impl Typer {
             let show = self.classic(engine, &keys, false);
             return (show.clone(), show);
         }
-        let done = Self::decode(engine, self.english, &self.context(), &[(&keys, "")]).pop();
+        let opens = self.opens(word.start);
+        let done = Self::decode(engine, self.english, opens, &self.context(), &[(&keys, "")]).pop();
         let Some(token) = done else {
             return (keys.clone(), keys);
         };
@@ -519,13 +532,15 @@ impl Typer {
             String::new()
         };
         let Some(mut previous) = previous else {
-            return Self::decode(engine, self.english, &[], &[(keys, &lock)]).pop();
+            let opens = self.opens(word.start);
+            return Self::decode(engine, self.english, opens, &[], &[(keys, &lock)]).pop();
         };
         let old = previous.text();
         let free = !previous.locked && !previous.code;
         let previous_lock = if free { "" } else { old.as_str() };
         let pair = [(previous.raw.as_str(), previous_lock), (keys, &lock)];
-        let mut tokens = Self::decode(engine, self.english, &self.ctx, &pair);
+        let opens = self.opens(previous.start);
+        let mut tokens = Self::decode(engine, self.english, opens, &self.ctx, &pair);
         if free && tokens[0].text != old {
             let old_len = previous.out.len();
             self.put(&mut previous, &tokens[0].text);
