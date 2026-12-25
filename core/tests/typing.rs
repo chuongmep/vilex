@@ -1123,3 +1123,22 @@ fn one_letter_too_many_then_deleted() {
         (Method::Mix, "treen<<<", "t"),
     ]);
 }
+
+#[test]
+fn a_period_before_a_closing_quote() {
+    check(&[
+        (Method::Mix, "minhf nois 'dduwowcj.' ", "mình nói 'được.' "),
+        (
+            Method::Vni,
+            "mi2nh no1i 'la5i d9a6y.' ",
+            "mình nói 'lại đây.' ",
+        ),
+        (
+            Method::Telex,
+            "'Laij gaanf hown.', nos baor ",
+            "'Lại gần hơn.', nó bảo ",
+        ),
+        (Method::Mix, "'dduwowcj.'<<' ", "'được' "),
+        (Method::Mix, "import 'os.path' ", "import 'os.path' "),
+    ]);
+}

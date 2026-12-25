@@ -151,7 +151,7 @@ impl Typer {
 // ---- typing
 impl Typer {
     pub fn key(&mut self, engine: &mut Engine, c: char) {
-        if !is_word(c) {
+        if !is_word(c) || self.closes_quote(c) {
             return self.finish(engine, c);
         }
         // inside a word that is too long: letters go straight in without guessing again (see MAX_WORD)
@@ -162,6 +162,13 @@ impl Typer {
             return self.insert(c);
         }
         self.letter(engine, c)
+    }
+
+    /// A single quote right after a period ends a quotation: 'dduwowcj.' is not code and starts no word
+    fn closes_quote(&self, c: char) -> bool {
+        let before = self.pos.checked_sub(1).map(|i| self.text[i]);
+        let after = self.text.get(self.pos).copied();
+        c == '\'' && before == Some('.') && !after.is_some_and(is_word)
     }
 
     fn insert(&mut self, c: char) {

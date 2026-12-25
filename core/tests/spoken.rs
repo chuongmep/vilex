@@ -37,7 +37,7 @@ const TONES: [&str; 12] = [
 const TWINS: &str = " as been boost boots bus caro chef did gas has its last laura lee loops los mari max maya musa \
     nero queen quest rats room seen theme there these too visa was wu ";
 /// Wrong words with one certain answer. This may only go down
-const MAX_WRONG: usize = 2311;
+const MAX_WRONG: usize = 2275;
 
 struct Rnd(u64);
 impl Rnd {
