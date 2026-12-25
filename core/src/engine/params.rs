@@ -170,6 +170,10 @@ pub(super) const ACRONYM: f32 = 13.0;
 pub(super) const TONE_BEFORE_HELD: f32 = 12.0;
 /// Shortened words: khphá, qcáo
 pub(super) const SHORTENED: f32 = 2.0;
+/// qas kept as typed
+pub(super) const PLAIN_QAS: f32 = 12.0;
+/// quá written qá. More than SHORTENED, because qas in an English sentence is the plural of qa
+pub(super) const QUA_WITHOUT_U: f32 = 7.0;
 /// Vietnamese short forms in small letters: đc, đt, sđt
 pub(super) const SHORT_FORM: f32 = 5.5;
 /// A marked name followed by initials: KiênTV

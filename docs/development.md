@@ -119,6 +119,8 @@ Short forms with đ from that round now work: ddc, ddt, sddt, d9c, D9T, HDDLDD a
 
 The single reports of that round work too: looongf, hijc, khphas, qcaos, horoo, nheree, a0 followed by Backspace, and codes such as e3e and e2e. Acronyms with the keys of a rare syllable, such as IMS and POS, are in ENGLISH_ACRONYMS. GIF, UPS and AIS are not, because gì, úp and ái are words people write in capitals.
 
+Chat spelling: qas gives qá (quá without u), and so do qaf and qar. An English sentence keeps qas, and QAs and qa1 always stay as typed.
+
 These 12 failing cases came from the second round of reports:
 
 - ww typed for w (7): wwork, wwhat, qww and similar words keep both letters, for the same reason as ww below.
