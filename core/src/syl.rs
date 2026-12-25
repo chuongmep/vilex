@@ -1,21 +1,21 @@
-//! Âm tiết tiếng Việt: phụ âm đầu + vần + thanh. Danh sách vần dùng lại từ lõi cũ của dự án.
+//! Vietnamese syllables: onset + rhyme + tone. The rhyme list comes from the project's old core.
 use std::collections::HashSet;
 
 pub const ONSETS: [&str; 27] = [
     "b", "c", "ch", "d", "đ", "g", "gh", "gi", "h", "k", "kh", "l", "m", "n", "ng", "ngh", "nh",
     "p", "ph", "r", "s", "t", "th", "tr", "v", "x", "qu",
 ];
-/// Phụ âm đầu của địa danh, tên dân tộc, tiếng lóng: Krông, Đrăk, zậy, Pleiku, Hmông.
+/// Onsets of place names, ethnic group names and slang: Krông, Đrăk, zậy, Pleiku, Hmông.
 pub const ONSETS_EXTRA: [&str; 19] = [
     "kr", "đr", "br", "pl", "hr", "sr", "kl", "bl", "hm", "z", "j", "w", "f", "gr", "dr", "ch'",
     "st", "cr", "pr",
 ];
-/// paper/experiments/information.py đọc thẳng dòng này
+/// paper/experiments/information.py reads this line directly
 pub const RHYMES: &str = "a ac ach ai am an ang anh ao ap at au ay ăc ăm ăn ăng ăp ăt âc âm ân âng âp ât âu ây e ec em en eng eo ep et ê êch êm ên ênh êp êt êu i ia ich im in inh ip it iu iêc iêm iên iêng iêp iêt iêu yêm yên yêng yêt yêu o oc oi om on ong op ot oa oac oach oai oam oan oang oanh oao oap oat oay oăc oăm oăn oăng oăt oe oen oeo oet ooc oong ô ôc ôi ôm ôn ông ôp ôt ơ ơi ơm ơn ơp ơt u ua uc ui um un ung up ut uân uâng uât uây uê uêch uênh uơ uôc uôi uôm uôn uông uôt uy uya uych uyn uynh uyp uyt uyu uyên uyêt ư ưa ưc ưi ưm ưn ưng ưt ưu ươc ươi ươm ươn ương ươp ươt ươu y yt ynh ych";
-/// Vần có k cuối trong địa danh Tây Nguyên: Đắk Lắk, Búk.
+/// Rhymes ending in k in Central Highlands place names: Đắk Lắk, Búk.
 pub const RHYMES_K: &str = "ăk âk ak uk ôk ok êk ek ik ưk";
 
-/// Mỗi nguyên âm với sáu thanh: ngang, sắc, huyền, hỏi, ngã, nặng
+/// Each vowel with six tones: ngang, sắc, huyền, hỏi, ngã, nặng
 pub const TONED: [(&str, char); 12] = [
     ("aáàảãạ", 'a'),
     ("ăắằẳẵặ", 'ă'),
@@ -31,7 +31,7 @@ pub const TONED: [(&str, char); 12] = [
     ("yýỳỷỹỵ", 'y'),
 ];
 
-/// Bỏ mũ, móc, trăng và gạch của đ
+/// Removes the circumflex, horn, breve and the bar of đ
 pub fn plain(c: char) -> char {
     match c {
         'ă' | 'â' => 'a',
@@ -47,7 +47,7 @@ pub fn is_vowel(c: char) -> bool {
     matches!(plain(c), 'a' | 'e' | 'i' | 'o' | 'u' | 'y')
 }
 
-/// Đặt thanh lên một nguyên âm: ơ và 4 ra ỡ
+/// Puts a tone on a vowel: ơ and 4 give ỡ
 pub fn put_tone(c: char, t: u8) -> char {
     TONED
         .iter()
@@ -56,7 +56,7 @@ pub fn put_tone(c: char, t: u8) -> char {
         .unwrap_or(c)
 }
 
-/// Tách "được" thành ("đươc", 5). None nếu có hai dấu thanh hoặc ký tự lạ.
+/// Splits "được" into ("đươc", 5). None if there are two tones or an unknown character.
 pub fn parse(word: &str) -> Option<(String, u8)> {
     let mut base = String::with_capacity(word.len());
     let mut tone = 0;
@@ -77,7 +77,7 @@ pub fn parse(word: &str) -> Option<(String, u8)> {
     Some((base, tone))
 }
 
-/// Số chữ của phụ âm đầu, tính cả qu và gi
+/// Number of letters in the onset, counting qu and gi
 pub fn onset_len(letters: &[char]) -> usize {
     match letters {
         ['q', 'u', ..] => 2,
@@ -89,7 +89,7 @@ pub fn onset_len(letters: &[char]) -> usize {
     }
 }
 
-/// Vị trí đặt dấu thanh. new_style: hoà, thuý. Ngược lại: hòa, thúy.
+/// Where the tone mark goes. new_style: hoà, thuý. Otherwise: hòa, thúy.
 pub fn tone_pos(letters: &[char], new_style: bool) -> Option<usize> {
     let start = onset_len(letters);
     let vowels = letters[start..].iter().take_while(|c| is_vowel(**c));
@@ -97,7 +97,7 @@ pub fn tone_pos(letters: &[char], new_style: bool) -> Option<usize> {
     if start == end {
         return letters.iter().position(|c| is_vowel(*c));
     }
-    // chữ có mũ, móc hay trăng thì mang thanh: tiếng, được
+    // a letter with a circumflex, horn or breve carries the tone: tiếng, được
     if let Some(i) = (start..end).rfind(|&i| plain(letters[i]) != letters[i]) {
         return Some(i);
     }
@@ -112,7 +112,7 @@ pub fn tone_pos(letters: &[char], new_style: bool) -> Option<usize> {
     })
 }
 
-/// Ghép lại âm tiết: ("đươc", 5) thành "được"
+/// Joins a syllable again: ("đươc", 5) becomes "được"
 pub fn compose(base: &str, tone: u8, new_style: bool) -> String {
     if tone == 0 {
         return base.to_string();
@@ -124,7 +124,7 @@ pub fn compose(base: &str, tone: u8, new_style: bool) -> String {
     letters.into_iter().collect()
 }
 
-/// Luật ghép phụ âm đầu, vần và thanh
+/// Rules for combining onset, rhyme and tone
 pub struct Rules {
     rhymes: HashSet<&'static str>,
     rhymes_k: HashSet<&'static str>,
@@ -144,7 +144,7 @@ impl Rules {
         }
     }
 
-    /// 2: âm tiết chuẩn, 1: địa danh hoặc tiếng lóng đọc được, 0: không phải
+    /// 2: standard syllable, 1: readable place name or slang, 0: not a syllable
     pub fn level(&self, base: &str, tone: u8) -> u8 {
         if base == "gi" {
             return 2;
@@ -158,7 +158,7 @@ impl Rules {
         let rhyme: String = letters[split..].iter().collect();
         let (onset, rhyme) = (onset.as_str(), rhyme.as_str());
 
-        // vần tắc chỉ đi với sắc và nặng
+        // stop rhymes only go with sắc and nặng
         let stop = rhyme.ends_with(['c', 'p', 't', 'k']) || rhyme.ends_with("ch");
         if stop && !matches!(tone, 1 | 5) {
             return 0;

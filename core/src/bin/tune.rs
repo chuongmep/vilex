@@ -1,14 +1,14 @@
-//! Chỉnh tham số trên tập dev. Không bao giờ chạm vào tập test.
-//! Chạy: tune <mô hình> <số câu mỗi tệp> <số giây> <tệp dev...>
+//! Tunes the parameters on the dev set. Never touches the test set.
+//! Run: tune <model> <sentences per file> <seconds> <dev files...>
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use vilex_core::{engine::*, model::Model, sim::*, syl::*};
 
 const THREADS: usize = 4;
-/// Điểm phải giảm ít nhất chừng này mới nhận bộ tham số mới
+/// The score must drop by at least this much for new parameters to be accepted
 const MIN_GAIN: f64 = 0.005;
-/// Kiểu gõ và trọng số của nó trong điểm chung
+/// A typing style and its weight in the overall score
 const STYLE_WEIGHTS: [(Style, f64); 6] = [
     (Style::Telex, 4.0),
     (Style::Vni, 2.0),
@@ -18,7 +18,7 @@ const STYLE_WEIGHTS: [(Style, f64); 6] = [
     (Style::ToneVni, 0.7),
 ];
 
-/// Mỗi câu là một danh sách từ
+/// Each sentence is a list of words
 type Text = Vec<Vec<String>>;
 type Field = fn(&mut Params) -> &mut f32;
 
@@ -48,7 +48,7 @@ const FIELDS: [(&str, Field); 23] = [
     ("style_prior[4]", |p| &mut p.style_prior[4]),
 ];
 
-/// Các tham số này là xác suất hoặc hệ số phai, phải nhỏ hơn 1
+/// These parameters are probabilities or decay factors and must be below 1
 fn out_of_range(name: &str, value: f32) -> bool {
     matches!(name, "habit_decay" | "skip_hat") && value >= 0.99
 }
@@ -61,7 +61,7 @@ fn read_text(path: &str, max_lines: usize) -> Text {
         .collect()
 }
 
-/// Phần trăm số từ sai khi gõ text theo một kiểu
+/// Percentage of wrong words when text is typed in one style
 fn error_rate(engine: &mut Engine, text: &Text, style: Style) -> f64 {
     let rules = Rules::new();
     let mut seed = 7;
@@ -80,7 +80,7 @@ fn error_rate(engine: &mut Engine, text: &Text, style: Style) -> f64 {
     100.0 * wrong as f64 / total as f64
 }
 
-/// Tổng tỷ lệ sai có trọng số trên mọi tệp và mọi kiểu gõ. Càng nhỏ càng tốt
+/// Weighted total of the error rates over all files and styles. Lower is better
 fn score(engines: &mut [Engine], texts: &[Text], params: &Params) -> f64 {
     let jobs: Vec<(&Text, (Style, f64))> = texts
         .iter()
@@ -116,8 +116,8 @@ fn main() {
 
     let mut params = Params::default();
     let mut best = score(&mut engines, &texts, &params);
-    println!("dau {best:.3}");
-    // nhân hoặc chia từng tham số cho step, giữ lại nếu tốt hơn. Hết đường thì thu nhỏ step
+    println!("start {best:.3}");
+    // multiply or divide each parameter by step and keep improvements. When stuck, shrink step
     let mut step = 1.25f32;
     'search: while step >= 1.05 {
         let mut improved = false;

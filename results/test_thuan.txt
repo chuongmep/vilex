@@ -1,4 +1,4 @@
-tep | kieu | tu dung % | Viet % | khong phai Viet % | cau dung % | phim/am tiet | 1 cham % | 2 cham % | nhieu cham % | khong cuu % | sua lui % (dung)
+file | method | words right % | Vietnamese % | other % | sentences right % | keys/syllable | 1 tap % | 2 taps % | more taps % | not saved % | revised % (right)
 tat_vi.test | Telex | 99.89 | 99.93 | 98.28 | 99.3 | 4.443 | 85 | 10 | 5 | 0 | 0.04 (29)
 tat_vi.test | Vni | 99.87 | 99.91 | 98.53 | 99.2 | 4.443 | 83 | 4 | 0 | 13 | 0.08 (60)
 tat_vi.test | Tone | 98.04 | 98.04 | 98.28 | 87.2 | 3.865 | 91 | 6 | 2 | 1 | 1.76 (89)

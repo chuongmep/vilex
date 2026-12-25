@@ -1,8 +1,8 @@
-// Vài hàm ngắn để làm việc với trang.
+// A few short functions for working with the page.
 
 export const byId = id => document.getElementById(id);
 
-// Tạo một phần tử. props nào là thuộc tính JavaScript của phần tử thì gán thẳng, còn lại đặt làm thuộc tính HTML.
+// Creates an element. props that are JavaScript properties of the element are assigned, the rest become HTML attributes.
 export function create(tag, props = {}, ...children) {
   const element = document.createElement(tag);
   for (const [name, value] of Object.entries(props)) {
@@ -13,12 +13,12 @@ export function create(tag, props = {}, ...children) {
   return element;
 }
 
-// Dòng thông báo ngay dưới khung gõ
+// The message line right under the typing box
 export function showMessage(text) {
   byId('message').textContent = text;
 }
 
-// localStorage có thể bị trình duyệt chặn. Khi đó trang vẫn chạy, chỉ là không nhớ.
+// The browser may block localStorage. The page still works then, it just does not remember.
 export function readStorage(key) {
   try {
     return localStorage.getItem(key);
@@ -31,6 +31,6 @@ export function writeStorage(key, value) {
   try {
     localStorage.setItem(key, value);
   } catch {
-    // không nhớ được thì thôi
+    // if it cannot be remembered, never mind
   }
 }

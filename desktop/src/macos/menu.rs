@@ -1,4 +1,4 @@
-//! Biểu tượng trên thanh trình đơn và các mục trong đó.
+//! The menu bar icon and its menu items.
 
 use super::{ffi::*, keyboard, login, set_login};
 use crate::{
@@ -12,7 +12,7 @@ thread_local! {
     static MENU: Cell<Ptr> = const { Cell::new(null_mut()) };
 }
 
-/// Tạo biểu tượng và trình đơn. Nhãn và dấu chọn thì do refresh đặt
+/// Creates the icon and the menu. refresh sets the labels and check marks
 pub unsafe fn build() {
     const VARIABLE_LENGTH: f64 = -1.0;
     let target = new_object(
@@ -66,13 +66,13 @@ unsafe extern "C" fn on_choose(_: Ptr, _: Ptr, sender: Ptr) {
     refresh();
 }
 
-/// Bấm đúp Vilex.app khi nó đang chạy
+/// Vilex.app was double-clicked while running
 unsafe extern "C" fn on_reopen(_: Ptr, _: Ptr, _: Ptr, _: i8) -> i8 {
     ui::open();
     1
 }
 
-/// Vẽ lại biểu tượng, nhãn và dấu chọn theo trạng thái hiện tại
+/// Redraws the icon, labels and check marks from the current state
 pub unsafe fn refresh() {
     const IMAGE_ONLY: usize = 1;
     const IMAGE_LEFT: usize = 2;
@@ -114,7 +114,7 @@ pub unsafe fn refresh() {
     }
 }
 
-/// Số điểm ảnh mỗi cạnh: biểu tượng 18 điểm, vẽ ở cỡ gấp đôi cho màn hình Retina
+/// Pixels per side: an 18 point icon, drawn at double size for Retina screens
 const SIDE: usize = 36;
 
 unsafe fn image(mode: Mode) -> Ptr {
@@ -148,10 +148,10 @@ unsafe fn image(mode: Mode) -> Ptr {
     image
 }
 
-/// Chữ trắng trên nền đỏ khi bật, nền xám khi tắt hay tạm dừng, như ở khay Windows.
-/// Mỗi điểm ảnh bốn byte: đỏ, xanh lá, xanh dương, độ đục. Màu đã nhân với độ đục
+/// White letter on red when on, gray background when off or paused, as in the Windows tray.
+/// Four bytes per pixel: red, green, blue, alpha. Colors are premultiplied by alpha
 fn icon_pixels(mode: Mode) -> Vec<u8> {
-    // 4 x 4 điểm con mỗi điểm ảnh, cho cạnh chéo và góc bo được mịn
+    // 4 x 4 samples per pixel, for smooth diagonals and rounded corners
     const SPLIT: usize = 4;
     let at = |pixel: usize, part: usize| {
         pixel as f32 + (part as f32 + 0.5) / SPLIT as f32 - SIDE as f32 / 2.0

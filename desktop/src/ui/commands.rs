@@ -1,4 +1,4 @@
-//! Lệnh của trang cài đặt. Trang gửi một dòng chữ, nhận lại trạng thái mới dạng JSON.
+//! Commands of the settings page. The page sends one line of text and gets the new state back as JSON.
 
 use super::browser::open_link;
 use crate::{
@@ -7,10 +7,10 @@ use crate::{
 };
 use std::sync::Mutex;
 
-/// Làm một lệnh của trang rồi trả về trạng thái mới. Lệnh lạ thì chỉ trả trạng thái.
-/// window: dấu của cửa sổ đang gọi
+/// Runs one command of the page and returns the new state. An unknown command only returns the state.
+/// window: the mark of the calling window
 pub fn run(command: &str, window: &str) -> String {
-    // hai lệnh không được cùng đọc rồi cùng ghi tệp cài đặt
+    // two commands must not both read and then both write the settings file
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
     let _guard = ONE_AT_A_TIME.lock();
 
@@ -53,7 +53,7 @@ pub fn run(command: &str, window: &str) -> String {
         _ => {}
     }
 
-    // đã có cửa sổ mới hơn thì cửa sổ này tự đóng
+    // if there is a newer window, this one closes itself
     let outdated = !config.owns_window(window);
     if outdated {
         os::close();
@@ -68,7 +68,7 @@ fn choose(config: &mut Config, item: Item) {
                 os::set_login(!on);
             }
         }
-        // chỉ có trong trình đơn, không phải cài đặt
+        // only in the menu, not a setting
         Item::Quit | Item::Settings => {}
         _ => {
             config.toggle(item);
@@ -87,7 +87,7 @@ fn save_words(config: &Config) {
     os::changed();
 }
 
-/// Trạng thái dạng JSON. Tên các khoá phải khớp với readState ở ui/settings.js
+/// The state as JSON. The key names must match readState in ui/settings.js
 fn status(config: &Config, outdated: bool) -> String {
     let maybe = |value: Option<bool>| value.map_or("null".into(), |on| on.to_string());
     let words: Vec<String> = config
@@ -118,7 +118,7 @@ fn status(config: &Config, outdated: bool) -> String {
     format!("{{{}}}", fields.join(","))
 }
 
-/// Chuỗi JSON
+/// A JSON string
 fn quote(s: &str) -> String {
     let mut out = String::from("\"");
     for c in s.chars() {

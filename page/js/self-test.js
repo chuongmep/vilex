@@ -1,4 +1,4 @@
-// Bài tự đo: gõ năm câu bằng luật cũ và năm câu bằng Vilex, rồi so tốc độ và số chữ sai.
+// The self-test: type five sentences with the classic rules and five with Vilex, then compare speed and wrong words.
 import { SENTENCES } from './content.js';
 import { Typer } from './core.js';
 import { byId, create } from './dom.js';
@@ -13,26 +13,26 @@ const CLASSIC_NAMES = { telex: 'Telex cũ', vni: 'VNI cũ' };
 const panel = byId('self-test');
 
 let core = null;
-// { classic: 'telex' hoặc 'vni', index: câu đang gõ, rounds: [{ sentence, kind, ... }] }
+// { classic: 'telex' or 'vni', index: current sentence, rounds: [{ sentence, kind, ... }] }
 let test = null;
 let typer = null;
-// nhận phím từ bàn phím trên trang khi người dùng đang ở ô của bài đo, null khi không
+// receives keys from the on-screen keyboard while the user is in the self-test box, null otherwise
 let pressTestKey = null;
 let activeInput = false;
-// lõi dùng chung với khung gõ thử: true là đã quên các từ người dùng dạy, để đo cho công bằng
+// the core is shared with the typing box: true means the user's taught words were forgotten, for a fair test
 let coreBorrowed = false;
 
 export const activeKeyHandler = () => (activeInput ? pressTestKey : null);
 
-// Gọi trước mỗi phím của bài đo. Chỉ quên một lần, nên từ vừa đổi trong câu vẫn được nhớ tới hết câu
+// Called before each key of the self-test. Forgets only once, so a word changed in a sentence is remembered to its end
 function borrowCore() {
   if (coreBorrowed) return;
-  typingBox.stopDemo(); // câu mẫu đang chạy dở sẽ dạy lõi thêm từ
+  typingBox.stopDemo(); // an example still running would teach the core more words
   core.reset();
   coreBorrowed = true;
 }
 
-// Quên các từ đổi trong bài đo và dạy lại các từ của người dùng
+// Forgets the words changed in the self-test and teaches the user's words again
 function returnCore() {
   if (!coreBorrowed) return;
   typingBox.forgetDemo();
@@ -44,7 +44,7 @@ export function start(loadedCore) {
   render();
 }
 
-// Người dùng quay lại khung gõ thử: phím, bàn phím trên trang và các từ đã dạy về lại đó
+// The user goes back to the typing box: keys, on-screen keyboard and taught words return there
 export function leave() {
   returnCore();
   activeInput = false;
@@ -52,7 +52,7 @@ export function leave() {
 }
 
 export function render() {
-  returnCore(); // câu nào cũng bắt đầu từ lõi chưa học gì, hết bài đo thì lõi về lại khung gõ thử
+  returnCore(); // every sentence starts with a core that has learned nothing, and after the test the core returns to the typing box
   pressTestKey = null;
   activeInput = false;
   if (!test) renderStart();
@@ -68,7 +68,7 @@ function quit() {
 const createRow = (...children) =>
   create('div', { className: 'row', style: 'margin-top:12px' }, ...children);
 
-// ---- trước khi đo
+// ---- before the test
 
 function createTest(classic) {
   const sentences = [...SENTENCES].sort(() => Math.random() - 0.5);
@@ -105,7 +105,7 @@ function renderStart() {
   );
 }
 
-// ---- đang đo
+// ---- during the test
 
 function countWrongWords(expected, typed) {
   const length = Math.max(expected.length, typed.length);
@@ -159,7 +159,7 @@ function renderRound(round) {
       finishRound();
       return;
     }
-    // chữ mới thay đoạn đang chọn, phím xoá thì xoá đúng đoạn đó. Đổi từ và hoàn tác không đụng tới nó
+    // new text replaces the selection, backspace deletes exactly the selection. Changing words and undo do not touch it
     const { value, selectionStart: start, selectionEnd: end } = input;
     const replacing = start !== end && key !== Key.SWITCH && key !== Key.UNDO;
     if (replacing) {
@@ -216,7 +216,7 @@ panel.addEventListener('focusin', event => {
   if (keyboard.isVisible()) keyboard.moveInto(panel);
 });
 
-// ---- kết quả
+// ---- results
 
 function summarize(rounds) {
   const total = field => rounds.reduce((sum, round) => sum + round[field], 0);
@@ -265,7 +265,7 @@ function renderResult() {
       await navigator.clipboard.writeText(report);
       copy.textContent = t('Đã chép');
     } catch {
-      note.textContent = report; // không chép được thì hiện ra để người dùng tự chép
+      note.textContent = report; // if copying fails, show it so the user can copy by hand
     }
   };
   again.onclick = quit;

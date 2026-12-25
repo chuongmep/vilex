@@ -1,4 +1,4 @@
-//! macOS: event tap để nhận phím và sửa chữ, biểu tượng trên thanh trình đơn. Cần quyền Trợ năng.
+//! macOS: an event tap to receive keys and fix text, an icon in the menu bar. Needs the Accessibility permission.
 
 mod ffi;
 mod keyboard;
@@ -19,23 +19,23 @@ use std::{
     process::{Command, Stdio},
 };
 
-/// Cứ chừng này giây lại xem đã được cấp quyền Trợ năng chưa
+/// Check every this many seconds whether the Accessibility permission was granted
 const PERMISSION_CHECK_EVERY: f64 = 2.0;
 
-/// --an: mở cùng máy, không hiện cửa sổ
+/// --an: open at login, without showing the window
 pub fn run(arg: Option<&str>) {
     unsafe { start(arg != Some("--an")) }
 }
 
 unsafe fn start(show: bool) {
-    const ACCESSORY: isize = 1; // chỉ nằm trên thanh trình đơn, không hiện ở Dock
+    const ACCESSORY: isize = 1; // only in the menu bar, not in the Dock
     let pool = objc_autoreleasePoolPush();
     let bundle = msg!(class(c"NSBundle"), c"mainBundle");
     let bundle_id = msg!(bundle, c"bundleIdentifier");
     if !bundle_id.is_null() {
         stop_other_copies(bundle_id);
     }
-    with(|_| ()); // nạp mô hình trước phím đầu tiên
+    with(|_| ()); // load the model before the first key
     msg!(application(), c"setActivationPolicy:", ACCESSORY => isize);
     menu::build();
     menu::refresh();
@@ -43,12 +43,12 @@ unsafe fn start(show: bool) {
         .zip(std::env::current_exe().ok())
         .is_some_and(|(dir, exe)| new_build(&dir, &exe));
     if !keyboard::listen() {
-        // quyền Trợ năng gắn với đúng bản đã được cấp. Bản mới thì công tắc cũ vẫn bật mà không
-        // có tác dụng, nên xoá đi để macOS hỏi lại
+        // the Accessibility permission belongs to the exact build it was granted to. For a new build the old switch still looks on
+        // but does nothing, so remove it to make macOS ask again
         if is_new && !bundle_id.is_null() {
             reset_permission(&text(bundle_id));
         }
-        // xin quyền một lần, rồi chờ tới khi được cấp. Không cần mở lại ứng dụng
+        // ask for the permission once, then wait until it is granted. No need to reopen the app
         request_permission();
         add_timer(PERMISSION_CHECK_EVERY, PERMISSION_CHECK_EVERY, on_timer);
     }
@@ -59,7 +59,7 @@ unsafe fn start(show: bool) {
     msg!(application(), c"run");
 }
 
-/// Chỉ một bản được gõ: tắt bản Vilex khác, kể cả bản cũ nằm ở thư mục khác
+/// Only one copy may type: stop other copies of Vilex, including old ones in another folder
 unsafe fn stop_other_copies(bundle_id: Ptr) {
     let copies = msg!(
         class(c"NSRunningApplication"),
@@ -74,8 +74,8 @@ unsafe fn stop_other_copies(bundle_id: Ptr) {
     }
 }
 
-/// Tệp chạy khác với lần mở trước, dù cài bằng nút Cập nhật, kéo từ .dmg hay tự build.
-/// Ghi nhớ tệp này cho lần sau
+/// The executable differs from the last launch, whether from the Update button, the .dmg or a local build.
+/// Remembers this file for next time
 fn new_build(dir: &Path, exe: &Path) -> bool {
     let Ok(bytes) = fs::read(exe) else {
         return false;
@@ -92,10 +92,10 @@ fn new_build(dir: &Path, exe: &Path) -> bool {
     true
 }
 
-/// Bộ gõ tự thấy tệp đổi ở phím hoặc cú bấm chuột kế tiếp
+/// The input method notices the file change at the next key or mouse click
 pub fn changed() {}
 
-// ---- quyền Trợ năng
+// ---- Accessibility permission
 
 fn reset_permission(bundle_id: &str) {
     let _ = Command::new("/usr/bin/tccutil")
@@ -105,7 +105,7 @@ fn reset_permission(bundle_id: &str) {
         .status();
 }
 
-/// Hiện hộp thoại xin quyền của macOS
+/// Shows the macOS permission dialog
 unsafe fn request_permission() {
     let yes = msg!(class(c"NSNumber"), c"numberWithBool:", 1 => i8);
     let options = msg!(
@@ -129,14 +129,14 @@ pub fn allowed() -> Option<bool> {
     Some(keyboard::is_trusted())
 }
 
-/// Mở đúng trang cấp quyền trong Cài đặt hệ thống
+/// Opens the right permission page in System Settings
 pub fn ask_permission() {
     let _ = Command::new("open")
         .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
         .status();
 }
 
-// ---- mở cùng máy
+// ---- open at login
 
 fn login_file() -> Option<PathBuf> {
     let home = std::env::var_os("HOME")?;
@@ -161,7 +161,7 @@ pub fn set_login(on: bool) {
     let _ = fs::write(file, launch_agent(&exe));
 }
 
-/// Tệp khai báo để macOS tự mở Vilex lúc đăng nhập
+/// The file that tells macOS to open Vilex at login
 fn launch_agent(exe: &Path) -> String {
     let exe = exe.display().to_string();
     let exe = exe.replace('&', "&amp;").replace('<', "&lt;");

@@ -1,4 +1,4 @@
-// Điểm bắt đầu của trang: nối khung gõ thử, bàn phím, tuỳ chọn, bài tự đo và hai thứ tiếng, rồi nạp lõi.
+// Starting point of the page: connects the typing box, keyboard, options, self-test and both languages, then loads the core.
 import { createCore } from './core.js';
 import { byId, readStorage, showMessage, writeStorage } from './dom.js';
 import { formatMegabytes, loadModule } from './download.js';
@@ -9,11 +9,11 @@ import * as selfTest from './self-test.js';
 import { renderExamples, renderTables } from './tables.js';
 import * as typingBox from './typing-box.js';
 
-// tên khoá cũ được giữ để không mất lựa chọn của người dùng
+// the old key name is kept so that the user's choice is not lost
 const LANGUAGE_KEY = 'vilex-tieng';
 const WELCOME = 'Tooi vuwaf push code leen server, hoom nay minhf cos meeting voiws team ';
 
-// ---- tuỳ chọn
+// ---- options
 
 const method = byId('method');
 const guessMarks = byId('guess-marks');
@@ -33,11 +33,11 @@ function playExample(keys, needsGuess) {
     method.value = '0';
     applyOptions();
   }
-  selfTest.leave(); // câu mẫu chạy ở khung gõ thử, đang đo dở cũng phải trả lõi về
+  selfTest.leave(); // examples run in the typing box, so a self-test in progress must give the core back
   typingBox.playDemo(keys);
 }
 
-// ---- tiếng Nhật, từ điển nặng nên chỉ nạp khi bật lần đầu
+// ---- Japanese, loaded on first use because the dictionary is large
 
 let japanese = null;
 
@@ -68,7 +68,7 @@ byId('japanese').onchange = async ({ target: checkbox }) => {
   checkbox.disabled = false;
 };
 
-// ---- hai lá cờ
+// ---- the two flags
 
 const languageButtons = [...byId('language').children];
 
@@ -92,7 +92,7 @@ for (const button of languageButtons) {
   };
 }
 
-// ---- nạp lõi và mô hình
+// ---- loading the core and the model
 
 async function loadCore() {
   try {
@@ -112,7 +112,7 @@ async function loadCore() {
   }
 }
 
-// Khi trang mở trong Claude, chữ đang gõ được giữ lại qua mỗi lần trang tự tải lại
+// When the page is open in Claude, the typed text is kept each time the page reloads itself
 function restoreText() {
   const hot = window.claude?.hot;
   const show = saved => {

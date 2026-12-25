@@ -1,7 +1,7 @@
-# Cloudflare đọc tệp này khi deploy và gắn các tiêu đề này vào từng tệp tĩnh. Tệp này không được phục vụ ra ngoài.
-# Trang chỉ có tệp tĩnh: không có máy chủ nào để ghi vào, nên người khác không sửa hay làm hỏng được trang.
-# CSP: chỉ chạy script của chính trang, wasm được biên dịch từ loi.txt, font và CSS lấy từ Google Fonts.
-# Cross-Origin-Resource-Policy: trang web khác không nhúng được mô hình 5 MB của trang này vào trang của họ.
+# Cloudflare reads this file on deploy and adds these headers to each static file. The file itself is not served.
+# The page has only static files: there is no server to write to, so nobody else can change or break it.
+# CSP: only runs the page's own scripts, wasm is compiled from loi.txt, the font and its CSS come from Google Fonts.
+# Cross-Origin-Resource-Policy: other websites cannot embed this page's 5 MB model in theirs.
 /*
   Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'
   X-Content-Type-Options: nosniff
@@ -12,10 +12,10 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Strict-Transport-Security: max-age=31536000
 
-# mô hình và lõi gõ (loi.txt): trình duyệt giữ, nhưng mỗi lần mở trang hỏi lại bằng ETag. Chưa đổi thì máy
-# chủ trả 304 vài trăm byte, đổi rồi thì người dùng có ngay bản sửa, không phải chờ một ngày
+# the model and the core (loi.txt): the browser keeps them but checks the ETag on every visit. If unchanged the
+# server answers 304 with a few hundred bytes, if changed users get the fix at once instead of a day later
 /*.txt
   Cache-Control: public, max-age=0, must-revalidate
-# các module JS gọi lẫn nhau nên phải cùng một bản: trình duyệt luôn hỏi lại trước khi dùng bản đã lưu
+# the JS modules call each other, so they must be the same version: the browser always checks before using a saved copy
 /*.js
   Cache-Control: public, max-age=0, must-revalidate

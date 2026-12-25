@@ -1,7 +1,7 @@
-//! Đo trên văn bản giữ riêng. Kết quả là mô phỏng, không phải người thật.
-//! Chạy: bench <mô hình> <chế độ> <tệp...>
-//! Chế độ: all, classic, hoặc tên các Style cách nhau bằng dấu phẩy.
-//! Biến môi trường: WIN số từ được sửa lùi, SHOW số câu sai in ra, MAX số câu đọc mỗi tệp
+//! Measures on held-out text. The results are simulated, not from real people.
+//! Run: bench <model> <mode> <files...>
+//! Mode: all, classic, or Style names separated by commas.
+//! Environment: WIN words that may be revised, SHOW wrong sentences to print, MAX sentences per file
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use vilex_core::{engine::*, model::Model, sim::*, syl::*};
@@ -10,7 +10,7 @@ const THREADS: usize = 4;
 
 type Text = Vec<Vec<String>>;
 
-/// Đặt lại dấu thanh kiểu cũ, giữ chữ hoa đầu từ
+/// Puts the tone mark back in the old position, keeping a leading capital
 fn normalize_keep_case(word: &str) -> String {
     let Some((base, tone)) = parse(&word.to_lowercase()).filter(|(_, tone)| *tone > 0) else {
         return word.to_string();
@@ -37,7 +37,7 @@ fn percent(part: usize, whole: usize) -> f64 {
     }
 }
 
-/// Đếm số lần đúng trên tổng số
+/// Counts correct ones out of a total
 #[derive(Default, Clone, Copy)]
 struct Tally {
     total: usize,
@@ -61,11 +61,11 @@ struct Report {
     vietnamese: Tally,
     others: Tally,
     sentences: Tally,
-    /// từ được sửa lùi, và sửa có đúng không
+    /// words that were revised, and whether the revision was right
     revised: Tally,
-    /// số phím của các từ tiếng Việt
+    /// number of keys of the Vietnamese words
     keys: usize,
-    /// từ sai cứu được bằng một lần chạm, hai lần, nhiều hơn, hoặc không cứu được
+    /// wrong words saved by one tap, two taps, more taps, or not at all
     one_tap: usize,
     two_taps: usize,
     more_taps: usize,
@@ -110,9 +110,9 @@ fn print_mistakes(line: &[String], typed: &[String], done: &[(Token, String)]) {
             }
         })
         .collect();
-    println!("  go  : {}", typed.join(" "));
-    println!("  dung: {}", line.join(" "));
-    println!("  ra  : {}", shown.join(" "));
+    println!("  keys : {}", typed.join(" "));
+    println!("  right: {}", line.join(" "));
+    println!("  got  : {}", shown.join(" "));
 }
 
 fn measure(engine: &mut Engine, text: &Text, style: Style, window: usize, show: usize) -> Report {
@@ -142,13 +142,13 @@ fn measure(engine: &mut Engine, text: &Text, style: Style, window: usize, show: 
 
 fn print_classic(files: &[(String, Text)]) {
     let rules = Rules::new();
-    println!("tep | kieu | dung % | Anh bi doi % | phim/am tiet");
+    println!("file | method | right % | English changed % | keys/syllable");
     for (file, text) in files {
         for (name, vni, check) in [
             ("telex", false, false),
-            ("telex+luat", false, true),
+            ("telex+check", false, true),
             ("vni", true, false),
-            ("vni+luat", true, true),
+            ("vni+check", true, true),
         ] {
             let style = if vni { Style::Vni } else { Style::Telex };
             let (mut words, mut others) = (Tally::default(), Tally::default());
@@ -235,23 +235,23 @@ fn main() {
         .flat_map(|file| styles.iter().map(move |s| (file, *s)))
         .collect();
     let header = [
-        "tep",
-        "kieu",
-        "tu dung %",
-        "Viet %",
-        "khong phai Viet %",
-        "cau dung %",
-        "phim/am tiet",
-        "1 cham %",
-        "2 cham %",
-        "nhieu cham %",
-        "khong cuu %",
-        "sua lui % (dung)",
+        "file",
+        "method",
+        "words right %",
+        "Vietnamese %",
+        "other %",
+        "sentences right %",
+        "keys/syllable",
+        "1 tap %",
+        "2 taps %",
+        "more taps %",
+        "not saved %",
+        "revised % (right)",
     ];
     println!("{}", header.join(" | "));
     let next = AtomicUsize::new(0);
     let results = Mutex::new(vec![]);
-    // in câu sai thì chạy một luồng, để các câu không lẫn vào nhau
+    // when printing wrong sentences use one thread, so they do not get mixed up
     let threads = if show > 0 { 1 } else { THREADS };
     std::thread::scope(|scope| {
         for _ in 0..threads {

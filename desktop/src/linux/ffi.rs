@@ -1,4 +1,4 @@
-//! Các hàm của IBus và GObject mà Vilex dùng.
+//! The IBus and GObject functions Vilex uses.
 
 use std::{
     ffi::{c_char, c_int, c_uint, c_void, CStr},
@@ -63,7 +63,7 @@ extern "C" {
     ) -> usize;
 }
 
-/// Gọi cb mỗi khi obj phát ra signal
+/// Calls cb every time obj emits signal
 pub unsafe fn connect(obj: Ptr, signal: &CStr, cb: *const c_void) {
     g_signal_connect_data(obj, signal.as_ptr(), cb, null_mut(), null_mut(), 0);
 }

@@ -1,108 +1,108 @@
-Bộ ca kiểm tra sinh tự động, core/tests/many.rs. Cột cũ là commit 4c7f36b, cột mới là bản sau khi sửa. Số là số ca sai.
+Generated test cases, core/tests/many.rs. The old column is commit 4c7f36b, the new column is after the fixes. Numbers are failed cases.
 
-ngẫu nhiên	cũ 1	mới 0	trên 12000
-(Nhập nhằng, không tính)	cũ 4000	mới 4022	trên 13297
-Ba từ, mỗi từ một kiểu gõ	cũ 27	mới 10	trên 3937
-Chữ Việt sau từ Anh	cũ 24	mới 4	trên 2367
-Dấu câu dính liền	cũ 5	mới 0	trên 4138
-Gõ dư một chữ rồi xoá	cũ 0	mới 0	trên 1165
-Gõ nhầm thanh rồi gõ đè thanh đúng	cũ 0	mới 0	trên 750
-Gõ w hai lần cho ươ	cũ 0	mới 0	trên 51
-Gõ đôi phím cuối để huỷ dấu	cũ 63	mới 5	trên 1337
-Hai từ, có dấu ở giữa	cũ 0	mới 0	trên 1200
-Mã chữ và số (A4, B12)	cũ 0	mới 0	trên 900
-Mũ bằng chữ, thanh bằng số	cũ 95	mới 3	trên 5128
-Sau một từ đủ dấu	cũ 1	mới 1	trên 2330
-Số, ngày giờ, đơn vị	cũ 0	mới 0	trên 1000
-Telex, mũ cuối từ rồi thanh	cũ 8	mới 3	trên 4877
-Telex, thanh cuối từ	cũ 71	mới 3	trên 4881
-Telex, thanh ngay sau nguyên âm	cũ 73	mới 5	trên 4904
-Telex, thanh trước dấu mũ	cũ 103	mới 6	trên 4909
-Thẻ và nhắc tên	cũ 0	mới 0	trên 700
-Tên biến, lệnh	cũ 12	mới 0	trên 2800
-Tên tệp, đường dẫn	cũ 0	mới 0	trên 1400
-Từ Anh một mình	cũ 37	mới 3	trên 5649
-Từ Anh sau chữ Việt	cũ 4	mới 4	trên 1376
-Từ Anh viết hoa	cũ 37	mới 3	trên 5649
-VNI viết hoa cả từ	cũ 1036	mới 0	trên 1036
-VNI, mũ cuối từ rồi thanh	cũ 26	mới 11	trên 5181
-VNI, thanh cuối từ	cũ 26	mới 11	trên 5181
-VNI, thanh ngay sau nguyên âm	cũ 26	mới 11	trên 5181
-Viết hoa chữ đầu	cũ 71	mới 3	trên 4881
-Viết hoa cả từ	cũ 1004	mới 3	trên 4861
-Viết tắt, tên máy móc	cũ 4	mới 3	trên 106
-Xoá chữ cuối rồi gõ lại	cũ 1	mới 0	trên 963
-Xoá dấu cách rồi cách lại	cũ 0	mới 0	trên 1165
-Xoá hết rồi gõ lại	cũ 0	mới 0	trên 1165
-w một mình là ư (tw, nhw)	cũ 0	mới 0	trên 90
-Địa chỉ thư	cũ 0	mới 0	trên 700
-Địa chỉ web	cũ 0	mới 0	trên 1050
-tổng	cũ 2754	mới 92	trên 93008
+random	old 1	new 0	of 12000
+(Ambiguous, not counted)	old 4000	new 4022	of 13297
+Three words, each in its own style	old 27	new 10	of 3937
+Vietnamese word after English	old 24	new 4	of 2367
+Attached punctuation	old 5	new 0	of 4138
+Extra letter, then deleted	old 0	new 0	of 1165
+Wrong tone, then the right one typed over it	old 0	new 0	of 750
+w typed twice for ươ	old 0	new 0	of 51
+Last key doubled to cancel the mark	old 63	new 5	of 1337
+Two words joined by punctuation	old 0	new 0	of 1200
+Letter and digit codes (A4, B12)	old 0	new 0	of 900
+Vowel marks as letters, tones as digits	old 95	new 3	of 5128
+After a word with all marks	old 1	new 1	of 2330
+Numbers, dates, times, units	old 0	new 0	of 1000
+Telex, vowel mark at the end, then tone	old 8	new 3	of 4877
+Telex, tone at the end of the word	old 71	new 3	of 4881
+Telex, tone right after the vowel	old 73	new 5	of 4904
+Telex, tone before the vowel mark	old 103	new 6	of 4909
+Tags and mentions	old 0	new 0	of 700
+Variable name, command	old 12	new 0	of 2800
+File name, path	old 0	new 0	of 1400
+English word on its own	old 37	new 3	of 5649
+English word after Vietnamese	old 4	new 4	of 1376
+English word in capitals	old 37	new 3	of 5649
+VNI, whole word in capitals	old 1036	new 0	of 1036
+VNI, vowel mark at the end, then tone	old 26	new 11	of 5181
+VNI, tone at the end of the word	old 26	new 11	of 5181
+VNI, tone right after the vowel	old 26	new 11	of 5181
+Leading capital	old 71	new 3	of 4881
+Whole word in capitals	old 1004	new 3	of 4861
+Abbreviations, device names	old 4	new 3	of 106
+Last letter deleted, then retyped	old 1	new 0	of 963
+Space deleted, then typed again	old 0	new 0	of 1165
+All deleted, then retyped	old 0	new 0	of 1165
+A lone w is ư (tw, nhw)	old 0	new 0	of 90
+Email address	old 0	new 0	of 700
+Web address	old 0	new 0	of 1050
+total	old 2754	new 92	of 93008
 
-Độ chính xác theo từ trên ViLexNorm, đo bằng paper/experiments
-Tập test cũ:  Telex 99,72  VNI 99,69  bỏ mũ 94,97  không dấu 76,27  trộn kiểu 89,52
-Tập test mới: Telex 99,75  VNI 99,79  bỏ mũ 95,11  không dấu 77,62  trộn kiểu 90,08
-Tập dev cũ:   Telex 99,68  VNI 99,71  bỏ mũ 95,09  không dấu 76,48  trộn kiểu 89,32
-Tập dev mới:  Telex 99,73  VNI 99,84  bỏ mũ 95,23  không dấu 77,87  trộn kiểu 89,85
-
-
-Vòng hai, bản 0.1.0-alpha.2
-
-tổng: sai 37 trên 93008
-Anh Việt, mẫu để sửa, Telex cuối từ: câu sai 28 trên 4752, từ sai 28 trên 34996
-Anh Việt, mẫu để sửa, Telex giữa từ: câu sai 27 trên 4786, từ sai 27 trên 35250
-Anh Việt, mẫu để sửa, VNI: câu sai 16 trên 4765, từ sai 16 trên 35051
-Anh Việt, mẫu giữ kín, Telex cuối từ: câu sai 16 trên 1253, từ sai 16 trên 9932
-Anh Việt, mẫu giữ kín, Telex giữa từ: câu sai 7 trên 1252, từ sai 7 trên 9920
-Anh Việt, mẫu giữ kín, VNI: câu sai 4 trên 1250, từ sai 4 trên 9932
-Anh Việt: tổng câu sai 98 trên 18058
-Cấp 1, cụm từ: câu sai 0 trên 2475, từ sai 0 trên 5646, đúng 100.00%
-Cấp 2, câu tiếng Việt: câu sai 12 trên 3600, từ sai 12 trên 43056, đúng 99.97%
-Cấp 3, câu tiếng Việt ghép: câu sai 2 trên 14000, từ sai 2 trên 136977, đúng 100.00%
-Cấp 4, câu tiếng Anh: câu sai 0 trên 9228, từ sai 0 trên 100478, đúng 100.00%
-Cấp 5, câu trộn Anh Việt: câu sai 98 trên 19498, từ sai 98 trên 149697, đúng 99.93%
-Cấp 6, đoạn văn hai thứ tiếng: câu sai 6 trên 5500, từ sai 6 trên 177146, đúng 100.00%
-Cấp 7, gõ nhầm rồi sửa giữa đoạn: câu sai 8 trên 5500, từ sai 8 trên 176474, đúng 100.00%
-Theo cấp: 59801 ca, câu sai 126, từ đúng 99.984%
-
-Tin nhắn thật ViLexNorm, đúng theo từ
-Tập test: Telex 99,79  VNI 99,85  bỏ mũ 95,07  không dấu 77,69  trộn kiểu 90,22
-Tập dev:  Telex 99,83  VNI 99,93  bỏ mũ 95,26  không dấu 77,98  trộn kiểu 89,99
+Word accuracy on ViLexNorm, measured with paper/experiments
+Test set, old: Telex 99.72  VNI 99.69  no vowel marks 94.97  no marks 76.27  mixed styles 89.52
+Test set, new: Telex 99.75  VNI 99.79  no vowel marks 95.11  no marks 77.62  mixed styles 90.08
+Dev set, old:  Telex 99.68  VNI 99.71  no vowel marks 95.09  no marks 76.48  mixed styles 89.32
+Dev set, new:  Telex 99.73  VNI 99.84  no vowel marks 95.23  no marks 77.87  mixed styles 89.85
 
 
-Vòng ba, bản 0.1.0-alpha.3, mặc định tắt đoán dấu
+Round two, version 0.1.0-alpha.2
 
-ngẫu nhiên: lệch 0 trên 12000
-tổng: sai 28 trên 93008
-Anh Việt, mẫu để sửa, Telex cuối từ: câu sai 30 trên 4752, từ sai 30 trên 34996
-Anh Việt, mẫu để sửa, Telex giữa từ: câu sai 28 trên 4786, từ sai 28 trên 35250
-Anh Việt, mẫu để sửa, VNI: câu sai 0 trên 4765, từ sai 0 trên 35051
-Anh Việt, mẫu giữ kín, Telex cuối từ: câu sai 13 trên 1253, từ sai 13 trên 9932
-Anh Việt, mẫu giữ kín, Telex giữa từ: câu sai 5 trên 1252, từ sai 5 trên 9920
-Anh Việt, mẫu giữ kín, VNI: câu sai 2 trên 1250, từ sai 2 trên 9932
-Anh Việt: tổng câu sai 78 trên 18058
-Anh Việt, bật đoán dấu: câu sai 107 trên 18058
-Thuần Việt, cấp 1: câu sai 8 trên 5000, từ sai 8 trên 20424, đúng 99.961%
-Thuần Việt, cấp 2: câu sai 3 trên 5000, từ sai 3 trên 37108, đúng 99.992%
-Thuần Việt, cấp 3: câu sai 10 trên 5000, từ sai 10 trên 55672, đúng 99.982%
-Thuần Việt, cấp 4: câu sai 1 trên 5000, từ sai 1 trên 90749, đúng 99.999%
-Thuần Việt, cấp 5: câu sai 9 trên 5000, từ sai 9 trên 242585, đúng 99.996%
-Thuần Anh, cấp 1: câu sai 41 trên 5000, từ sai 41 trên 14321, đúng 99.714%
-Thuần Anh, cấp 2: câu sai 0 trên 5000, từ sai 0 trên 26517, đúng 100.000%
-Thuần Anh, cấp 3: câu sai 21 trên 5000, từ sai 24 trên 36889, đúng 99.935%
-Thuần Anh, cấp 4: câu sai 0 trên 5000, từ sai 0 trên 68321, đúng 100.000%
-Thuần Anh, cấp 5: câu sai 13 trên 5000, từ sai 13 trên 173125, đúng 99.992%
-Toàn tiếng Việt: từ sai 31 trên 446538, đúng 99.993%
-Toàn tiếng Anh: từ sai 78 trên 319173, đúng 99.976%
-Cấp 1, cụm từ: câu sai 0 trên 2475, từ sai 0 trên 5646, đúng 100.00%
-Cấp 2, câu tiếng Việt: câu sai 12 trên 3600, từ sai 12 trên 43056, đúng 99.97%
-Cấp 3, câu tiếng Việt ghép: câu sai 1 trên 14000, từ sai 1 trên 136977, đúng 100.00%
-Cấp 4, câu tiếng Anh: câu sai 0 trên 9228, từ sai 0 trên 100478, đúng 100.00%
-Cấp 5, câu trộn Anh Việt: câu sai 78 trên 19498, từ sai 78 trên 149697, đúng 99.95%
-Cấp 6, đoạn văn hai thứ tiếng: câu sai 6 trên 5500, từ sai 6 trên 177146, đúng 100.00%
-Cấp 7, gõ nhầm rồi sửa giữa đoạn: câu sai 8 trên 5500, từ sai 8 trên 176474, đúng 100.00%
-Theo cấp: 59801 ca, câu sai 105, từ đúng 99.987%
+total: 37 of 93008 wrong
+Mixed, templates for fixing, Telex, tone at the end: 28 of 4752 sentences wrong, 28 of 34996 words wrong
+Mixed, templates for fixing, Telex, tone inside the word: 27 of 4786 sentences wrong, 27 of 35250 words wrong
+Mixed, templates for fixing, VNI: 16 of 4765 sentences wrong, 16 of 35051 words wrong
+Mixed, templates held out, Telex, tone at the end: 16 of 1253 sentences wrong, 16 of 9932 words wrong
+Mixed, templates held out, Telex, tone inside the word: 7 of 1252 sentences wrong, 7 of 9920 words wrong
+Mixed, templates held out, VNI: 4 of 1250 sentences wrong, 4 of 9932 words wrong
+Mixed: 98 of 18058 sentences wrong in total
+Level 1, phrases: 0 of 2475 sentences wrong, 0 of 5646 words wrong, 100.00% right
+Level 2, Vietnamese sentences: 12 of 3600 sentences wrong, 12 of 43056 words wrong, 99.97% right
+Level 3, combined Vietnamese sentences: 2 of 14000 sentences wrong, 2 of 136977 words wrong, 100.00% right
+Level 4, English sentences: 0 of 9228 sentences wrong, 0 of 100478 words wrong, 100.00% right
+Level 5, mixed sentences: 98 of 19498 sentences wrong, 98 of 149697 words wrong, 99.93% right
+Level 6, paragraphs in two languages: 6 of 5500 sentences wrong, 6 of 177146 words wrong, 100.00% right
+Level 7, typos fixed inside a paragraph: 8 of 5500 sentences wrong, 8 of 176474 words wrong, 100.00% right
+By level: 59801 cases, 126 sentences wrong, 99.984% of words right
 
-Lần chạy đầu của bộ 50.000 ca thuần một thứ tiếng, trước khi sửa: tiếng Việt sai 879 trên 446538 từ (99,803%), tiếng Anh sai 252 trên 319173 từ (99,921%)
+Real chat messages from ViLexNorm, words right
+Test set: Telex 99.79  VNI 99.85  no vowel marks 95.07  no marks 77.69  mixed styles 90.22
+Dev set:  Telex 99.83  VNI 99.93  no vowel marks 95.26  no marks 77.98  mixed styles 89.99
 
-Tin nhắn thật ViLexNorm và tiếng Anh thật: xem ablation_test.txt, ablation_dev.txt, english.txt
+
+Round three, version 0.1.0-alpha.3, guessing off by default
+
+random: 0 of 12000 differ
+total: 28 of 93008 wrong
+Mixed, templates for fixing, Telex, tone at the end: 30 of 4752 sentences wrong, 30 of 34996 words wrong
+Mixed, templates for fixing, Telex, tone inside the word: 28 of 4786 sentences wrong, 28 of 35250 words wrong
+Mixed, templates for fixing, VNI: 0 of 4765 sentences wrong, 0 of 35051 words wrong
+Mixed, templates held out, Telex, tone at the end: 13 of 1253 sentences wrong, 13 of 9932 words wrong
+Mixed, templates held out, Telex, tone inside the word: 5 of 1252 sentences wrong, 5 of 9920 words wrong
+Mixed, templates held out, VNI: 2 of 1250 sentences wrong, 2 of 9932 words wrong
+Mixed: 78 of 18058 sentences wrong in total
+Mixed, guessing on: 107 of 18058 sentences wrong
+Only Vietnamese, level 1: 8 of 5000 sentences wrong, 8 of 20424 words wrong, 99.961% right
+Only Vietnamese, level 2: 3 of 5000 sentences wrong, 3 of 37108 words wrong, 99.992% right
+Only Vietnamese, level 3: 10 of 5000 sentences wrong, 10 of 55672 words wrong, 99.982% right
+Only Vietnamese, level 4: 1 of 5000 sentences wrong, 1 of 90749 words wrong, 99.999% right
+Only Vietnamese, level 5: 9 of 5000 sentences wrong, 9 of 242585 words wrong, 99.996% right
+Only English, level 1: 41 of 5000 sentences wrong, 41 of 14321 words wrong, 99.714% right
+Only English, level 2: 0 of 5000 sentences wrong, 0 of 26517 words wrong, 100.000% right
+Only English, level 3: 21 of 5000 sentences wrong, 24 of 36889 words wrong, 99.935% right
+Only English, level 4: 0 of 5000 sentences wrong, 0 of 68321 words wrong, 100.000% right
+Only English, level 5: 13 of 5000 sentences wrong, 13 of 173125 words wrong, 99.992% right
+All Vietnamese: 31 of 446538 words wrong, 99.993% right
+All English: 78 of 319173 words wrong, 99.976% right
+Level 1, phrases: 0 of 2475 sentences wrong, 0 of 5646 words wrong, 100.00% right
+Level 2, Vietnamese sentences: 12 of 3600 sentences wrong, 12 of 43056 words wrong, 99.97% right
+Level 3, combined Vietnamese sentences: 1 of 14000 sentences wrong, 1 of 136977 words wrong, 100.00% right
+Level 4, English sentences: 0 of 9228 sentences wrong, 0 of 100478 words wrong, 100.00% right
+Level 5, mixed sentences: 78 of 19498 sentences wrong, 78 of 149697 words wrong, 99.95% right
+Level 6, paragraphs in two languages: 6 of 5500 sentences wrong, 6 of 177146 words wrong, 100.00% right
+Level 7, typos fixed inside a paragraph: 8 of 5500 sentences wrong, 8 of 176474 words wrong, 100.00% right
+By level: 59801 cases, 105 sentences wrong, 99.987% of words right
+
+First run of the 50,000 single-language cases, before the fixes: Vietnamese 879 of 446538 words wrong (99.803% right), English 252 of 319173 words wrong (99.921% right)
+
+Real chat messages from ViLexNorm and real English: see ablation_test.txt, ablation_dev.txt, english.txt

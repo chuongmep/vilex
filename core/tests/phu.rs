@@ -1,8 +1,8 @@
-//! Khoảng 50.000 ca phủ chỗ các bộ khác chưa thử: xoá lùi rồi kết thúc từ, Telex đổi thanh, kiểu
-//! hoà thuý, quay con trỏ vào từ cũ, chạm Shift, chữ hoa và dấu câu khi đổi thanh, phím thừa và từ
-//! dài.
-//! Đáp án lấy từ luật chính tả, danh sách âm tiết, hoặc tính chất bắt buộc, không lấy từ Vilex.
-//! Xem từng ca sai: VILEX_LOI=loi.txt cargo test --test phu -- --nocapture
+//! About 50,000 cases for areas the other sets do not cover: backspace then ending the word, Telex tone changes, the
+//! hoà and thuý style, moving the cursor into an older word, tapping Shift, capitals and punctuation with tone changes, extra keys and
+//! long words.
+//! The answers come from the spelling rules, the syllable list or required properties, not from Vilex.
+//! To see every wrong case: VILEX_LOI=loi.txt cargo test --test phu -- --nocapture
 use std::collections::{BTreeMap, HashSet};
 use vilex_core::{
     engine::{Engine, Method},
@@ -16,30 +16,30 @@ fn engine() -> Engine {
     Engine::new(Model::load_static(MODEL).unwrap())
 }
 
-/// Phím đặc biệt trong chuỗi phím
+/// Special keys in a key sequence
 const BACK: char = '\u{8}';
 const SHIFT: char = '\u{e}';
 const UNDO: char = '\u{1a}';
-/// Dời con trỏ sang trái một chữ, như bấm phím mũi tên
+/// Moves the cursor one letter left, like an arrow key
 const LEFT: char = '\u{2}';
-/// Đưa con trỏ về cuối văn bản
+/// Moves the cursor to the end of the text
 const END: char = '\u{5}';
 
-/// Ca sai nhiều nhất được phép, không tính ca nhập nhằng. Chỉ được giảm. Lần chạy đầu sai 1.468 ca:
-/// nhóm A
-/// (xoá lùi rồi kết thúc từ thì phím thô lọt ra, hoặc ươ mất móc của ư) và nhóm H (từ VNI một chữ
-/// số cạnh tên viết hoa). Đã sửa hết
+/// Most wrong cases allowed, not counting ambiguous ones. May only go down. The first run had 1,468 wrong:
+/// group A
+/// (backspace then ending the word let raw keys through, or ươ lost the horn of ư) and group H (a VNI word with one
+/// digit next to a name with capitals). All fixed
 const MOST_BAD: usize = 0;
-/// Nhóm đếm riêng: đề có hơn một đáp án hợp lý
-const VAGUE: &str = "(Nhập nhằng, không tính)";
+/// Group counted separately: the task has more than one sensible answer
+const VAGUE: &str = "(Ambiguous, not counted)";
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Run {
-    /// gõ trong ô nhập, so chữ ra với đáp án
+    /// types in an input box and compares the text with the answer
     Field,
-    /// gõ qua lớp bộ gõ hệ thống: chỉ có xoá lùi và chèn
+    /// types through the system input layer: only backspace and insert
     System,
-    /// gõ rồi chạm Shift đủ một vòng: phải về đúng chữ trước khi chạm
+    /// types, then taps Shift a full cycle: must return to the text before the taps
     Cycle,
 }
 #[derive(Clone)]
@@ -101,7 +101,7 @@ fn through_edits(e: &mut Engine, keys: &str) -> String {
     }
     app.iter().collect()
 }
-/// Gõ keys, rồi chạm Shift đủ số cách hiểu. Trả về (chữ sau một vòng, chữ trước khi chạm)
+/// Types keys, then taps Shift once per reading. Returns (text after a full cycle, text before the taps)
 fn cycle(e: &mut Engine, keys: &str) -> (String, String) {
     e.reset();
     let mut t = Typer::new(Kind::Vilex);
@@ -133,7 +133,7 @@ fn tone_key(t: u8, vni: bool) -> char {
         TONE_LETTER[t as usize]
     }
 }
-/// Phím để gõ một âm tiết đủ dấu
+/// Keys for a syllable with all marks
 fn keys(base: &str, tone: u8, how: How, new_style: bool) -> String {
     let v: Vec<char> = base.chars().collect();
     let vni = matches!(how, How::VniEnd | How::VniInline);
@@ -204,7 +204,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         })
     };
     let w = |b: &str, t: u8| compose(b, t, false);
-    // âm tiết trong mô hình, hay gặp trước. Bỏ oo (xoong): VNI không phân biệt được với ô
+    // syllables in the model, common ones first. Leaves out oo (xoong): VNI cannot tell it from ô
     let mut s: Vec<(f32, String, u8)> = e
         .model
         .ids
@@ -218,10 +218,10 @@ fn cases(e: &Engine) -> Vec<Case> {
     });
     let syl: Vec<(String, u8)> = s.into_iter().map(|x| (x.1, x.2)).collect();
     let is_en = |k: &str| e.model.en.contains_key(k.to_lowercase().as_str());
-    // chữ Telex trùng một từ Anh thì cả hai cách hiểu đều đúng
+    // when the Telex keys match an English word, both readings are right
     let vague = |k: &str| is_en(k);
-    // như tests/many.rs: chữ không dấu, hoặc gõ đúng thanh mà một từ hay gặp hơn chỉ thêm mũ hay
-    // gạch của đ
+    // as in tests/many.rs: a word without marks, or with the right tone where a more common word only adds a vowel mark or
+    // the bar of đ
     let mut by: BTreeMap<(String, u8), Vec<(String, f32)>> = BTreeMap::new();
     for ((b, t), id) in &e.model.ids {
         by.entry((b.chars().map(plain).collect(), *t))
@@ -250,7 +250,7 @@ fn cases(e: &Engine) -> Vec<Case> {
                     && (hats(b) == 0 || hats(x) > hats(b))
             })
     };
-    // chữ còn lại sau khi xoá mà viết không chuẩn, như loà thay cho lòa: lõi được phép chuẩn hoá
+    // the text left after deleting has a non-standard spelling, such as loà for lòa: the core may normalize it
     let unusual = |s: &str| {
         parse(&s.to_lowercase()).is_some_and(|(b, t)| compose(&b, t, false) != s.to_lowercase())
     };
@@ -278,7 +278,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         .filter(|(b, t)| !vague(&keys(b, *t, How::TelexEnd, false)) && !(*t == 0 && b.is_ascii()))
         .collect();
 
-    // A. xoá lùi rồi kết thúc từ: chữ đang thấy trên màn hình phải giữ nguyên
+    // A. backspace then ending the word: the text on screen must stay
     let ends = [" ", ", ", ". ", "? ", "\n"];
     let mut n = 0;
     for (i, (b, t)) in syl.iter().chain(syl.iter()).enumerate() {
@@ -300,9 +300,9 @@ fn cases(e: &Engine) -> Vec<Case> {
         let g = if vague(&k) || odd(b, *t) || unusual(&left) {
             VAGUE
         } else if run == Run::System {
-            "A. Xoá lùi rồi kết thúc từ, bộ gõ hệ thống"
+            "A. Backspace, then end the word, system input"
         } else {
-            "A. Xoá lùi rồi kết thúc từ"
+            "A. Backspace, then end the word"
         };
         add(
             &mut o,
@@ -322,7 +322,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         }
     }
 
-    // B. Telex đổi thanh: vif rồi s ra ví, bỏ dấu bằng z
+    // B. Telex tone changes: vif then s gives ví, remove a mark with z
     let mut n = 0;
     for (i, &(b, a, z)) in pairs.iter().enumerate() {
         let k0 = keys(b, a, How::TelexEnd, false);
@@ -330,7 +330,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         let g = if vague(&k) || vague(&k0) || odd(b, z) {
             VAGUE
         } else {
-            "B. Telex đổi thanh ngay sau thanh"
+            "B. Telex, tone changed right after a tone"
         };
         add(
             &mut o,
@@ -359,7 +359,7 @@ fn cases(e: &Engine) -> Vec<Case> {
             let g = if vague(&k) || vague(&k0) || odd(b, 0) {
                 VAGUE
             } else {
-                "B. Telex bỏ thanh bằng z"
+                "B. Telex, tone removed with z"
             };
             if r.next(3) == 0 {
                 add(&mut o, g, Run::Field, Method::Mix, k + " ", w(b, 0) + " ");
@@ -383,7 +383,7 @@ fn cases(e: &Engine) -> Vec<Case> {
             if vague(&k) || odd(b, y) {
                 VAGUE
             } else {
-                "B. Telex đổi thanh hai lần"
+                "B. Telex, tone changed twice"
             },
             Run::Field,
             Method::Mix,
@@ -392,7 +392,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         );
     }
 
-    // C. kiểu hoà, thuý: dấu đặt theo kiểu mới. Kiểu cũ đã được các bộ khác thử
+    // C. the hoà, thuý style: new tone placement. The other sets already test the old one
     let mut n = 0;
     for (i, (b, t)) in syl.iter().enumerate() {
         let diff = compose(b, *t, true) != compose(b, *t, false);
@@ -405,9 +405,9 @@ fn cases(e: &Engine) -> Vec<Case> {
             let g = if vague(&k) || odd(b, *t) {
                 VAGUE
             } else if diff {
-                "C. Kiểu hoà thuý, chữ đổi chỗ dấu"
+                "C. hoà thuý style, words whose mark moves"
             } else {
-                "C. Kiểu hoà thuý, chữ không đổi"
+                "C. hoà thuý style, words that stay the same"
             };
             for up in [false, true] {
                 if up && !diff {
@@ -434,7 +434,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         }
     }
 
-    // D. quay con trỏ về cuối một từ cũ rồi đổi thanh hoặc thêm thanh. Các từ khác giữ nguyên
+    // D. move the cursor back to the end of an older word, then change or add a tone. Other words stay
     let fix: Vec<&(&str, u8, u8)> = pairs
         .iter()
         .filter(|(b, a, _)| common.iter().any(|x| x.0 == *b && x.1 == *a))
@@ -475,15 +475,15 @@ fn cases(e: &Engine) -> Vec<Case> {
                 tail += out.chars().count() + 1;
             }
         }
-        // con trỏ đứng sau dấu cách của từ đó, lùi thêm một chữ để đứng ngay cuối từ
+        // the cursor is after that word's space, move one more letter to reach the end of the word
         let z = tone_key(parse(want.split(' ').nth(at).unwrap()).unwrap().1, vni);
         let keys_all = format!("{k}{}{z}{END}", LEFT.to_string().repeat(tail + 1));
         add(
             &mut o,
             if add_tone {
-                "D. Quay về từ cũ rồi thêm thanh"
+                "D. Back to an older word, then add a tone"
             } else {
-                "D. Quay về từ cũ rồi đổi thanh"
+                "D. Back to an older word, then change the tone"
             },
             Run::Field,
             if vni { Method::Vni } else { Method::Mix },
@@ -492,7 +492,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         );
     }
 
-    // E. chạm Shift: đủ một vòng về chữ cũ, đổi xong gõ tiếp vẫn giữ, hoàn tác trả lại chữ cũ
+    // E. tap Shift: a full cycle returns to the old text, typing on keeps the change, undo restores the old text
     let en_words: Vec<&str> = {
         let mut v: Vec<(f32, &str)> = e.model.en.iter().map(|(w, c)| (*c, *w)).collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(b.1)));
@@ -519,7 +519,7 @@ fn cases(e: &Engine) -> Vec<Case> {
             "I think ",
         ][i % 7];
         o.push(Case {
-            group: "E. Chạm Shift đủ một vòng",
+            group: "E. Shift tapped for a full cycle",
             run: Run::Cycle,
             method: Method::Mix,
             new_style: false,
@@ -531,9 +531,9 @@ fn cases(e: &Engine) -> Vec<Case> {
         let (b, t) = r.pick(&common);
         let k = keys(b, *t, [How::TelexEnd, How::VniEnd][i % 2], false);
         let x = w(b, *t);
-        // hoàn tác ngay sau khi chạm phải về đúng chữ đã gõ
+        // undo right after a tap must return exactly the typed text
         o.push(Case {
-            group: "E. Chạm Shift rồi hoàn tác",
+            group: "E. Shift tapped, then undo",
             run: Run::Field,
             method: Method::Mix,
             new_style: false,
@@ -542,7 +542,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         });
     }
 
-    // H. chữ hoa và dấu câu khi đổi thanh, tên riêng viết hoa giữa từ
+    // H. capitals and punctuation with tone changes, names with capitals inside the word
     let marks = [",", ".", "?", "!", ":", ";", ")", "\"", "...", "-"];
     let mut n = 0;
     for (i, &(b, a, z)) in pairs.iter().enumerate().step_by(2) {
@@ -563,7 +563,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         };
         add(
             &mut o,
-            "H. Đổi thanh rồi dấu câu dính liền",
+            "H. Tone changed, then attached punctuation",
             Run::Field,
             if vni { Method::Vni } else { Method::Mix },
             k + " ",
@@ -584,7 +584,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         let x = w(b, z);
         add(
             &mut o,
-            "H. Telex đổi thanh, hoa chữ đầu",
+            "H. Telex tone changed, leading capital",
             Run::Field,
             Method::Mix,
             title(&k) + " ",
@@ -592,7 +592,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         );
         add(
             &mut o,
-            "H. Telex đổi thanh, hoa cả từ",
+            "H. Telex tone changed, whole word in capitals",
             Run::Field,
             Method::Mix,
             k.to_uppercase() + " ",
@@ -652,7 +652,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         let how = *r.pick(&[How::TelexEnd, How::VniEnd]);
         add(
             &mut o,
-            "H. Tên viết hoa giữa từ trong câu",
+            "H. Names with capitals inside, in a sentence",
             Run::Field,
             Method::Mix,
             format!(
@@ -664,7 +664,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         );
     }
 
-    // I. từ dài và gõ dư một chữ giữa từ rồi xoá ngay
+    // I. long words, and an extra letter inside a word that is deleted at once
     for (b, t) in &syl {
         for how in [How::TelexEnd, How::TelexInline, How::VniEnd, How::VniInline] {
             let k = keys(b, *t, how, false);
@@ -676,7 +676,7 @@ fn cases(e: &Engine) -> Vec<Case> {
                 if vague(&k) || odd(b, *t) {
                     VAGUE
                 } else {
-                    "I. Từ dài, tám phím trở lên"
+                    "I. Long words, eight keys or more"
                 },
                 Run::Field,
                 Method::Mix,
@@ -705,7 +705,7 @@ fn cases(e: &Engine) -> Vec<Case> {
             if vague(&k) {
                 VAGUE
             } else {
-                "I. Gõ dư một chữ giữa từ rồi xoá ngay"
+                "I. Extra letter inside a word, deleted at once"
             },
             Run::Field,
             if matches!(how, How::VniEnd | How::VniInline) {
@@ -744,7 +744,7 @@ fn more_cases() {
                                 Run::System => (through_edits(&mut e, &c.keys), c.want.clone()),
                                 Run::Cycle => cycle(&mut e, &c.keys),
                             };
-                            (g != want).then(|| (i, format!("{g:?}, cần {want:?}")))
+                            (g != want).then(|| (i, format!("{g:?}, expected {want:?}")))
                         })
                         .collect::<Vec<_>>()
                 })
@@ -767,30 +767,30 @@ fn more_cases() {
         let s = shown.entry(c.group).or_default();
         if *s < 6 && c.group != VAGUE {
             *s += 1;
-            println!("  {}: {:?} ({:?}) ra {g}", c.group, c.keys, c.method);
+            println!("  {}: {:?} ({:?}) gives {g}", c.group, c.keys, c.method);
         }
     }
     if let Ok(f) = std::env::var("VILEX_LOI") {
         std::fs::write(f, log).unwrap();
     }
     for (g, (b, n)) in &sum {
-        println!("{g}: sai {b} trên {n}");
+        println!("{g}: {b} of {n} wrong");
     }
     let (v, vn) = sum.get(VAGUE).copied().unwrap_or_default();
     println!(
-        "tổng: {} ca, sai {} trên {} ca có đáp án chắc chắn",
+        "total: {} cases, {} wrong of {} with a certain answer",
         all.len(),
         bad.len() - v,
         all.len() - vn
     );
     assert!(
         all.len() >= 41_000,
-        "phải có ít nhất 41.000 ca, đang có {}",
+        "there must be at least 41,000 cases, found {}",
         all.len()
     );
     assert!(
         bad.len() - v == MOST_BAD,
-        "sai {} ca, nhiều hơn mức cho phép {MOST_BAD}",
+        "{} cases wrong, the allowed number is {MOST_BAD}",
         bad.len() - v
     );
 }

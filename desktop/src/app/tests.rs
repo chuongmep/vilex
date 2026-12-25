@@ -1,4 +1,4 @@
-//! Lớp desktop: cài đặt, bật tắt, và hai tiến trình cùng dùng một chỗ lưu.
+//! The desktop layer: settings, on and off, and two processes sharing one storage place.
 
 use super::*;
 use std::fs;
@@ -52,7 +52,7 @@ fn remembers_settings_and_words() {
     assert_eq!(b.engine.fixed[0].1, "mĩ");
 }
 
-/// Hai tiến trình cùng sửa: cửa sổ cài đặt xoá một từ và tắt tự thêm dấu, bộ gõ thấy ngay và không ghi đè
+/// Two processes edit together: the settings window removes a word and turns off guessing, the input method sees it at once and does not overwrite it
 #[test]
 fn settings_window_and_keyboard_share_files() {
     let d = std::env::temp_dir().join(format!("vilex-hai-{}", std::process::id()));
@@ -63,11 +63,11 @@ fn settings_window_and_keyboard_share_files() {
         assert!(a.switch().is_some());
         a.press(Key::Close);
     }
-    assert!(!a.sync(), "tệp do chính mình ghi thì không đọc lại");
+    assert!(!a.sync(), "a file we wrote ourselves is not read again");
     let mut c = Config::at(Some(d.clone()));
     assert_eq!(c.words.len(), 2);
     feed(&mut a, "test ");
-    assert!(a.switch().is_some()); // chưa kịp ghi
+    assert!(a.switch().is_some()); // not written yet
     c.words.retain(|w| w.0 != "mix");
     c.save_words();
     c.toggle(Item::Guess);
@@ -75,7 +75,7 @@ fn settings_window_and_keyboard_share_files() {
     a.press(Key::Close);
     let raws = |c: &Config| c.words.iter().map(|w| w.0.clone()).collect::<Vec<_>>();
     assert_eq!(raws(&Config::at(Some(d.clone()))), ["sex", "test"]);
-    assert!(a.checked(Item::Guess)); // mặc định tắt, vừa được bật ở trên
+    assert!(a.checked(Item::Guess)); // off by default, turned on just above
     c.toggle(Item::On);
     c.toggle(Item::NewStyle);
     c.save();
@@ -84,7 +84,7 @@ fn settings_window_and_keyboard_share_files() {
     let _ = fs::remove_dir_all(d);
 }
 
-/// Tạm dừng: mọi phím đi thẳng, cả Shift lẫn Ctrl+Shift. Bấm bật là gõ lại ngay
+/// Paused: every key goes straight through, Shift and Ctrl+Shift too. Turning on starts typing again at once
 #[test]
 fn choosing_a_method() {
     let d = std::env::temp_dir().join(format!("vilex-kieu-{}", std::process::id()));
@@ -105,9 +105,13 @@ fn choosing_a_method() {
         a.toggle(i);
         assert_eq!(marked(&a), [i]);
         assert_eq!(feed(&mut a, "tooi to6i "), want);
-        assert_eq!(marked(&App::at(Some(d.clone()))), [i], "mở lại vẫn nhớ");
+        assert_eq!(
+            marked(&App::at(Some(d.clone()))),
+            [i],
+            "still remembered after reopening"
+        );
     }
-    // Ctrl+Shift đổi qua lại giữa English và kiểu vừa dùng trước đó
+    // Ctrl+Shift switches between English and the method used before it
     a.toggle(Item::On);
     assert_eq!(marked(&a), [Item::Vni]);
     a.toggle(Item::On);
@@ -119,7 +123,7 @@ fn choosing_a_method() {
     let _ = fs::remove_dir_all(d);
 }
 
-/// VNI sửa dấu: gõ số thanh khác ngay sau số thanh cũ thì đổi dấu, cả khi chữ hiếm hay viết hoa
+/// VNI changes marks: another tone digit right after a tone digit changes the tone, also for rare or capital words
 #[test]
 fn vni_changes_the_tone() {
     for vni in [false, true] {
@@ -141,8 +145,8 @@ fn vni_changes_the_tone() {
     }
 }
 
-/// Khoảng 3.000 ca ở lớp desktop: Ctrl+Shift giữa câu, Tạm dừng rồi bật lại, phím Enter hay Tab chốt từ, đổi kiểu gõ giữa câu.
-/// Đáp án lấy từ luật chính tả, không lấy từ Vilex
+/// About 3,000 cases at the desktop layer: Ctrl+Shift in a sentence, Pause and resume, Enter or Tab finishing a word, changing the method in a sentence.
+/// The answers come from the spelling rules, not from Vilex
 #[test]
 fn desktop_scenarios() {
     use vilex_core::syl::{compose, plain, tone_pos};
@@ -176,7 +180,7 @@ fn desktop_scenarios() {
     };
     let a0 = App::at(None);
     assert!(a0.mode() == Mode::Viet);
-    // hay gặp, có dấu, phím không trùng từ Anh
+    // common, with marks, keys that do not match an English word
     let mut s: Vec<(f32, String, u8)> = a0
         .engine
         .model
@@ -212,13 +216,13 @@ fn desktop_scenarios() {
         if got != want {
             bad += 1;
             if log.len() < 20 {
-                log.push(format!("{name}: ra {got:?}, cần {want:?}"));
+                log.push(format!("{name}: gives {got:?}, expected {want:?}"));
             }
         }
     };
     let mut a = a0;
     for i in 0..3000 {
-        // mỗi ca bắt đầu như mới: đang bật, đúng kiểu gõ, không nhớ chữ hay thói quen nào
+        // each case starts fresh: turned on, the right method, no remembered text or habits
         let vni = i % 2 == 1;
         a.toggle(if vni { Item::Vni } else { Item::Mix });
         a.typer.forget();
@@ -233,7 +237,7 @@ fn desktop_scenarios() {
             compose(b2, *t2, false),
         );
         match i % 4 {
-            // Ctrl+Shift sang English rồi về lại kiểu đang dùng
+            // Ctrl+Shift to English, then back to the method in use
             0 => {
                 let mut got = feed(&mut a, &format!("{k1} "));
                 a.toggle(Item::On);
@@ -241,21 +245,21 @@ fn desktop_scenarios() {
                 a.toggle(Item::On);
                 got += &feed(&mut a, &format!("{k2} "));
                 check(
-                    "Ctrl+Shift giữa câu",
+                    "Ctrl+Shift in a sentence",
                     got,
                     format!("{w1} {x} {k2} {w2} "),
                     &mut n,
                 );
             }
-            // Tạm dừng: mọi phím đi thẳng. Bật lại thì gõ được ngay
+            // Paused: every key goes straight through. After resuming, typing works at once
             1 => {
                 a.toggle(Item::Pause);
                 let mut got = feed(&mut a, &format!("{k1} "));
                 a.toggle(Item::On);
                 got += &feed(&mut a, &format!("{k2} "));
-                check("Tạm dừng rồi bật lại", got, format!("{k1} {w2} "), &mut n);
+                check("Pause, then resume", got, format!("{k1} {w2} "), &mut n);
             }
-            // Enter hoặc Tab chốt từ đang gõ, rồi gõ tiếp từ khác
+            // Enter or Tab finishes the current word, then another word is typed
             2 => {
                 let mut out: Vec<char> = feed(&mut a, &k1).chars().collect();
                 if let Some(e) = a.press(Key::Close) {
@@ -263,20 +267,25 @@ fn desktop_scenarios() {
                     out.extend(e.insert.chars());
                 }
                 let got: String = out.iter().collect::<String>() + &feed(&mut a, &format!("{k2} "));
-                check("Enter chốt từ", got, format!("{w1}{w2} "), &mut n);
+                check("Enter finishes the word", got, format!("{w1}{w2} "), &mut n);
             }
-            // đổi kiểu gõ giữa câu: Telex sang VNI hoặc ngược lại
+            // change the method in a sentence: Telex to VNI or back
             _ => {
                 let mut got = feed(&mut a, &format!("{k1} "));
                 a.toggle(if vni { Item::Telex } else { Item::Vni });
                 let k3 = keys(b2, *t2, !vni);
                 got += &feed(&mut a, &format!("{k3} "));
-                check("Đổi kiểu gõ giữa câu", got, format!("{w1} {w2} "), &mut n);
+                check(
+                    "Method changed in a sentence",
+                    got,
+                    format!("{w1} {w2} "),
+                    &mut n,
+                );
             }
         }
     }
-    println!("lớp desktop: sai {bad} trên {n}\n{}", log.join("\n"));
-    assert!(n >= 3000 && bad == 0, "lớp desktop sai {bad} trên {n}");
+    println!("desktop layer: {bad} of {n} wrong\n{}", log.join("\n"));
+    assert!(n >= 3000 && bad == 0, "desktop layer: {bad} of {n} wrong");
 }
 
 #[test]

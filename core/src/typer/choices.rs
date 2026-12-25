@@ -1,14 +1,14 @@
-//! Phím đổi từ: tìm các cách hiểu khác của một từ và đổi sang cách kế tiếp.
+//! The switch key: finds the other readings of a word and moves to the next one.
 use super::{bare, is_letter, string, Kind, Typer, Word};
 use crate::engine::{Engine, Lang, Method};
 
-/// Bỏ qua cách hiểu quá xa
+/// Skips readings that are too far away
 const MAX_MARGIN: f32 = 23.95;
 const MAX_CHOICES: usize = 8;
-/// Đúng những phím đã gõ luôn nằm trong chừng này cách đầu
+/// Exactly the typed keys are always among this many first readings
 const RAW_WITHIN: usize = 3;
 
-/// Từ đang xét nằm ở đâu: đang gõ, vừa gõ xong, hay một từ cũ mà con trỏ quay lại
+/// Where the word is: being typed, just finished, or an older word the cursor went back to
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Place {
     Current,
@@ -17,7 +17,7 @@ pub enum Place {
 }
 
 impl Typer {
-    /// Phím thô của từ mà tiếng Nhật cần xét
+    /// Raw keys of the word that Japanese needs to look at
     pub fn target_keys(&mut self) -> Option<String> {
         let (place, word) = self.take_target()?;
         let keys = word.keys();
@@ -25,7 +25,7 @@ impl Typer {
         Some(keys)
     }
 
-    /// Các cách hiểu khác của từ vừa gõ, từ hợp nhất tới ít hợp hơn, luôn có đúng những phím đã gõ
+    /// Other readings of the word just typed, best first, always including exactly the typed keys
     pub fn choices(&mut self, engine: &Engine) -> Option<(Place, Word)> {
         self.method = engine.method;
         if self.method == Method::English {
@@ -33,15 +33,15 @@ impl Typer {
         }
         let ja = std::mem::take(&mut self.ja);
         let (place, mut word) = self.take_target()?;
-        // trả từ về trước để ngữ cảnh đầy đủ, rồi mới tìm
+        // put the previous word back so that the context is complete, then search
         self.put_back(place, word.clone());
         self.fill_choices(engine, place, &mut word, ja);
         self.put_back(place, word.clone());
         Some((place, word))
     }
 
-    /// Phím sửa duy nhất: đổi cả từ sang cách hiểu kế tiếp, hết vòng thì về như cũ. Trả về từ đã
-    /// đổi
+    /// The only fixing key: changes the whole word to its next reading, and after a full cycle back to the
+    /// first. Returns the new word
     pub fn switch(&mut self, engine: &mut Engine, pick: Option<usize>) -> Option<Word> {
         if self.kind != Kind::Vilex {
             return None;
@@ -72,7 +72,7 @@ impl Typer {
         Some(word)
     }
 
-    /// Từ mà phím đổi sẽ tác động, lấy ra khỏi chỗ của nó
+    /// The word the switch key acts on, taken out of its place
     fn take_target(&mut self) -> Option<(Place, Word)> {
         let (start, end) = self.word_at_cursor();
         let (pos, text) = (self.pos, &self.text);
@@ -107,7 +107,7 @@ impl Typer {
             return;
         }
         let raw = word.keys();
-        // từ cũ thì không biết người dùng đã gõ phím nào, nên bắt đầu từ chữ không dấu
+        // for an older word the keys are unknown, so start from the text without marks
         let typed = match place {
             Place::Old => bare(&word.text()),
             _ => raw.clone(),
@@ -143,7 +143,7 @@ impl Typer {
         word.pick = 0;
     }
 
-    /// Hai từ đứng ngay trước một vị trí, đọc từ văn bản
+    /// The two words right before a position, read from the text
     fn neighbours(&self, at: usize) -> Vec<(String, Lang)> {
         let mut found = vec![];
         let mut end = at;

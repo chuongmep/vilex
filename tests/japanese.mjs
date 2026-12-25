@@ -1,5 +1,5 @@
-// Gõ tiếng Nhật xen tiếng Việt, và xem bật tiếng Nhật có làm hỏng chữ Việt hay chữ Anh không.
-// Chạy: GO_TEST=/duong/dan/van-ban-do/ node tests/japanese.mjs
+// Types Japanese mixed with Vietnamese, and checks whether turning on Japanese breaks Vietnamese or English.
+// Run: GO_TEST=/path/to/test-text/ node tests/japanese.mjs
 import fs from 'node:fs';
 import { createJapanese } from '../page/js/japanese.js';
 import { loadCore, loadWasm, readHeldOut, root, typeKeys } from './helpers/core.mjs';
@@ -20,7 +20,8 @@ const MAX_SHOWN = 12;
 const core = await loadCore({ guessMarks: true });
 const japanese = createJapanese(await loadWasm(new URL('model/nhat-loi-cu.wasm', root)));
 const dictionary = fs.readFileSync(new URL('page/nhat-tu-dien.txt', root), 'utf8');
-if (!japanese.load(Buffer.from(dictionary, 'base64'))) throw new Error('Không đọc được từ điển');
+if (!japanese.load(Buffer.from(dictionary, 'base64')))
+  throw new Error('Could not read the dictionary');
 
 const type = keys => typeKeys(core, keys, { japanese: japanese.convert }).text;
 
@@ -38,5 +39,5 @@ for (const file of ['tat_mix.dev', 'chat.dev', 'tat_en.dev']) {
     changed.push(...(type(keys.join(' ') + ' ').match(/[\u3040-\u30ff\u4e00-\u9fff]+/g) ?? []));
   }
   const shown = changed.slice(0, MAX_SHOWN).join(' ');
-  console.log(`${file} từ bị đổi nhầm sang tiếng Nhật: ${changed.length} / ${total} ${shown}`);
+  console.log(`${file} words wrongly turned into Japanese: ${changed.length} / ${total} ${shown}`);
 }

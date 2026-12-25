@@ -1,12 +1,12 @@
-// Gõ thử qua cầu nối của trang web: gõ câu, xoá lùi, chạm Shift, dời con trỏ, luật cũ, và gõ trên văn bản giữ riêng.
-// Chạy: GO_TEST=/duong/dan/van-ban-do/ node tests/typing.mjs        N=150 là số câu lấy ở mỗi tệp
+// Tries typing through the web page bridge: sentences, backspace, taps on Shift, cursor moves, classic rules, and held-out text.
+// Run: GO_TEST=/path/to/test-text/ node tests/typing.mjs        N=150 is the number of sentences per file
 import assert from 'node:assert/strict';
 import { Typer } from '../page/js/core.js';
 import { loadCore, percent, readHeldOut, typeKeys } from './helpers/core.mjs';
 
 const core = await loadCore({ guessMarks: true });
 
-// ---- câu có đáp án. Trong phím, < là xoá lùi và ^ là chạm Shift
+// ---- sentences with answers. In the keys, < is backspace and ^ is a tap on Shift
 
 const CASES = {
   vilex: [
@@ -51,11 +51,13 @@ for (const [kind, cases] of Object.entries(CASES)) {
     const { text } = typeKeys(core, keys, { kind, commands: true });
     if (text === expected) continue;
     wrong++;
-    console.log(`SAI ${kind} ${JSON.stringify(keys)}\n  cần ${expected}\n  ra  ${text}`);
+    console.log(
+      `FAILED ${kind} ${JSON.stringify(keys)}\n  expected ${expected}\n  got      ${text}`,
+    );
   }
 }
 
-// ---- dời con trỏ rồi gõ tiếp hoặc đổi từ cũ
+// ---- move the cursor, then keep typing or change an older word
 
 {
   const typer = typeKeys(core, 'thay ^^ ', { commands: false });
@@ -65,7 +67,7 @@ for (const [kind, cases] of Object.entries(CASES)) {
     typer.pressKey(key);
     steps.push(`${typer.text}|${typer.pos}`);
   }
-  console.log('gõ thêm vào giữa từ:', steps.join('  '));
+  console.log('typing inside a word:', steps.join('  '));
 }
 {
   core.reset();
@@ -73,15 +75,15 @@ for (const [kind, cases] of Object.entries(CASES)) {
   typer.setText('tôi thích bàn này', 9);
   typer.setText('tôi thích bàn này', 13);
   assert.ok(typer.choices().words.includes('bàn'));
-  console.log('các cách hiểu của từ cũ:', typer.choices().words.join(' '));
+  console.log('readings of the older word:', typer.choices().words.join(' '));
   for (let i = 0; i < 2; i++) {
     typer.switchWord();
-    console.log('  đổi:', typer.text, typer.pos);
+    console.log('  change:', typer.text, typer.pos);
   }
 }
-console.log(wrong ? `CÓ ${wrong} LỖI` : 'ĐẠT HẾT');
+console.log(wrong ? `${wrong} FAILED` : 'ALL PASSED');
 
-// ---- chỉ gõ thanh, từng phím một, trên văn bản giữ riêng. Kết quả phải khớp với bản đo bằng Rust
+// ---- tones only, key by key, on held-out text. The result must match the measurement in Rust
 
 const LINES = Number(process.env.N) || 150;
 const TONES = { '\u0301': 's', '\u0300': 'f', '\u0309': 'r', '\u0303': 'x', '\u0323': 'j' };
@@ -117,7 +119,7 @@ function measure(file) {
     typer.dispose();
   }
   const accuracy = percent(right, total, 2);
-  console.log(`${file} chỉ gõ thanh: ${accuracy}, phím lâu nhất ${slowest.toFixed(1)} ms`);
+  console.log(`${file} tones only: ${accuracy}, slowest key ${slowest.toFixed(1)} ms`);
 }
 for (const file of ['chat.dev', 'tat_mix.dev']) measure(file);
 process.exit(wrong ? 1 : 0);

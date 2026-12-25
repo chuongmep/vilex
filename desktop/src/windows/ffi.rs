@@ -1,5 +1,5 @@
-//! Các hàm, cấu trúc và hằng số của Windows mà Vilex dùng. Khai báo tay để khỏi cần thư viện ngoài.
-//! Tên hàm và hằng số giữ đúng như tài liệu của Microsoft.
+//! The Windows functions, structures and constants Vilex uses. Declared by hand to avoid external libraries.
+//! Function and constant names are the same as in Microsoft's documentation.
 
 use std::ffi::c_void;
 
@@ -8,7 +8,7 @@ pub type HookProc = unsafe extern "system" fn(i32, usize, isize) -> isize;
 pub type WndProc = unsafe extern "system" fn(Ptr, u32, usize, isize) -> isize;
 pub type EventProc = unsafe extern "system" fn(Ptr, u32, Ptr, i32, i32, u32, u32);
 
-// ---- tin nhắn của Windows
+// ---- Windows messages
 
 pub const WM_DESTROY: u32 = 0x02;
 pub const WM_MOVE: u32 = 0x03;
@@ -16,7 +16,7 @@ pub const WM_SIZE: u32 = 0x05;
 pub const WM_SETFOCUS: u32 = 0x07;
 pub const WM_CLOSE: u32 = 0x10;
 pub const WM_QUIT: u32 = 0x12;
-/// máy sắp tắt hoặc người dùng đăng xuất
+/// the computer is shutting down or the user is signing out
 pub const WM_ENDSESSION: u32 = 0x16;
 pub const WM_SETICON: u32 = 0x80;
 pub const WM_KEYDOWN: u32 = 0x100;
@@ -31,21 +31,21 @@ pub const WM_RBUTTONUP: u32 = 0x205;
 pub const WM_MBUTTONDOWN: u32 = 0x207;
 pub const WM_XBUTTONDOWN: u32 = 0x20B;
 pub const WM_IME_CONTROL: u32 = 0x283;
-/// cửa sổ sang màn hình có tỷ lệ khác
+/// the window moved to a screen with another scale
 pub const WM_DPICHANGED: u32 = 0x2E0;
 
-/// Gốc HKEY_CURRENT_USER và HKEY_LOCAL_MACHINE của registry
+/// The HKEY_CURRENT_USER and HKEY_LOCAL_MACHINE roots of the registry
 pub const HKCU: usize = 0x8000_0001u32 as i32 as usize;
 pub const HKLM: usize = 0x8000_0002u32 as i32 as usize;
 
-// ---- mã phím
+// ---- key codes
 
 pub const VK_BACK: u16 = 0x08;
 pub const VK_TAB: u16 = 0x09;
 pub const VK_RETURN: u16 = 0x0D;
 pub const VK_SHIFT: u16 = 0x10;
 pub const VK_CONTROL: u16 = 0x11;
-/// phím Alt
+/// the Alt key
 pub const VK_MENU: u16 = 0x12;
 pub const VK_CAPITAL: u16 = 0x14;
 pub const VK_LWIN: u16 = 0x5B;
@@ -57,7 +57,7 @@ pub const VK_RSHIFT: u16 = 0xA1;
 pub const VK_LCONTROL: u16 = 0xA2;
 pub const VK_RCONTROL: u16 = 0xA3;
 
-// ---- cấu trúc
+// ---- structures
 
 /// KBDLLHOOKSTRUCT
 #[repr(C)]
@@ -80,7 +80,7 @@ pub struct KeyInput {
     pub extra: usize,
 }
 
-/// INPUT của Windows. Phần đuôi cho đủ cỡ của nhánh chuột
+/// INPUT of Windows. The tail pads it to the size of the mouse variant
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Input {
@@ -102,7 +102,7 @@ pub struct LastInput {
     pub time: u32,
 }
 
-/// VARIANT của COM, cỡ 24 byte trên máy 64 bit
+/// VARIANT of COM, 24 bytes on 64-bit computers
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Variant {
@@ -178,7 +178,7 @@ pub struct Monitor {
     pub flags: u32,
 }
 
-// ---- hàm
+// ---- functions
 
 #[link(name = "user32")]
 extern "system" {
@@ -355,15 +355,15 @@ extern "system" {
     pub fn WaitForSingleObject(h: Ptr, ms: u32) -> u32;
 }
 
-// ---- tiện ích
+// ---- helpers
 
-/// Hàm thứ slot trong bảng hàm của một đối tượng COM. F phải đúng kiểu của hàm đó
+/// Function number slot in the vtable of a COM object. F must be the exact type of that function
 pub unsafe fn com_method<F: Copy>(object: Ptr, slot: usize) -> F {
     let table = *(object as *const *const usize);
     std::mem::transmute_copy(&*table.add(slot))
 }
 
-/// Chữ UTF-16 có số 0 ở cuối, dạng mà các hàm của Windows nhận
+/// UTF-16 text ending in 0, the form Windows functions take
 pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }

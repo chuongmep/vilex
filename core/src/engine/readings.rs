@@ -1,37 +1,37 @@
-//! Mọi cách tách một chuỗi phím thành chữ cái và phím dấu. "tes" có hai cách: chữ tes, hoặc te với
-//! dấu sắc.
+//! Every way to split a key sequence into letters and mark keys. "tes" has two: the letters tes, or te with
+//! a sắc tone.
 use super::{keys::is_tone_letter, params::Params, Method};
 use crate::syl::is_vowel;
 
-/// Chuỗi phím dài hơn mức này thì không từ Việt nào khớp
+/// No Vietnamese word matches a key sequence longer than this
 const MAX_KEYS: usize = 14;
-/// w đứng một mình là ư
+/// a lone w is ư
 const LONE_W: f32 = 0.7;
-/// Gạch của đ gõ muộn: dod
+/// The bar of đ typed late: dod
 const LATE_BAR: f32 = 0.4;
 
-/// Các dấu đã gõ trong một cách tách
+/// The marks typed in one split
 #[derive(Clone, Copy, Default)]
 pub(super) struct TypedMarks {
-    /// thanh 0 tới 5. None: chưa gõ phím thanh nào
+    /// tone 0 to 5. None: no tone key typed yet
     pub tone: Option<u8>,
-    /// gõ đôi a, e, o của Telex
+    /// doubled a, e, o in Telex
     pub doubled: [u8; 3],
-    /// phím 6 của VNI
+    /// key 6 in VNI
     pub hat: u8,
-    /// phím w của Telex
+    /// key w in Telex
     pub w: u8,
-    /// phím 7 của VNI
+    /// key 7 in VNI
     pub horn: u8,
-    /// phím 8 của VNI
+    /// key 8 in VNI
     pub breve: u8,
-    /// gạch của đ
+    /// the bar of đ
     pub bar: u8,
-    /// số dấu gõ bằng chữ và bằng số
+    /// number of marks typed as letters and as digits
     pub letters: u8,
     pub digits: u8,
-    /// thanh vừa bị số 0 bỏ ở kiểu VNI. Chỉ là sửa dấu khi chữ có thanh đó là một âm tiết có thật,
-    /// nếu không thì là số: win10
+    /// tone just removed by digit 0 in VNI. It is only a correction if the word with that tone is a real syllable,
+    /// otherwise it is a number: win10
     pub dropped_tone: u8,
     pub cost: f32,
 }
@@ -45,7 +45,7 @@ impl TypedMarks {
         self.doubled != [0; 3]
     }
 
-    /// Các dấu đã gõ có hợp với âm tiết này không. Trả về (dấu mũ đã gõ, dấu mũ còn thiếu)
+    /// Whether the typed marks fit this syllable. Returns (vowel marks typed, vowel marks missing)
     pub fn fit(&self, base: &[char]) -> Option<(u8, u8)> {
         let has = |c: char| base.contains(&c) as u8;
         let (a, e, o, breve, bar) = (has('â'), has('ê'), has('ô'), has('ă'), has('đ'));
@@ -56,7 +56,7 @@ impl TypedMarks {
         let extra_letter = aa > a || ee > e || (oo > o && !double_o) || self.bar > bar;
         let extra_digit = self.horn.min(1) > horn || self.breve > breve || self.hat > a + e + o;
         let extra_w = self.w > 0 && breve + horn == 0;
-        // gõ hai lần móc thì phải là ươ
+        // two horns typed must be ươ
         let lone_horn = self.w.max(self.horn) > 1 && !(has('ơ') == 1 && has('ư') == 1);
         if extra_letter || extra_digit || extra_w || lone_horn {
             return None;
@@ -69,13 +69,13 @@ impl TypedMarks {
     }
 }
 
-/// Một cách tách: chữ cái giữ lại, và các dấu
+/// One split: the letters kept, and the marks
 pub(super) struct Reading {
     pub letters: Vec<char>,
     pub marks: TypedMarks,
 }
 
-/// Tìm theo chiều sâu: mỗi phím hoặc là chữ cái, hoặc là dấu
+/// Depth-first search: each key is either a letter or a mark
 struct Search<'a> {
     params: &'a Params,
     method: Method,
@@ -84,7 +84,7 @@ struct Search<'a> {
 }
 
 impl Search<'_> {
-    /// last_mark: phím ngay trước là phím dấu nào, None nếu nó là chữ cái
+    /// last_mark: which mark key came right before, None if it was a letter
     fn visit(&mut self, i: usize, r: &mut Reading, last_mark: Option<char>) {
         let Some(&key) = self.keys.get(i) else {
             self.found.push(Reading {
@@ -105,9 +105,9 @@ impl Search<'_> {
         }
     }
 
-    /// Hiểu phím thứ i là một dấu. false: phím này không thể là dấu ở đây.
-    /// Chi phí đã cộng thì vẫn giữ kể cả khi trả về false, vì các tham số được chỉnh theo cách tính
-    /// này
+    /// Reads key i as a mark. false: this key cannot be a mark here.
+    /// Costs already added stay even when it returns false, because the parameters were tuned with this
+    /// calculation
     fn apply(&self, i: usize, r: &mut Reading, last_mark: Option<char>) -> bool {
         let key = self.keys[i];
         match key {
@@ -137,7 +137,7 @@ impl Search<'_> {
         if marks.tone.is_some() && (!has_vowel || last_mark == Some(key)) {
             return false;
         }
-        // z chỉ để bỏ dấu đã gõ. Chưa có dấu thì nó là chữ z: Faz, Tuzla
+        // z only removes a typed mark. Without one it is the letter z: Faz, Tuzla
         if key == 'z' && marks.tone.is_none() {
             return false;
         }
@@ -201,10 +201,10 @@ impl Search<'_> {
         true
     }
 
-    /// Gõ số thanh ngay sau một số thanh khác là cách đổi dấu của VNI:
-    /// vi2 rồi 1 ra ví, ma2 rồi 3 ra mả, ma2 rồi 0 ra ma.
-    /// Ở kiểu Mix, số 0 sau số thanh là số thật (win10, ba10),
-    /// còn chữ chỉ có một nguyên âm thì vẫn bị phạt vì hay là mã: u23
+    /// Typing a tone digit right after another is how VNI changes the tone:
+    /// vi2 then 1 gives ví, ma2 then 3 gives mả, ma2 then 0 gives ma.
+    /// In Mix, a 0 after a tone digit is a real number (win10, ba10),
+    /// and words with a single vowel still get a penalty because they are often codes: u23
     fn tone_digit(&self, key: char, r: &mut Reading, last_mark: Option<char>) -> bool {
         let tone = key as u8 - b'0';
         let vni = self.method == Method::Vni;
@@ -227,7 +227,7 @@ impl Search<'_> {
         true
     }
 
-    /// 6 là mũ, 7 là móc, 8 là trăng, 9 là gạch của đ
+    /// 6 is the circumflex, 7 the horn, 8 the breve, 9 the bar of đ
     fn shape_digit(key: char, r: &mut Reading) -> bool {
         let has_vowel = r.letters.iter().any(|c| is_vowel(*c));
         let starts_with_d = r.letters.first() == Some(&'d');
@@ -255,8 +255,8 @@ impl Search<'_> {
     }
 }
 
-/// w đứng một mình là ư: dw, tw, nhwng. Trả về chỗ cần thêm chữ u.
-/// Bỏ qua phím thanh ở giữa: huxw là hữ, w ở đây là móc của u
+/// a lone w is ư: dw, tw, nhwng. Returns where to add the letter u.
+/// Skips a tone key in between: huxw is hữ, here w is the horn of u
 fn lone_w(keys: &[char]) -> Option<usize> {
     let at = keys.iter().position(|c| *c == 'w')?;
     let is_tone_key = |c: char| is_tone_letter(c) || matches!(c, 'z' | '0'..='5');

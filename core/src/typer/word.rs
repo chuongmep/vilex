@@ -1,14 +1,14 @@
-//! Một từ trong lớp gõ, và các hàm nhỏ xét ký tự.
+//! A word in the typing layer, and small functions that check characters.
 use crate::engine::Lang;
 use crate::syl::{is_vowel, plain, TONED};
 
-/// Từ đứng ngay sau dấu chấm: là mã hay chữ Việt thì phải nhìn phím mới biết
+/// A word right after a period: only the keys can tell whether it is code or Vietnamese
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum AfterDot {
     No,
-    /// trước dấu chấm không có gì chắc chắn: xong.rồi, foo.bar
+    /// nothing certain before the period: xong.rồi, foo.bar
     Maybe,
-    /// trước dấu chấm là số mục, chữ viết tắt hay chữ có dấu: 2.1. TP. học.
+    /// before the period is a list number, an abbreviation or marked text: 2.1. TP. học.
     Likely,
 }
 
@@ -16,32 +16,32 @@ pub(super) enum AfterDot {
 pub(super) struct BeforeDot {
     pub raw: String,
     pub text: String,
-    /// đang hiện phím thô
+    /// showing raw keys
     pub shows_raw: bool,
 }
 
 #[derive(Clone, Debug)]
 pub struct Word {
     pub start: usize,
-    /// phím thô trước con trỏ và sau con trỏ
+    /// raw keys before and after the cursor
     pub raw: String,
     pub rest: String,
     pub out: Vec<char>,
-    /// chữ sẽ ra khi hết từ
+    /// the text once the word ends
     pub guess: String,
     pub lang: Lang,
-    /// địa chỉ, đường dẫn, mã: để nguyên phím
+    /// address, path, code: keep the raw keys
     pub code: bool,
     pub(super) after_dot: AfterDot,
-    /// từ dính liền trước dấu chấm. Từ này là mã thì từ đó cũng về phím thô
+    /// the word attached before the period. If this word is code, that one goes back to raw keys too
     pub(super) before_dot: Option<BeforeDot>,
-    /// raw suy ra từ chữ đã có dấu, phím thanh nằm cuối: chữ gõ thêm phải đứng trước phím đó
+    /// raw comes from marked text, with the tone key last: more letters must go before that key
     pub(super) toned: bool,
-    /// người gõ đã tự chọn, máy không sửa nữa
+    /// the typist chose this, the machine no longer changes it
     pub locked: bool,
-    /// chỉ cách từ kế tiếp đúng một dấu cách, nên còn sửa lùi được
+    /// exactly one space from the next word, so it can still be revised
     pub joined: bool,
-    /// vừa xoá lùi và chưa gõ thêm phím nào: hết từ thì giữ đúng chữ đang thấy, như đầ, trướ
+    /// just after a backspace with nothing typed since: when the word ends keep the text shown, such as đầ, trướ
     pub(super) kept: bool,
     pub choices: Vec<String>,
     pub(super) pick: usize,
@@ -74,7 +74,7 @@ impl Word {
         self.start + self.out.len()
     }
 
-    /// Chỗ đầu tiên còn có thể sửa vì từ này, tính cả từ trước dấu chấm
+    /// The first place that can still change because of this word, including the word before the period
     pub(super) fn first(&self) -> usize {
         match &self.before_dot {
             Some(BeforeDot { raw, text, .. }) => {
@@ -93,10 +93,10 @@ impl Word {
         string(&self.out)
     }
 
-    /// Thêm một phím vào chỗ con trỏ
+    /// Adds a key at the cursor
     pub(super) fn push_key(&mut self, key: char) {
         let tone_key = matches!(key.to_ascii_lowercase(), 's' | 'f' | 'r' | 'x' | 'j' | 'z');
-        // mã rồi gõ i phải ra mãi, không phải maxi. Sau dấu nháy đóng thì không còn là chữ đó nữa
+        // mã followed by i must give mãi, not maxi. After a closing quote it is no longer that word
         if self.toned && !self.raw.ends_with('\'') && !self.code && key.is_alphabetic() && !tone_key
         {
             let tone = self.raw.pop();
@@ -133,7 +133,7 @@ pub(super) fn has_tone(text: &str) -> bool {
     })
 }
 
-/// Bỏ hết dấu: "Đường" thành "Duong"
+/// Removes all marks: "Đường" becomes "Duong"
 pub(super) fn bare(text: &str) -> String {
     text.chars()
         .filter(|c| !is_combining(*c))
@@ -150,7 +150,7 @@ pub(super) fn bare(text: &str) -> String {
         .collect()
 }
 
-/// Đoạn liền trước cho biết đang gõ địa chỉ, đường dẫn hay mã
+/// The text right before shows that an address, a path or code is being typed
 pub(super) fn looks_like_code(run: &[char]) -> bool {
     let Some(&end) = run.last() else {
         return false;
@@ -165,8 +165,8 @@ pub(super) fn looks_like_code(run: &[char]) -> bool {
         || (end == '/' && (run[0] == '/' || path_ahead))
 }
 
-/// Đoạn liền trước chỉ giống mã vì kết thúc bằng dấu chấm thì xét thêm phím của từ sau.
-/// Địa chỉ, đường dẫn, và www thì luôn là mã
+/// If the text before only looks like code because it ends with a period, check the keys of the next word too.
+/// Addresses, paths and www are always code
 pub(super) fn after_dot(run: &[char]) -> AfterDot {
     let Some((&'.', before)) = run.split_last() else {
         return AfterDot::No;
@@ -184,14 +184,14 @@ pub(super) fn after_dot(run: &[char]) -> AfterDot {
     }
 }
 
-/// Số mục hoặc chữ viết tắt không có nguyên âm: 1, TP, Q, ThS
+/// List numbers or abbreviations without vowels: 1, TP, Q, ThS
 fn is_heading(part: &[char]) -> bool {
     let short = part.len() <= 4 && part[0].is_uppercase();
     let consonant = |c: &char| c.is_alphabetic() && !is_vowel(c.to_ascii_lowercase());
     part.iter().all(char::is_ascii_digit) || (short && part.iter().all(consonant))
 }
 
-/// Tên miền rồi tới đường dẫn: x.vn/bai-viet
+/// A domain followed by a path: x.vn/bai-viet
 fn is_host_with_path(run: &[char]) -> bool {
     let Some(dot) = run.iter().position(|c| *c == '.') else {
         return false;
