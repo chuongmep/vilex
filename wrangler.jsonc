@@ -2,5 +2,7 @@
   // Trang gõ thử, chỉ có tệp tĩnh. Deploy: npx wrangler deploy
   "name": "vilex",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./page" }
+  "assets": { "directory": "./page" },
+  // Cloudflare cần khối này để build bản xem thử cho mỗi nhánh
+  "previews": {}
 }

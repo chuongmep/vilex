@@ -41,12 +41,15 @@ impl Model {
         Some(Model { words, by_plain, foreign, ids, p1: s[2], t2: tab(s[3], s[4]), t3: tab(s[5], s[6]), en, tri: s[9] })
     }
     pub fn uni(&self, w: u16) -> f32 { self.p1[w as usize] as f32 / 12.0 }
+    fn own(&self, x: u16) -> f32 { if x == S { START } else { self.uni(x) } }
+    fn pair(&self, v: u16, w: u16) -> Option<f32> { self.t2.get(1 << 60 | (v as u64) << 16 | w as u64).filter(|c| *c > self.uni(w) - self.own(v) - SLACK) }
+    /// Hai từ này có hay đứng cạnh nhau trong văn bản tiếng Việt không
+    pub fn linked(&self, v: u16, w: u16) -> bool { v != NO && self.pair(v, w).is_some() }
     pub fn lm(&self, u: u16, v: u16, w: u16, a: (f32, f32)) -> f32 {
         if v == NO { return self.uni(w); }
         // Bảng chỉ giữ 16 bit của khoá nên cứ khoảng 1.000 lần tra có một lần trùng giả. Một cụm không thể gặp nhiều hơn chính từ w,
         // tức p(w|v) <= p(w)/p(v). Điểm nào tốt hơn mức đó là trùng giả, bỏ qua
-        let own = |x: u16| if x == S { START } else { self.uni(x) };
-        let two = self.t2.get(1 << 60 | (v as u64) << 16 | w as u64).filter(|c| *c > self.uni(w) - own(v) - SLACK);
+        let own = |x: u16| self.own(x); let two = self.pair(v, w);
         if u != NO { if let Some(c) = self.t3.get(2 << 60 | (u as u64) << 32 | (v as u64) << 16 | w as u64) {
             // cũng vậy: cụm ba từ không thể gặp nhiều hơn cụm hai từ nằm trong nó
             let pair = self.t2.get(1 << 60 | (u as u64) << 16 | v as u64).unwrap_or(self.uni(v) + a.0);

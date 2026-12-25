@@ -21,8 +21,9 @@ const telex = w => loi.keys(w);
 const LA = ['😀', '👍🏽', '👨‍👩‍👧', '中文', '日本', '𝓧', '𝄞', '→', '©', '€', 'ñ', 'Ω', '한국', '🇻🇳'];
 // chữ cái của thứ tiếng khác dính liền thì thành một từ với chữ Việt: ban5日本 có hai cách hiểu, đếm riêng
 const LETTER = /\p{L}/u;
-// max hay mã, chỉ từ bên cạnh mới phân biệt được (xem core/tests/typing.rs)
-const TWIN = new Set(['max']);
+// max hay mã, own hay ơn: chỉ từ bên cạnh mới phân biệt được, mà ở đây từ bên cạnh lấy ngẫu nhiên nên "đã ơn" cũng có thể là "đã own"
+// (xem HINTS ở core/src/engine.rs và english_words_inside_vietnamese ở core/tests/typing.rs)
+const TWIN = new Set(['max', 'air', 'best', 'bots', 'docs', 'last', 'low', 'mix', 'ops', 'own', 'row', 'see', 'six', 'trust']);
 const VAGUE = '(Nhập nhằng, không tính)';
 
 let seed = 6000; const next = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };

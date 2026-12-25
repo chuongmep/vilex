@@ -82,6 +82,14 @@ desktop/src/app.rs có thêm 3.000 ca ở lớp desktop: Ctrl+Shift giữa câu,
 
 core/tests/typing.rs có 81 ca khó, hiện đúng 76. Năm ca còn sai được ghi tên trong bài kiểm tra, không che. Dùng cargo test thường, vì cargo test --release lỗi liên kết khi bật LTO cùng cdylib.
 
+Từ Anh nằm giữa câu tiếng Việt mà trùng phím với chữ Việt, như docs và dóc, được xử lý trong engine.rs theo ba cách:
+
+- Nhóm bound trong bảng HINTS, gồm air, best, bots, docs, last, low, mix, ops, own, row, see, six, trust. Chữ Việt trùng phím với chúng hầu như chỉ đi với vài từ quen, như ơn trong cảm ơn. Đứng cạnh từ quen thì ra chữ Việt, đứng cạnh từ lạ thì giữ từ Anh. Từ quen lấy từ bảng cặp của mô hình và từ danh sách tự soạn. Muốn thêm một từ thì thêm một dòng vào bảng này.
+- Âm tiết rất hiếm, như pút của puts, cũng phải đứng cạnh từ quen mới được chọn.
+- Từ Anh phải gõ đè thanh mới ra chữ Việt, như cars ra cá, thì nghiêng về từ Anh.
+
+Chữ Việt đứng tự do được, như mã, cả, tô, cát, hải, thì vẫn ưu tiên chữ Việt. Vì vậy max, car, too, cats, hair giữa câu tiếng Việt vẫn cần chạm Shift.
+
 Văn bản để đo và để huấn luyện không nằm trong repo vì giấy phép riêng của từng nguồn.
 
 ## Chạy lại thí nghiệm của bài nghiên cứu
