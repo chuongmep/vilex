@@ -892,3 +892,17 @@ fn changed_vowel_marks() {
         ("aww www", "aww www"),
     ]);
 }
+
+/// Place names, slang and loanwords outside the standard syllables
+#[test]
+fn unusual_names() {
+    check_words(&[
+        ("Kpawng DDrawk DDawk", "Kpăng Đrăk Đăk"),
+        ("DDawks Lawks", "Đắk Lắk"),
+        ("dzungx dzooj", "dzũng dzộ"),
+        ("ddi mootoo OOTOO", "đi môtô ÔTÔ"),
+        ("5 kiloogam rooboots", "5 kilôgam rôbốt"),
+        ("o6to6", "ôtô"),
+        ("look hawk photo auto", "look hawk photo auto"),
+    ]);
+}

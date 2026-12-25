@@ -138,13 +138,13 @@ names and loanwords | T | Hoongf Koong | Hồng Kông | gonhanh#393 | closed
 names and loanwords | T | Bawcs Kanj | Bắc Kạn | gonhanh#393 | closed
 names and loanwords | T | croong | crông | ngosen#96 | closed
 names and loanwords | T | Kroong | Krông | bamboo-core#6 | closed
-names and loanwords | T | Kpawng | Kpăng | ngosen#96 | closed | fails
-names and loanwords | T | DDrawk | Đrăk | ngosen#96 | closed | fails
-names and loanwords | T | kiloogam | kilôgam | ngosen#96 | closed | fails
+names and loanwords | T | Kpawng | Kpăng | ngosen#96 | closed
+names and loanwords | T | DDrawk | Đrăk | ngosen#96 | closed
+names and loanwords | T | kiloogam | kilôgam | ngosen#96 | closed
 names and loanwords | T | Kaf Tum | Kà Tum | VKey#75 | closed
-names and loanwords | V | mo6to6 | môtô | ngosen#1379 | not planned | fails
-names and loanwords | V | o6to6 | ôtô | ngosen#1379 | not planned | fails
-names and loanwords | T | ootoo | ôtô | ngosen#1379 | not planned | fails
+names and loanwords | V | mo6to6 | môtô | ngosen#1379 | not planned
+names and loanwords | V | o6to6 | ôtô | ngosen#1379 | not planned
+names and loanwords | T | ootoo | ôtô | ngosen#1379 | not planned
 
 # Informal spelling
 teencode | T | zaj | zạ | gonhanh#393 | closed
@@ -152,7 +152,7 @@ teencode | T | zaf | zà | VietTelex#214 | closed
 teencode | T | zoif | zòi | gonhanh#393 | closed
 teencode | T | zowx | zỡ | gonhanh#393 | closed
 teencode | T | zaayj | zậy | OpenKey#327 | open
-teencode | T | dzungx | dzũng | Funput#796 | closed | fails
+teencode | T | dzungx | dzũng | Funput#796 | closed
 teencode | V | za5 zo6 zoi2 zo7n4 | zạ zô zòi zỡn | gonhanh#393 | closed
 teencode | V | ko6ng ku7ng ka8ng | kông kưng kăng | gonhanh#393 | closed
 teencode | T | ddeso | đéo | gonhanh#48 | closed

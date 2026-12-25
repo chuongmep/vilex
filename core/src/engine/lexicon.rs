@@ -167,6 +167,19 @@ pub(super) const LOAN_WORDS: &str = " app asap bar bias boom boost boot boots bo
     taxi team test text theme themes there these tips toast tool top topic tour toxic trap \
     trend trip type update user vest video view virus visa vs wax web week wow zoom ";
 
+/// Loanwords of several syllables written as one word. To add one, add it here with its marks
+pub(super) const JOINED_WORDS: [&str; 9] = [
+    "ôtô",
+    "môtô",
+    "kilôgam",
+    "kilômét",
+    "rôbốt",
+    "ôxi",
+    "ôxy",
+    "ximăng",
+    "vôlăng",
+];
+
 pub(super) fn find_hint(raw: &str) -> Option<&'static Hint> {
     HINTS.iter().find(|h| h.raw.eq_ignore_ascii_case(raw))
 }

@@ -87,7 +87,7 @@ fn is_iphone(low: &str) -> bool {
 }
 
 /// Capitalizes the output the way the user typed it
-fn match_case(raw: &str, text: String) -> String {
+pub(super) fn match_case(raw: &str, text: String) -> String {
     let letters: Vec<char> = raw.chars().filter(|c| c.is_alphabetic()).collect();
     let all_caps = letters.len() > 1 && letters.iter().all(|c| c.is_uppercase());
     if all_caps && text.chars().count() > 1 {
@@ -470,7 +470,7 @@ impl Engine {
             let oo_cost = if literal_oo { 2.0 * LITERAL_OO } else { 0.0 };
             let rare_cost = if level == 2 {
                 VALID_SYLLABLE
-            } else if marks.tone.is_some() && marks.count() > 1 {
+            } else if (marks.tone.is_some() || marks.bar > 0) && marks.count() > 1 {
                 FULLY_MARKED_RARE
             } else {
                 self.params.rare_syllable

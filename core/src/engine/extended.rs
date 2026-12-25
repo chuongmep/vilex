@@ -1,7 +1,9 @@
-//! Words made of a marked syllable and something after it, which no syllable list can hold: vàooo.
+//! Words that no syllable list can hold: a marked syllable with something after it (vàooo, KiênTV),
+//! abbreviations (ĐL) and loanwords written as one word (ôtô).
 use super::{
-    analyze::Keys,
-    lexicon::{listed, ENGLISH_INITIALS},
+    analyze::{match_case, Keys},
+    keys::to_keys,
+    lexicon::{listed, ENGLISH_INITIALS, JOINED_WORDS},
     params::*,
     readings::readings,
     Candidate, Engine, Evidence, Lang, Method,
@@ -61,6 +63,7 @@ impl Engine {
             self.add_cancelled_far_mark(keys, found);
         }
         self.add_stray_letter(keys, found);
+        self.add_joined_word(keys, found);
     }
 
     /// The last vowel pressed twice to cancel the mark it put on an earlier vowel: toto shows tôt, one
@@ -101,6 +104,33 @@ impl Engine {
         self.add_with_tail(head, tail, STRAY_LETTER, &mut stray);
         stray.retain(|c| c.marks.mark_keys() >= 3);
         found.append(&mut stray);
+    }
+
+    /// ootoo gives ôtô, mo6to6 gives môtô
+    fn add_joined_word(&self, keys: &Keys, found: &mut Vec<Candidate>) {
+        for vni in [false, true] {
+            if (vni && self.method == Method::Telex) || (!vni && self.method == Method::Vni) {
+                continue;
+            }
+            let Some(word) = JOINED_WORDS.iter().find(|w| to_keys(w, vni) == keys.low) else {
+                continue;
+            };
+            found.push(Candidate {
+                lang: Lang::Vi,
+                id: UNKNOWN,
+                text: match_case(&keys.raw, word.to_string()),
+                cost: JOINED_WORD,
+                marks: Evidence {
+                    letters: !vni as u8,
+                    digits: vni as u8,
+                    ..one_mark()
+                },
+            });
+            if vni {
+                // the digits are marks, so this is not a code
+                found[0].cost = found[0].cost.max(13.0);
+            }
+        }
     }
 
     /// Initials in capitals keep đ and ư: DDL gives ĐL, SDDT gives SĐT, UWBND gives ƯBND.
