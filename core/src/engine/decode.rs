@@ -1,6 +1,7 @@
 //! Chọn cách hiểu hợp nhất cho một cụm từ: tìm theo chùm, chấm từng cách theo hai từ đứng trước,
 //! thói quen gõ và khả năng đang viết tiếng Anh.
 use super::{
+    keys::split_quotes,
     lexicon::{find_hint, listed, Hint},
     next_english_run,
     params::*,
@@ -72,7 +73,11 @@ impl Engine {
         if words.is_empty() {
             return vec![];
         }
-        let slots = self.slots(words, locked, before);
+        // dấu nháy ở hai đầu từ là dấu câu: đoán phần chữ, xong rồi gắn lại
+        let quoted: Vec<_> = words.iter().map(|word| split_quotes(word)).collect();
+        let words: Vec<&str> = quoted.iter().map(|q| q.1).collect();
+        let locked: Vec<&str> = locked.iter().map(|text| split_quotes(text).1).collect();
+        let slots = self.slots(&words, &locked, before);
         let mut search = Search {
             best: f32::MAX,
             path: vec![0; slots.len()],
@@ -85,7 +90,15 @@ impl Engine {
             self.search_style(style, &slots, before, &mut search);
         }
         (0..words.len())
-            .map(|i| self.token(words[i], &slots[i].candidates, i, &search))
+            .map(|i| {
+                let (open, word, close) = quoted[i];
+                let token = self.token(word, &slots[i].candidates, i, &search);
+                if open.is_empty() && close.is_empty() {
+                    token
+                } else {
+                    token.in_quotes(open, close)
+                }
+            })
             .collect()
     }
 

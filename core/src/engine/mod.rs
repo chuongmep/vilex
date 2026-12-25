@@ -14,6 +14,7 @@ mod readings;
 
 pub(crate) use analyze::capitalize;
 pub(crate) use keys::mark_key;
+use keys::split_quotes;
 pub use keys::to_keys;
 pub use params::Params;
 
@@ -113,6 +114,15 @@ impl Token {
             marks: Evidence::default(),
         }
     }
+
+    /// Gắn lại dấu nháy ở hai đầu
+    fn in_quotes(mut self, open: &str, close: &str) -> Token {
+        let alts = self.alts.iter_mut().map(|a| &mut a.0);
+        for text in alts.chain([&mut self.raw, &mut self.text]) {
+            *text = format!("{open}{text}{close}");
+        }
+        self
+    }
 }
 
 /// Những gì đứng trước từ đang đoán
@@ -183,7 +193,7 @@ impl Engine {
     }
 
     pub fn is_loan(&self, raw: &str) -> bool {
-        listed(LOAN_WORDS, raw)
+        listed(LOAN_WORDS, split_quotes(raw).1)
     }
 
     /// Từ Anh hay gặp, hoặc cả hai thứ tiếng: xem SHARED_WORD, BASIC_ENGLISH và COMMON_ENGLISH
@@ -219,11 +229,12 @@ impl Engine {
                 ..before
             };
         }
-        let low = token.text.to_lowercase();
-        let id = self.model.word_id(&token.text);
+        let text = split_quotes(&token.text).1;
+        let low = text.to_lowercase();
+        let id = self.model.word_id(text);
         let unmarked_name =
             id != UNKNOWN && self.foreign_name(&low) == Some(id) && token.marks.typed() == 0;
-        let still_english = before.lang == Lang::En && self.is_shared(&token.text);
+        let still_english = before.lang == Lang::En && self.is_shared(text);
         let lang = if unmarked_name || still_english {
             Lang::En
         } else {
@@ -235,7 +246,7 @@ impl Engine {
         } else {
             id
         };
-        let basic = self.is_basic(&token.text);
+        let basic = self.is_basic(text);
         Context {
             before_last: before.last,
             last,
@@ -247,7 +258,7 @@ impl Engine {
     /// Sau từ này còn đang viết tiếng Anh không: 0 là không, càng lớn càng chắc.
     /// Dùng để nhớ qua dấu câu
     pub fn english_streak(&self, streak: u8, text: &str, lang: Lang) -> u8 {
-        let low = text.to_lowercase();
+        let low = split_quotes(text).1.to_lowercase();
         let common = self.is_english(&low, COMMON_ENGLISH);
         if lang == Lang::Neutral {
             streak
@@ -290,10 +301,11 @@ impl Engine {
 
     /// Người dùng vừa đổi một từ: nhớ ngay, đổi lại thì quên
     pub fn fix(&mut self, raw: &str, text: &str) {
-        let raw = raw.to_lowercase();
+        let raw = split_quotes(raw).1.to_lowercase();
+        let text = split_quotes(text).1.to_lowercase();
         self.fixed.retain(|f| f.0 != raw);
         let bonus = self.params.fixed_bonus;
-        self.fixed.push((raw, text.to_lowercase(), bonus));
+        self.fixed.push((raw, text, bonus));
         if self.fixed.len() > MAX_FIXED {
             self.fixed.remove(0);
         }

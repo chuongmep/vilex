@@ -53,6 +53,51 @@ fn everyday_typing() {
     }
 }
 
+/// Dấu nháy đơn ở hai đầu từ là dấu câu, giữa hai chữ cái thì thuộc về từ
+#[test]
+fn single_quotes() {
+    for guess in [false, true] {
+        for (keys, want) in [
+            ("'vieetj' ", "'việt' "),
+            ("'vieetj ", "'việt "),
+            ("vieetj' ", "việt' "),
+            ("'vieetj', ", "'việt', "),
+            ("'xin chaof' ", "'xin chào' "),
+            ("'Vieetj Nam' ", "'Việt Nam' "),
+            ("'VIEETJ' ", "'VIỆT' "),
+            ("'vie65t' ", "'việt' "),
+            ("''vieetj'' ", "''việt'' "),
+            ("don't ", "don't "),
+            ("it's ", "it's "),
+            ("I'm ", "I'm "),
+            ("rock'n'roll ", "rock'n'roll "),
+            ("d'Ivoire ", "d'Ivoire "),
+            ("'don't' ", "'don't' "),
+            ("the boss' car is ", "the boss' car is "),
+            ("' '' '5' ", "' '' '5' "),
+            // từ bên cạnh vẫn giúp chọn chữ
+            ("quets 'max' ", "quét 'mã' "),
+            ("this 'ddieemr' ", "thí 'điểm' "),
+            // xoá lùi rồi gõ tiếp
+            ("'vieetj'< ", "'việt "),
+            ("'vieetj'<' ", "'việt' "),
+            ("'vieetj' <' ", "'việt'' "),
+            ("'vieetj'<<c' ", "'việc' "),
+            ("don'<t ", "dont "),
+            ("don't<<'t ", "don't "),
+            // đổi từ
+            ("'vieetj'^ ", "'vieetj' "),
+            ("'vieetj' ^", "'vieetj' "),
+            ("'ma4' ", "'mã' "),
+        ] {
+            let mut e = plain();
+            e.guess = guess;
+            let got = simulate(&mut e, Kind::Vilex, keys);
+            assert_eq!(got, want, "gõ {keys:?}, đoán dấu {guess}");
+        }
+    }
+}
+
 /// Mặc định: chỉ ra những dấu đã gõ, không đoán thêm
 #[test]
 fn only_typed_marks_by_default() {
@@ -243,6 +288,8 @@ fn cursor_inside_text() {
 fn edits_rebuild_the_same_text() {
     let mut e = engine();
     for keys in [
+        "'xin chaof' don't 'Vieetj'< Nam'",
+        "'vieetj'^ rock'n'roll 'ddos'<<<' anh ",
         "hom nay troi mua. ddi hocj, rooif veef  nhes",
         "a@test.com https://x.vn/tesst xong",
         "chaof^ banj ^^ nha ",
