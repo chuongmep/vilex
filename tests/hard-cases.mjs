@@ -1,11 +1,11 @@
-// Các ca cố ý làm khó: tên riêng, mã, từ Anh trùng chữ Việt, tiếng lóng, vần hiếm, bỏ dấu muộn.
-// Lần chạy đầu đúng 64 trên 81: 7 ca do viết sai mong muốn (đã sửa ở đây), 4 lỗi thật đã sửa trong lõi, còn lại để nguyên.
-// Chạy: bun tests/hard-cases.mjs. Bài này chỉ in kết quả để xem, không báo lỗi.
+// Cases made hard on purpose: names, code, English that matches Vietnamese, slang, rare rhymes, late marks.
+// The first run got 64 of 81: 7 cases had a wrong expected text (fixed here), 4 real bugs were fixed in the core, the rest was left.
+// Run: bun tests/hard-cases.mjs. It only prints results to look at, reports no failures.
 import { loadCore, typeKeys } from './helpers/core.mjs';
 
-// mỗi ca là [phím gõ, chữ mong muốn]. Chỉ ghi một chuỗi khi phím nào ra đúng chữ đó
+// each case is [keys, expected text]. A single string means that the keys give exactly that text
 const GROUPS = {
-  'Tên riêng, địa danh': [
+  'Names and places': [
     ['DDawks Lawks', 'Đắk Lắk'],
     ['Krông Buks', 'Krông Búk'],
     ['Bawcs Kanj', 'Bắc Kạn'],
@@ -19,7 +19,7 @@ const GROUPS = {
     'Taylor Swift',
     ['anh Tuaans', 'anh Tuấn'],
   ],
-  'Mã, đường dẫn, số': [
+  'Code, paths, numbers': [
     'useEffect',
     'git push origin main',
     'npm run dev',
@@ -39,7 +39,7 @@ const GROUPS = {
     'return res.json(err)',
     'class Foo extends Bar',
   ],
-  'Anh trùng âm tiết Việt': [
+  'English that matches Vietnamese': [
     ['mix ddoof', 'mix đồ'],
     ['box nayf', 'box này'],
     ['sex vaf cos', 'sẽ và có'],
@@ -57,7 +57,7 @@ const GROUPS = {
     'her booster',
     'as you wish',
   ],
-  'Tiếng lóng, viết tắt': [
+  'Slang, abbreviations': [
     'ko dc',
     'vkl',
     ['zaayj har', 'zậy hả'],
@@ -69,7 +69,7 @@ const GROUPS = {
     'hihi haha',
     'okie nha',
   ],
-  'Vần hiếm': [
+  'Rare rhymes': [
     ['loongf ngwcj', 'lồng ngực'],
     ['xooong nooif', 'xoong nồi'],
     ['huow tay', 'huơ tay'],
@@ -83,7 +83,7 @@ const GROUPS = {
     ['quoocs', 'quốc'],
     ['gioongs', 'giống'],
   ],
-  'Gõ chồng phím, bỏ dấu muộn': [
+  'Overlapping keys, late marks': [
     ['vieejt', 'việt'],
     ['vietje', 'việt'],
     ['vietej', 'việt'],
@@ -110,11 +110,11 @@ for (const [name, cases] of Object.entries(GROUPS)) {
     const [keys, expected] = Array.isArray(item) ? item : [item, item];
     const result = typeKeys(core, keys + ' ').text.trim();
     if (result === expected) right++;
-    else wrong.push(`${name}: ${keys} -> ${result} (muốn ${expected})`);
+    else wrong.push(`${name}: ${keys} -> ${result} (expected ${expected})`);
   }
   console.log(name, `${right}/${cases.length}`);
   total += cases.length;
   passed += right;
 }
-console.log('tổng', `${passed}/${total}`);
+console.log('total', `${passed}/${total}`);
 console.log(wrong.join('\n'));

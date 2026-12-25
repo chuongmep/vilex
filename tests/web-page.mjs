@@ -1,11 +1,11 @@
-// Chạy trang gõ thử trong jsdom: nạp, gõ, đổi, xoá, bàn phím trên trang, tiếng Nhật, tự đo, đổi thứ tiếng.
-// Chạy: bun install, rồi bun tests/web-page.mjs. Thêm COARSE=1 để giả làm điện thoại.
+// Runs the demo page in jsdom: loading, typing, changing, deleting, on-screen keyboard, Japanese, self-test, switching language.
+// Run: bun install, then bun tests/web-page.mjs. Add COARSE=1 to act as a phone.
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { openPage } from './helpers/page.mjs';
 
 const phone = Boolean(process.env.COARSE);
-const { window, errors } = await openPage({ coarsePointer: phone });
+const { window, errors } = await openPage({ coarsePointer: phone, search: '?lang=vi' });
 const { document } = window;
 const byId = id => document.getElementById(id);
 const box = byId('typing-box');
@@ -15,16 +15,16 @@ const waitFor = async (condition, what) => {
     if (condition()) return;
     await sleep(100);
   }
-  assert.fail(`Chờ quá lâu: ${what}`);
+  assert.fail(`Waited too long: ${what}`);
 };
 const check = (name, actual, expected) => {
   assert.deepEqual(actual, expected, name);
   console.log(
-    `đạt  ${name}: ${typeof actual === 'string' ? actual.trim() : JSON.stringify(actual)}`,
+    `ok  ${name}: ${typeof actual === 'string' ? actual.trim() : JSON.stringify(actual)}`,
   );
 };
 
-// ---- thao tác của người dùng
+// ---- user actions
 
 const input = (target, inputType, data) =>
   target.dispatchEvent(
@@ -51,99 +51,208 @@ const tapKey = key => {
 };
 const clear = () => byId('clear').click();
 
-// ---- khung gõ
+// ---- typing box
 
-await waitFor(() => !box.readOnly, 'nạp bộ gõ');
-check('câu chào', box.value, 'Tôi vừa push code lên server, hôm nay mình có meeting với team ');
+await waitFor(() => !box.readOnly, 'the keyboard to load');
+check('greeting', box.value, 'Tôi vừa push code lên server, hôm nay mình có meeting với team ');
 check(
-  'câu chào theo Telex cũ',
+  'greeting in classic Telex',
   byId('classic-result').textContent,
   'Tôi vừa púh code lên sêvr, hôm nay mình có mêting với team ',
 );
 
 clear();
 type(box, 'bij tes ');
-check('câu mẫu không để lại thói quen', box.value, 'bị té ');
+check('examples leave no habits behind', box.value, 'bị té ');
 
 clear();
 type(box, 'mix ddoof uoongs, sex ');
-check('gõ câu trộn', box.value, 'mix đồ uống, sẽ ');
-check('gợi ý', byId('word-hint').textContent, 'Từ sẽ. Đổi thành:');
+check('typing a mixed sentence', box.value, 'mix đồ uống, sẽ ');
+check('suggestions', byId('word-hint').textContent, 'Từ sẽ. Đổi thành:');
 tapShift(box);
-check('chạm Shift', box.value, 'mix đồ uống, sex ');
+check('tap Shift', box.value, 'mix đồ uống, sex ');
 check(
-  'thông báo sau khi đổi',
+  'message after a change',
   byId('message').textContent,
   'Đã đổi thành sex. Chạm nữa để xem cách khác.',
 );
+const keyEvent = (name, key, held) =>
+  box.dispatchEvent(new window.KeyboardEvent(name, { key, bubbles: true, ...held }));
+const flags = { Control: 'ctrlKey', Alt: 'altKey', Meta: 'metaKey', AltGraph: 'modifierAltGraph' };
+for (const [key, flag] of Object.entries(flags)) {
+  const held = { [flag]: true };
+  keyEvent('keydown', key, held);
+  keyEvent('keydown', 'Shift', held);
+  keyEvent('keyup', 'Shift', held);
+  keyEvent('keyup', key);
+  check(
+    `holding ${key} and tapping Shift does not change the word`,
+    box.value,
+    'mix đồ uống, sex ',
+  );
+  keyEvent('keydown', 'Shift');
+  keyEvent('keydown', key, held);
+  keyEvent('keyup', 'Shift', held);
+  keyEvent('keyup', key);
+  check(
+    `holding Shift and pressing ${key} does not change the word`,
+    box.value,
+    'mix đồ uống, sex ',
+  );
+}
 byId('word-choices').children[0].click();
-check('bấm một gợi ý', box.value, 'mix đồ uống, sẽ ');
+check('click a suggestion', box.value, 'mix đồ uống, sẽ ');
 backspace(box);
 backspace(box);
-check('xoá hai lần', box.value, 'mix đồ uống, s');
+check('delete twice', box.value, 'mix đồ uống, s');
 byId('undo').click();
-check('hoàn tác', box.value, 'mix đồ uống, sex ');
+check('undo', box.value, 'mix đồ uống, sex ');
 
 const examples = [...document.querySelectorAll('.examples button')];
-check('số ví dụ', examples.length, 9);
+check('number of examples', examples.length, 9);
 for (const example of examples) {
   example.click();
   const [keys, result] = [...example.children].map(child => child.textContent);
-  check(`ví dụ ${keys}`, box.value.trim(), result);
+  check(`example ${keys}`, box.value.trim(), result);
 }
-check('câu mẫu không được nhớ', JSON.parse(window.localStorage.getItem('go-thuan-nho-1')), [
-  ['sex', 'sex'],
+check('examples are not remembered', JSON.parse(window.localStorage.getItem('go-thuan-nho-1')), [
+  ['sex', 'sẽ'],
 ]);
 
-// ---- bàn phím trên trang
+// ---- on-screen keyboard
 
 const keyboard = byId('keyboard');
-check('bàn phím chỉ mở sẵn trên điện thoại', keyboard.hidden, !phone);
+check('keyboard is open from the start only on phones', keyboard.hidden, !phone);
 if (!phone) byId('keyboard-toggle').click();
-check('bàn phím máy nhường chỗ', box.inputMode, 'none');
+check('the system keyboard makes room', box.inputMode, 'none');
 clear();
 for (const key of ['caps', 'D', 'd', 'i', ' ', 'h', 'o', 'c', 'j', ' ', 'switch']) tapKey(key);
-check('gõ bằng bàn phím trên trang', box.value, 'Đi hocj ');
+check('typing with the on-screen keyboard', box.value, 'Đi hocj ');
 
-// ---- tiếng Nhật
+// ---- tap Shift with text selected: changes the word, does not delete the selection
+
+clear();
+type(box, 'mua mix ngon');
+box.setSelectionRange(0, 3);
+tapShift(box);
+check('tap Shift with one word selected', box.value, 'mùa mix ngon');
+box.setSelectionRange(0, 4);
+tapShift(box);
+check('the space after the word is selected too', box.value, 'mua mix ngon');
+box.setSelectionRange(9, 11);
+tapKey('switch');
+check('part of the current word selected', box.value, 'mua mix ngôn');
+box.select();
+tapShift(box);
+check('tap Shift with several words selected', box.value, 'mua mix ngôn');
+check('the selection stays', [box.selectionStart, box.selectionEnd], [0, 12]);
+check(
+  'message when several words are selected',
+  byId('message').textContent,
+  'Hãy chọn một từ thôi để đổi.',
+);
+
+// ---- Japanese
 
 byId('japanese').click();
-await waitFor(() => !byId('japanese').disabled, 'nạp từ điển Nhật');
+await waitFor(() => !byId('japanese').disabled, 'the Japanese dictionary to load');
 check(
-  'bật tiếng Nhật',
+  'turn on Japanese',
   byId('message').textContent,
   'Đã bật tiếng Nhật. Thử gõ: hocj nihongo voiws sensei',
 );
 clear();
 type(box, 'hocj nihongo voiws sensei ');
-check('gõ tiếng Nhật', box.value, 'học 日本語 với 先生 ');
+check('typing Japanese', box.value, 'học 日本語 với 先生 ');
 byId('japanese').click();
 
-// ---- bảng 30 vấn đề
+// ---- undo brings back deleted text
+
+const pressUndo = () =>
+  box.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'z', ctrlKey: true }));
+// the browser changes the text first and reports afterwards, as with cut and paste
+const browserEdit = value => {
+  box.value = value;
+  box.dispatchEvent(new window.InputEvent('input', { bubbles: true }));
+};
+const typeAll = () => {
+  clear();
+  type(box, 'mua hai ba boosn');
+};
+const FULL = 'mua hai ba bốn';
+
+typeAll();
+box.select();
+backspace(box);
+check('delete the selection', box.value, '');
+pressUndo();
+check('undo after deleting the selection', box.value, FULL);
+typeAll();
+browserEdit('');
+pressUndo();
+check('undo after cutting', box.value, FULL);
+browserEdit(`${FULL} DAN`);
+pressUndo();
+check('undo after pasting', box.value, FULL);
+typeAll();
+box.select();
+type(box, 'xin');
+check('type over the selection', box.value, 'xin');
+pressUndo();
+check('undo after typing over', box.value, FULL);
+pressUndo();
+check('undo once more to the step before', box.value, 'mua hai ba ');
+clear();
+type(box, 'mua hai ');
+for (let i = 0; i < 4; i++) backspace(box);
+check('backspace through a word', box.value, 'mua ');
+pressUndo();
+check('undo after backspacing through a word', box.value, 'mua hai ');
+clear();
+clear();
+pressUndo();
+check('undo after clearing twice', box.value, 'mua hai ');
+
+// ---- table of 30 problems
 
 const issueRows = () => byId('table-issues').tBodies[0].rows.length;
 const counters = () => [...byId('issue-counts').children];
 check(
-  'số vấn đề',
+  'number of problems',
   counters().map(counter => counter.textContent),
   ['9Đã xong', '12Bớt được', '9Còn nguyên'],
 );
-check('chưa lọc', issueRows(), 30);
+check('no filter', issueRows(), 30);
 counters()[0].click();
-check('lọc vấn đề đã xong', issueRows(), 9);
+check('filter solved problems', issueRows(), 9);
 
-// ---- hai thứ tiếng
+// ---- two languages
 
 const heading = document.querySelector('#cach-go h2');
 const vietnamese = heading.textContent;
 document.querySelector('[data-language=en]').click();
-check('tiếng Anh', heading.textContent, 'Nothing to relearn, just one extra key');
+check('English', heading.textContent, 'Nothing to relearn, just one extra key');
 const translatedLabel = byId('table-issues').querySelector('td').dataset.label;
-check('nhãn cột tiếng Anh', translatedLabel, 'Problem');
+check('English column label', translatedLabel, 'Problem');
 document.querySelector('[data-language=vi]').click();
-check('trở lại tiếng Việt', heading.textContent, vietnamese);
+check('back to Vietnamese', heading.textContent, vietnamese);
 
-// ---- tự đo: gõ đúng cả mười câu
+const firstVisit = await openPage();
+const firstRoot = firstVisit.window.document.documentElement;
+check('the first visit is in English', firstRoot.lang, 'en');
+check(
+  'text on the first visit',
+  firstRoot.querySelector('#cach-go h2').textContent,
+  'Nothing to relearn, just one extra key',
+);
+check('the page is still hidden', 'loading' in firstRoot.dataset, false);
+const firstBox = firstRoot.querySelector('#typing-box');
+await waitFor(() => !firstBox.readOnly, 'the keyboard to load on the English page');
+check('typing box in English', firstBox.placeholder, 'Type here');
+check('the English page reports no errors', firstVisit.errors, []);
+firstVisit.window.close();
+
+// ---- self-test: type all ten sentences correctly
 
 const TONE_KEYS = { '\u0301': 's', '\u0300': 'f', '\u0309': 'r', '\u0303': 'x', '\u0323': 'j' };
 const LETTER_KEYS = { ă: 'aw', â: 'aa', ê: 'ee', ô: 'oo', ơ: 'ow', ư: 'uw', đ: 'dd', Đ: 'DD' };
@@ -163,9 +272,89 @@ const toTelex = sentence =>
 
 const panel = byId('self-test');
 findButton(panel, 'Bắt đầu đo').click();
-check('bàn phím nằm trong bài đo', keyboard.parentNode === panel, true);
+check('the keyboard is inside the self-test', keyboard.parentNode === panel, true);
+
+// text selected in the self-test box
+const testBox = byId('test-input');
+const selectInTest = (text, start, end) => {
+  testBox.value = text;
+  testBox.setSelectionRange(start, end);
+};
+selectInTest('abc def', 0, 7);
+type(testBox, 'x');
+check('type over the whole selection', testBox.value, 'x');
+selectInTest('abc def', 0, 7);
+backspace(testBox);
+check('delete the whole selection', testBox.value, '');
+selectInTest('abc def ghi', 4, 8);
+type(testBox, 'm');
+check(
+  'type over a selection in the middle',
+  [testBox.value, testBox.selectionStart],
+  ['abc mghi', 5],
+);
+selectInTest('abc def ghi', 4, 8);
+backspace(testBox);
+check('delete a selection in the middle', [testBox.value, testBox.selectionStart], ['abc ghi', 4]);
+selectInTest('abc def', 0, 7);
+tapShift(testBox);
+check('the Change key does not delete the selection', testBox.value, 'abc def');
+selectInTest('abc def', 0, 7);
+type(testBox, 'x');
+const undoInTest = () =>
+  testBox.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'z', ctrlKey: true }));
+undoInTest(); // removes the x
+undoInTest();
+check('undo brings back the text typed over', testBox.value, 'abc def');
 findButton(panel, 'Bỏ bài đo').click();
-check('bỏ bài đo thì bàn phím về chỗ cũ', keyboard.previousElementSibling.className, 'paper');
+check(
+  'quitting the self-test puts the keyboard back',
+  keyboard.previousElementSibling.className,
+  'paper',
+);
+
+// words the user taught: the self-test does not use them, and the typing box does not lose them
+const typeInBox = keys => {
+  box.dispatchEvent(new window.FocusEvent('focus'));
+  clear();
+  type(box, keys);
+  return box.value;
+};
+const startVilexRound = () => {
+  for (;;) {
+    findButton(panel, 'Bắt đầu đo').click();
+    if (panel.querySelector('p').textContent.includes('kiểu Vilex')) return byId('test-input');
+    findButton(panel, 'Bỏ bài đo').click(); // which method comes first is random
+  }
+};
+typeInBox('mix ');
+tapShift(box);
+check('teach a word', box.value, 'mĩ ');
+let testInput = startVilexRound();
+type(testInput, 'mix sex ');
+check('the self-test does not use taught words', testInput.value, 'mix sẽ ');
+tapShift(testInput);
+type(testInput, 'sex ');
+check('the self-test remembers a word changed in the sentence', testInput.value, 'mix sex sex ');
+check('self-test left halfway, taught words remain', typeInBox('mix '), 'mĩ ');
+type(testInput, 'mix ');
+check('back in the self-test, it is fair again', testInput.value, 'mix sex sex mix ');
+examples[0].click();
+type(testInput, 'mix ');
+check('an example played during the self-test', testInput.value, 'mix sex sex mix mix ');
+findButton(panel, 'Bỏ bài đo').click();
+clear();
+type(box, 'mix ');
+check('self-test quit, taught words remain', box.value, 'mĩ ');
+
+const untaught = typeInBox('max ');
+testInput = startVilexRound();
+type(testInput, 'max ');
+tapShift(testInput);
+type(testInput, 'max ');
+check('change another word in the self-test', testInput.value, 'mã mã ');
+check('words changed in the self-test do not reach the typing box', typeInBox('max '), untaught);
+findButton(panel, 'Bỏ bài đo').click();
 
 findButton(panel, 'Bắt đầu đo').click();
 for (let round = 1; round <= 10; round++) {
@@ -183,8 +372,11 @@ assert.match(
   /^Kết quả của bạnTelex cũ\d+ chữ\/phútSai [\d,]+% số chữ, [\d,]+ phím mỗi chữ/,
 );
 assert.match(result, /Vilex\d+ chữ\/phútSai [\d,]+% số chữ, [\d,]+ phím mỗi chữ, đổi 0 lần/);
-console.log(`đạt  tự đo: ${result.slice(0, 160)}`);
+console.log(`ok  self-test: ${result.slice(0, 160)}`);
+clear();
+type(box, 'mix ');
+check('self-test finished, taught words remain', box.value, 'mĩ ');
 
-check('trang không báo lỗi', errors, []);
+check('the page reports no errors', errors, []);
 window.close();
-process.exit(); // trang còn hẹn giờ và wasm đang mở
+process.exit(); // the page still has timers and the wasm open

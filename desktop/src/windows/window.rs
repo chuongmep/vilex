@@ -1,8 +1,8 @@
-//! Cửa sổ cài đặt trên Windows: WebView2 có sẵn trong Windows 10 và 11, không có thanh tiêu đề
-//! của hệ thống. Trang tự vẽ nút thu xuống, nút đóng và vùng kéo. Máy thiếu WebView2 hoặc bản quá
-//! cũ thì window trả về false và ui dùng Edge như trước.
-//! Gọi thẳng COM theo WebView2.h, nạp runtime theo cách của thư viện webview (giấy phép MIT),
-//! để khỏi kèm WebView2Loader.dll
+//! The settings window on Windows: WebView2, built into Windows 10 and 11, without the system
+//! title bar. The page draws the minimize button, the close button and the drag area. If WebView2 is missing or too
+//! old, window returns false and ui uses Edge as before.
+//! Calls COM directly following WebView2.h, and loads the runtime the way the webview library does (MIT license),
+//! to avoid shipping WebView2Loader.dll
 
 use super::{ffi::*, tray::create_icon};
 use crate::{app::Mode, ui};
@@ -15,22 +15,22 @@ use std::{
     sync::atomic::{AtomicPtr, Ordering::Relaxed},
 };
 
-/// Trang xin đổi cỡ. wparam 1: mở rộng
+/// The page asks for another size. wparam 1: expand
 const WM_WIDE: u32 = 0x8010;
-/// WebView2 đã sẵn sàng, mở trang được rồi
+/// WebView2 is ready, the page can be opened
 const WM_START: u32 = 0x8011;
 const PAINT_TIMER: usize = 1;
 const PAINT_CHECK_MS: u32 = 500;
-/// Số lần soi màn hình trước khi coi là trang không hiện
+/// How many times to look at the screen before deciding that the page does not appear
 const PATIENCE: u32 = 20;
-/// Màu đỏ của Vilex, dạng BGR cho nền cửa sổ và ARGB cho nền trang
+/// The red of Vilex, as BGR for the window background and ARGB for the page background
 const RED_BGR: u32 = 0x1e28b8;
 const RED_ARGB: &str = "FFB8281E";
-/// Mã của WebView2 trong Edge Update
+/// The WebView2 code in Edge Update
 const RUNTIME: &str =
     r"SOFTWARE\Microsoft\EdgeUpdate\ClientState\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
 
-/// Có cửa sổ riêng thì khác null. Các luồng trả lời trang chỉ gửi tin vào đây
+/// Not null when there is an own window. The threads that answer the page only post messages here
 static WINDOW: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
 
 thread_local! {
@@ -38,7 +38,7 @@ thread_local! {
     static CONTROLLER: Cell<Ptr> = const { Cell::new(null_mut()) };
     static FAILED: Cell<bool> = const { Cell::new(false) };
     static WIDE: Cell<bool> = const { Cell::new(false) };
-    /// số lần đã soi màn hình mà chưa thấy trang
+    /// how many times the screen was checked without seeing the page
     static WAITED: Cell<u32> = const { Cell::new(0) };
     static LOG: RefCell<String> = const { RefCell::new(String::new()) };
     static URL: RefCell<String> = const { RefCell::new(String::new()) };
@@ -70,9 +70,9 @@ fn post(msg: u32, wparam: usize) {
     }
 }
 
-// ---- COM của WebView2
+// ---- WebView2 COM
 
-/// Số thứ tự trong bảng hàm của từng đối tượng, theo WebView2.h
+/// Positions in the vtable of each object, from WebView2.h
 mod slot {
     pub const QUERY_INTERFACE: usize = 0;
     pub const ADD_REF: usize = 1;
@@ -100,7 +100,7 @@ mod slot {
         pub const PUT_DEV_TOOLS: usize = 12;
         pub const PUT_CONTEXT_MENUS: usize = 14;
         pub const PUT_ZOOM_CONTROL: usize = 18;
-        /// chỉ có từ ICoreWebView2Settings9
+        /// only from ICoreWebView2Settings9 on
         pub const PUT_NON_CLIENT_REGION: usize = 38;
     }
 }
@@ -112,7 +112,7 @@ const IID_SETTINGS9: Guid = Guid(
     [0x92, 0x7a, 0xe5, 0x47, 0xdd, 0xda, 0xa3, 0x7d],
 );
 
-/// Gọi hàm thứ slot trong bảng hàm COM, kiểu tham số ghi rõ. Kết quả âm là lỗi
+/// Calls function number slot in the COM vtable, with explicit parameter types. A negative result is an error
 macro_rules! com {
     ($object:expr, $slot:expr $(, $arg:expr => $type:ty)*) => {{
         let object: Ptr = $object;
@@ -122,7 +122,7 @@ macro_rules! com {
     }};
 }
 
-/// Đối tượng nhận kết quả. Sống mãi nên không cần đếm
+/// The object that receives results. Lives forever, so it needs no reference count
 #[repr(C)]
 struct Handler(&'static HandlerTable);
 
@@ -159,7 +159,7 @@ static ON_CONTROLLER: Handler = Handler(&HandlerTable {
 type CreateEnvironment =
     unsafe extern "system" fn(bool, u32, *const u16, Ptr, *const Handler) -> i32;
 
-/// Tệp của WebView2 đã cài trên máy, cho cả máy hoặc cho riêng người dùng
+/// The WebView2 file installed on this computer, for everyone or for this user only
 unsafe fn runtime() -> Option<String> {
     const RRF_RT_REG_SZ: u32 = 2;
     const RRF_SUBKEY_WOW6432KEY: u32 = 0x20000;
@@ -183,7 +183,7 @@ unsafe fn runtime() -> Option<String> {
     })
 }
 
-/// Hàm tạo môi trường trong tệp của WebView2
+/// The function in the WebView2 file that creates the environment
 unsafe fn load_runtime(dll: &str) -> Option<CreateEnvironment> {
     let library = LoadLibraryW(wide(dll).as_ptr());
     if library.is_null() {
@@ -199,7 +199,7 @@ unsafe fn load_runtime(dll: &str) -> Option<CreateEnvironment> {
     Some(transmute::<Ptr, CreateEnvironment>(create))
 }
 
-/// Ghi lại từng bước mở cửa sổ, để máy nào hỏng còn biết hỏng ở đâu. Không ghi gì về chữ đã gõ
+/// Logs each step of opening the window, to know where it breaks on a failing computer. Writes nothing about typed text
 fn note(line: &str) {
     let Ok(dir) = std::env::var("LOCALAPPDATA") else {
         return;
@@ -211,10 +211,10 @@ fn note(line: &str) {
     });
 }
 
-// ---- mở cửa sổ
+// ---- opening the window
 
-/// Hiện trang và chạy tới khi người dùng đóng.
-/// false: không dùng được WebView2, hoặc trang không hiện ra
+/// Shows the page and runs until the user closes it.
+/// false: WebView2 cannot be used, or the page does not appear
 pub fn window(url: &str) -> bool {
     const DPI_PER_MONITOR_AWARE_V2: isize = -4;
     const COINIT_APARTMENTTHREADED: u32 = 2;
@@ -232,7 +232,7 @@ pub fn window(url: &str) -> bool {
         note(&dll);
         SetProcessDpiAwarenessContext(DPI_PER_MONITOR_AWARE_V2);
         CoInitializeEx(null_mut(), COINIT_APARTMENTTHREADED);
-        // trang chưa vẽ xong thì cũng đỏ, không chớp trắng
+        // still red while the page is not drawn yet, no white flash
         std::env::set_var("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", RED_ARGB);
         let Some(create) = load_runtime(&dll) else {
             return false;
@@ -243,7 +243,7 @@ pub fn window(url: &str) -> bool {
         }
         HOST.set(hwnd);
         URL.set(url.into());
-        // hiện ngay từ đầu: WebView2 tạo trong cửa sổ đang ẩn có khi tưởng mình bị che và không vẽ
+        // show it from the start: a WebView2 created in a hidden window may think it is covered and not draw
         const SW_SHOW: i32 = 5;
         place(hwnd, false);
         ShowWindow(hwnd, SW_SHOW);
@@ -265,7 +265,7 @@ pub fn window(url: &str) -> bool {
     !FAILED.get()
 }
 
-/// Cửa sổ trống để WebView2 vẽ vào
+/// An empty window for WebView2 to draw into
 unsafe fn create_host() -> Ptr {
     const CS_DROPSHADOW: u32 = 0x20000;
     const IDC_ARROW: usize = 32512;
@@ -274,8 +274,8 @@ unsafe fn create_host() -> Ptr {
     const WS_CLIPCHILDREN: u32 = 0x0200_0000;
     const WS_SYSMENU: u32 = 0x0008_0000;
     const WS_MINIMIZEBOX: u32 = 0x0002_0000;
-    // WS_CLIPCHILDREN để nền đỏ không vẽ đè lên trang.
-    // Không khai WS_CAPTION, vì có máy vẽ lại thanh tiêu đề cũ lên trên
+    // WS_CLIPCHILDREN so that the red background is not drawn over the page.
+    // WS_CAPTION is not declared, because some computers draw the old title bar on top again
     const STYLE: u32 = WS_POPUP | WS_CLIPCHILDREN | WS_SYSMENU | WS_MINIMIZEBOX;
     const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
     const DWMWCP_ROUND: i32 = 2;
@@ -311,7 +311,7 @@ unsafe fn create_host() -> Ptr {
     if hwnd.is_null() {
         return hwnd;
     }
-    // Windows 11 bo góc
+    // Windows 11 rounded corners
     let size = size_of::<i32>() as u32;
     DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &DWMWCP_ROUND, size);
     let icon = create_icon(Mode::Viet);
@@ -323,7 +323,7 @@ unsafe fn create_host() -> Ptr {
     hwnd
 }
 
-/// Đóng cửa sổ này để ui mở bằng cách khác
+/// Closes this window so that ui can open one another way
 unsafe fn fail() {
     FAILED.set(true);
     PostMessageW(HOST.get(), WM_CLOSE, 0, 0);
@@ -335,7 +335,7 @@ unsafe extern "system" fn on_environment(_: Ptr, error: i32, environment: Ptr) -
         fail();
         return 0;
     }
-    com!(environment, slot::ADD_REF); // giữ lại tới khi tiến trình tắt
+    com!(environment, slot::ADD_REF); // kept until the process ends
     let result = com!(
         environment, slot::environment::CREATE_CONTROLLER,
         HOST.get() => Ptr,
@@ -353,14 +353,14 @@ unsafe extern "system" fn on_controller(_: Ptr, error: i32, controller: Ptr) -> 
         fail();
         return 0;
     }
-    // chỉ giữ lại, còn cài đặt và mở trang thì làm sau khi WebView2 đã ra khỏi hàm này
+    // only keep it here, the settings and the page come after WebView2 has left this function
     com!(controller, slot::ADD_REF);
     CONTROLLER.set(controller);
     PostMessageW(HOST.get(), WM_START, 0, 0);
     0
 }
 
-/// Cài đặt WebView2 rồi mở trang. false: không dùng được
+/// Sets up WebView2, then opens the page. false: cannot be used
 unsafe fn open_page(hwnd: Ptr, controller: Ptr) -> bool {
     use slot::{controller as c, settings as s, webview as w};
     let (mut webview, mut settings, mut settings9): (Ptr, Ptr, Ptr) =
@@ -370,7 +370,7 @@ unsafe fn open_page(hwnd: Ptr, controller: Ptr) -> bool {
     {
         return false;
     }
-    // cho CSS app-region kéo cửa sổ. Không có thì cửa sổ này không kéo được, nên không dùng
+    // lets CSS app-region drag the window. Without it this window cannot be moved, so do not use it
     let found = com!(
         settings, slot::QUERY_INTERFACE,
         &IID_SETTINGS9 => *const Guid,
@@ -398,9 +398,9 @@ unsafe fn open_page(hwnd: Ptr, controller: Ptr) -> bool {
     error >= 0
 }
 
-// ---- cỡ và chỗ của cửa sổ
+// ---- window size and place
 
-/// Cho trang chiếm trọn cửa sổ
+/// Lets the page fill the whole window
 unsafe fn fill(hwnd: Ptr) {
     let controller = CONTROLLER.get();
     if !controller.is_null() {
@@ -410,13 +410,13 @@ unsafe fn fill(hwnd: Ptr) {
     }
 }
 
-/// Trang đã hiện chưa: lấy lưới điểm trên màn hình trong vùng cửa sổ, chỉ một màu thì là chưa
+/// Whether the page is visible: samples a grid of points on screen inside the window, one single color means not yet
 unsafe fn is_painted(hwnd: Ptr) -> bool {
     const GRID: i32 = 20;
     let mut area = Rect::default();
     GetWindowRect(hwnd, &mut area);
     let (width, height) = (area.right - area.left, area.bottom - area.top);
-    // chừa lề mỗi phía, vì mép cửa sổ có viền và góc bo
+    // leave a margin on each side, because the window edge has a border and rounded corners
     let at = |i: i32, size: i32| size * (2 * i + 3) / (2 * GRID + 5);
     let screen = GetDC(null_mut());
     let mut first = None;
@@ -430,7 +430,7 @@ unsafe fn is_painted(hwnd: Ptr) -> bool {
     painted
 }
 
-/// Đổi cỡ quanh tâm cũ và giữ trọn trong màn hình. Lần đầu thì ra giữa màn hình
+/// Resizes around the old center and stays fully on screen. The first time it goes to the center of the screen
 unsafe fn place(hwnd: Ptr, wide: bool) {
     const MONITOR_DEFAULTTONEAREST: u32 = 2;
     // SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
@@ -465,7 +465,7 @@ unsafe fn place(hwnd: Ptr, wide: bool) {
     SetWindowPos(hwnd, null_mut(), x, y, width, height, FLAGS);
 }
 
-// ---- tin nhắn của cửa sổ
+// ---- window messages
 
 unsafe extern "system" fn on_message(hwnd: Ptr, msg: u32, wparam: usize, lparam: isize) -> isize {
     const SIZE_MINIMIZED: usize = 1;
@@ -506,7 +506,7 @@ unsafe extern "system" fn on_message(hwnd: Ptr, msg: u32, wparam: usize, lparam:
     0
 }
 
-/// Chờ mãi mà trang không hiện thì chuyển sang trình duyệt. Đang thu xuống thì chưa tính
+/// If the page still does not appear after a long wait, switch to a browser. Does not count while minimized
 unsafe fn check_painted(hwnd: Ptr, controller: Ptr) {
     if IsIconic(hwnd) != 0 {
         return;

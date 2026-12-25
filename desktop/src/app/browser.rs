@@ -1,12 +1,12 @@
-//! Trình duyệt nào có thanh địa chỉ tự điền, và cách sửa chữ ở đó.
+//! Which browsers have an address bar that autofills, and how to fix text there.
 
-/// Thanh địa chỉ của trình duyệt tự điền tiếp phần gợi ý và bôi đen nó: gõ co thành co[ccoc.com].
-/// Phím xoá đầu tiên khi đó chỉ xoá phần bôi đen, nên cos ra coó.
-/// Gõ trước một dấu cách hẹp để xoá gợi ý, rồi xoá luôn dấu cách đó
+/// A browser's address bar fills in the rest of a suggestion and selects it: typing co gives co[ccoc.com].
+/// The first backspace then only deletes the selected part, so cos gives coó.
+/// Type a narrow space first to remove the suggestion, then delete that space too
 #[cfg(any(windows, target_os = "macos"))]
 pub const CLEAR: char = '\u{202f}';
 
-/// Phần đầu của mã ứng dụng trên macOS
+/// Start of the app identifier on macOS
 const MACOS_PREFIXES: &[&str] = &[
     "com.apple.safari",
     "com.google.chrome",
@@ -25,7 +25,7 @@ const MACOS_PREFIXES: &[&str] = &[
     "com.kagi.",
 ];
 
-/// Tên tệp chạy trên Windows, không kèm .exe
+/// Executable name on Windows, without .exe
 const WINDOWS_PROGRAMS: &[&str] = &[
     "chrome",
     "msedge",
@@ -45,7 +45,7 @@ const WINDOWS_PROGRAMS: &[&str] = &[
     "thorium",
 ];
 
-/// name: tên tệp chạy trên Windows, mã ứng dụng trên macOS
+/// name: executable name on Windows, app identifier on macOS
 pub fn is_browser(name: &str) -> bool {
     let file = name.rsplit(['\\', '/']).next().unwrap_or("");
     let file = file.to_ascii_lowercase();

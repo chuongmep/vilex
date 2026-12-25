@@ -1,8 +1,8 @@
 {
-  // Trang gõ thử, chỉ có tệp tĩnh. Deploy: bunx wrangler deploy
+  // The demo page, static files only. Deploy: bunx wrangler deploy
   "name": "vilex",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./page" },
-  // Cloudflare cần khối này để build bản xem thử cho mỗi nhánh
+  // Cloudflare needs this block to build a preview for each branch
   "previews": {}
 }

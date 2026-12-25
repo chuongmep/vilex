@@ -1,4 +1,4 @@
-//! Vilex cho máy tính. Một tệp chạy duy nhất, không dùng thư viện Rust nào ngoài lõi.
+//! Vilex for desktop. A single executable that uses no Rust library besides the core.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;
@@ -12,7 +12,7 @@ mod update;
 fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("--phien-ban") => println!("vilex {}", env!("CARGO_PKG_VERSION")),
-        // gõ thử không cần hệ điều hành: mỗi dòng nhập là một chuỗi phím
+        // try typing without the operating system: each input line is a key sequence
         Some("--thu") => {
             for line in std::io::stdin().lines().map_while(Result::ok) {
                 println!("{}", app::try_keys(&line));

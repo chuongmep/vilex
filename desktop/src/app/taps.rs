@@ -1,7 +1,9 @@
-//! Nhận ra cú chạm phím Shift và Ctrl.
+//! Recognizes taps on Shift and Ctrl.
 
-/// Giữ lâu hơn mức này thì không phải là chạm
+/// Holding longer than this is not a tap
 const MAX_TAP_MS: u128 = 400;
+/// Holding Ctrl+Shift longer than this means something else, such as dragging. Wide enough for unhurried people
+const MAX_TOGGLE_MS: u128 = 2000;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mod {
@@ -11,23 +13,23 @@ pub enum Mod {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tap {
-    /// đổi từ vừa gõ sang cách hiểu kế tiếp
+    /// change the last word to its next reading
     Switch,
-    /// bật tắt gõ tiếng Việt
+    /// turn Vietnamese typing on or off
     Toggle,
 }
 
-/// Nhận ra chạm Shift (đổi từ) và Ctrl+Shift (bật tắt),
-/// không lẫn với lúc giữ phím để gõ hoa hay bấm phím tắt
+/// Recognizes a tap on Shift (change a word) and Ctrl+Shift (on or off),
+/// without confusing them with holding a key for capitals or with shortcuts
 #[derive(Default)]
 pub struct Taps {
     shift: bool,
     ctrl: bool,
-    /// đã có lúc giữ cả hai phím
+    /// both keys were held at some point
     both: bool,
-    /// chưa có phím nào khác hay chuột chen vào
+    /// no other key or mouse click has come in yet
     clean: bool,
-    /// lúc bắt đầu giữ, tính bằng mili giây
+    /// when the hold started, or when both keys were down, in milliseconds
     since: u128,
 }
 
@@ -41,13 +43,13 @@ impl Taps {
             return;
         }
         if self.shift && self.ctrl {
-            self.both = true;
+            (self.both, self.since) = (true, ms);
         } else {
             (self.both, self.clean, self.since) = (false, true, ms);
         }
     }
 
-    /// switch: phím dùng để đổi từ
+    /// switch: the key that changes words
     pub(super) fn up(&mut self, modifier: Mod, ms: u128, switch: Mod) -> Option<Tap> {
         match modifier {
             Mod::Shift => self.shift = false,
@@ -57,12 +59,12 @@ impl Taps {
             return None;
         }
         if self.both {
-            return Some(Tap::Toggle);
+            return (ms - self.since < MAX_TOGGLE_MS).then_some(Tap::Toggle);
         }
         (modifier == switch && ms - self.since < MAX_TAP_MS).then_some(Tap::Switch)
     }
 
-    /// Có phím khác hoặc chuột chen vào giữa lúc giữ Shift, Ctrl
+    /// Another key or the mouse came in while Shift or Ctrl was held
     pub(super) fn interrupt(&mut self) {
         self.clean = false;
     }
@@ -88,5 +90,13 @@ mod tests {
         assert_eq!(t.up(Mod::Shift, 950, Mod::Shift), None);
         t.down(Mod::Ctrl, 0);
         assert_eq!(t.up(Mod::Ctrl, 90, Mod::Shift), None);
+        // holding Ctrl first for any length is fine, only the time with both keys counts
+        t.down(Mod::Ctrl, 0);
+        t.down(Mod::Shift, 5000);
+        assert_eq!(t.up(Mod::Shift, 6500, Mod::Shift), Some(Tap::Toggle));
+        assert_eq!(t.up(Mod::Ctrl, 6600, Mod::Shift), None);
+        t.down(Mod::Ctrl, 0);
+        t.down(Mod::Shift, 50);
+        assert_eq!(t.up(Mod::Shift, 3000, Mod::Shift), None);
     }
 }

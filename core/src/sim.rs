@@ -1,24 +1,24 @@
-//! Mô phỏng người gõ và các kiểu gõ đối chứng. Phần lớn chỉ dùng để đo;
-//! riêng classic còn được lớp gõ dùng khi chọn kiểu gõ cũ và khi tính chỗ con trỏ.
+//! Simulates typists and the methods used for comparison. Mostly for measuring;
+//! only classic is also used by the typing layer, for the classic methods and to place the cursor.
 use crate::engine::{capitalize, mark_key, Context, Engine, Token};
 use crate::syl::*;
 
-/// Cách một người gõ dấu
+/// How a person types marks
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Style {
-    /// đủ dấu, phím thanh ở cuối
+    /// all marks, tone key at the end
     Telex,
-    /// đủ dấu, phím thanh ngay sau nguyên âm mang thanh
+    /// all marks, tone key right after the vowel that carries the tone
     TelexInline,
     Vni,
-    /// chỉ gõ thanh, bỏ mũ
+    /// tones only, no vowel marks
     Tone,
     ToneVni,
-    /// không dấu
+    /// no marks
     Bare,
-    /// như Telex, gõ ư bằng một phím w
+    /// like Telex, with ư typed as a single w
     Dw,
-    /// mỗi từ một kiểu
+    /// a different style for each word
     Mixed,
 }
 
@@ -47,7 +47,7 @@ pub fn is_vi(word: &str, rules: &Rules) -> Option<(String, u8)> {
     (rules.level(&base, tone) > 0).then_some((base, tone))
 }
 
-/// Chữ thường, thanh đặt kiểu cũ: để so hai cách viết của cùng một từ
+/// Lowercase with the old tone placement: to compare two spellings of the same word
 pub fn normalize(word: &str) -> String {
     let low = word.to_lowercase();
     match parse(&low) {
@@ -56,13 +56,13 @@ pub fn normalize(word: &str) -> String {
     }
 }
 
-/// Số ngẫu nhiên giả của các bài mô phỏng, cố định để kết quả lặp lại được
+/// Pseudo-random numbers for the simulations, fixed so that results can be repeated
 fn next_random(seed: &mut u32) -> u32 {
     *seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
     *seed >> 16
 }
 
-/// Đổi một từ đúng thành chuỗi phím. Từ không phải tiếng Việt thì gõ nguyên
+/// Turns a correct word into keys. Words that are not Vietnamese are typed as they are
 pub fn keys(word: &str, style: Style, rules: &Rules, seed: &mut u32) -> String {
     let Some((base, tone)) = is_vi(word, rules) else {
         return word.to_string();
@@ -85,7 +85,7 @@ pub fn keys(word: &str, style: Style, rules: &Rules, seed: &mut u32) -> String {
     let toned = tone_pos(&letters, false);
     let mut out = String::new();
     for (i, &c) in letters.iter().enumerate() {
-        // ươ chỉ cần một phím móc, nằm sau ơ
+        // ươ needs only one horn key, after ơ
         let first_of_pair = c == 'ư' && letters.get(i + 1) == Some(&'ơ');
         let typed = if style == Style::Dw && c == 'ư' {
             [Some('w'), None]
@@ -110,7 +110,7 @@ pub fn keys(word: &str, style: Style, rules: &Rules, seed: &mut u32) -> String {
     out
 }
 
-/// Chữ mà phím dấu mũ, móc, trăng hay gạch đổi ra. None: phím này không đổi được chữ đó
+/// The letter a circumflex, horn, breve or bar key turns into. None: the key cannot change that letter
 fn classic_mark(key: char, vni: bool, letter: char) -> Option<char> {
     Some(match (key, vni, letter) {
         ('a', false, 'a') | ('6', true, 'a') => 'â',
@@ -124,8 +124,8 @@ fn classic_mark(key: char, vni: bool, letter: char) -> Option<char> {
     })
 }
 
-/// Telex hoặc VNI theo luật cũ, làm từng phím một, cho bỏ dấu tự do.
-/// check: kết quả không phải âm tiết thì trả lại phím thô
+/// Classic Telex or VNI, one key at a time, with free mark placement.
+/// check: if the result is not a syllable, give the raw keys back
 pub fn classic(raw: &str, vni: bool, check: bool, rules: &Rules) -> String {
     let tone_keys = if vni { "012345" } else { "zsfrxj" };
     let mut base: Vec<char> = vec![];
@@ -136,7 +136,7 @@ pub fn classic(raw: &str, vni: bool, check: bool, rules: &Rules) -> String {
     for key in keys.by_ref() {
         let has_vowel = base.iter().any(|c| is_vowel(*c));
         if let Some(t) = tone_keys.find(key).filter(|_| has_vowel) {
-            // gõ lại đúng phím thanh là huỷ dấu, phần còn lại của từ để nguyên
+            // typing the same tone key again cancels the mark, the rest of the word stays as typed
             if t == tone && t > 0 {
                 tone = 0;
                 base.push(key);
@@ -155,7 +155,7 @@ pub fn classic(raw: &str, vni: bool, check: bool, rules: &Rules) -> String {
             .find_map(|i| Some((i, classic_mark(key, vni, base[i])?)));
         if let Some((i, letter)) = marked {
             base[i] = letter;
-            // uo thành ươ dù móc rơi vào chữ nào
+            // uo becomes ươ whichever letter gets the horn
             if letter == 'ơ' && i > 0 && base[i - 1] == 'u' {
                 base[i - 1] = 'ư';
             }
@@ -186,8 +186,8 @@ pub fn classic(raw: &str, vni: bool, check: bool, rules: &Rules) -> String {
     }
 }
 
-/// Gõ cả câu như lúc dùng thật: mỗi lần có một từ mới thì giải mã lại window từ trước đó,
-/// từ cũ hơn thì khoá. Trả về từng từ đã khoá, kèm chữ hiện ra ngay lúc vừa gõ xong từ đó
+/// Types a whole sentence as in real use: each new word decodes the window words before it again,
+/// and older words are locked. Returns each locked word with the text shown right after it was typed
 pub fn type_sentence(
     engine: &mut Engine,
     words: &[String],

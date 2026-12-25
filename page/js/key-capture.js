@@ -1,19 +1,23 @@
-// Nối một ô nhập với bộ gõ: chặn chữ của trình duyệt, đổi thành phím và gọi onKey.
+// Connects an input box to the input method: blocks the browser's text, turns it into keys and calls onKey.
 import { showMessage } from './dom.js';
 import { t } from './i18n.js';
 
-// Phím không phải là chữ. Chữ và dấu xuống dòng thì truyền đúng ký tự đó.
+// Keys that are not text. For text and line breaks the character itself is passed.
 export const Key = { BACKSPACE: 'backspace', SWITCH: 'switch', UNDO: 'undo' };
 
-// Khung gõ thử chỉ để thử: chữ dài hơn thì mỗi phím chậm dần, và mỗi lần hoàn tác giữ một bản chữ
+// The typing box is only for trying out: longer text makes each key slower, and each undo step keeps a copy of the text
 export const MAX_LENGTH = 3000;
-// Giữ Shift lâu hơn thế này là để viết hoa, không phải chạm
+// Holding Shift longer than this is for capitals, not a tap
 const TAP_MS = 400;
+
+// Ctrl, Alt, AltGr or Cmd is held: Ctrl+Shift, Alt+Shift are system shortcuts, such as switching keyboards
+const inShortcut = event =>
+  event.ctrlKey || event.altKey || event.metaKey || event.getModifierState('AltGraph');
 
 export const showTooLong = () => showMessage(t('Khung gõ thử giữ tối đa {0} ký tự.', MAX_LENGTH));
 
 export function captureKeys(input, onKey, isReady = () => true) {
-  input.maxLength = MAX_LENGTH; // trình duyệt tự chặn khi dán
+  input.maxLength = MAX_LENGTH; // the browser blocks this itself when pasting
 
   input.addEventListener('beforeinput', event => {
     if (!isReady()) return;
@@ -46,11 +50,12 @@ export function captureKeys(input, onKey, isReady = () => true) {
     }
   });
 
-  // chạm Shift một mình là đổi từ. Có phím khác xen vào thì không tính
+  // a tap on Shift alone changes the word. It does not count if another key comes in or is held
   let shiftDownAt = 0;
   input.addEventListener('keydown', event => {
     if (event.key === 'Shift') {
-      if (!event.repeat) shiftDownAt = performance.now();
+      if (inShortcut(event)) shiftDownAt = 0;
+      else if (!event.repeat) shiftDownAt = performance.now();
       return;
     }
     shiftDownAt = 0;
@@ -61,7 +66,7 @@ export function captureKeys(input, onKey, isReady = () => true) {
     }
   });
   input.addEventListener('keyup', event => {
-    const tapped = shiftDownAt && performance.now() - shiftDownAt < TAP_MS;
+    const tapped = shiftDownAt && performance.now() - shiftDownAt < TAP_MS && !inShortcut(event);
     if (event.key === 'Shift' && tapped) onKey(Key.SWITCH);
     shiftDownAt = 0;
   });

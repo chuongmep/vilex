@@ -1,5 +1,5 @@
-//! Windows: hook bàn phím, sửa chữ bằng SendInput, biểu tượng ở khay.
-//! Một tiến trình duy nhất, không nạp gì vào ứng dụng khác.
+//! Windows: a keyboard hook, text fixes with SendInput, an icon in the tray.
+//! A single process that loads nothing into other apps.
 
 mod ffi;
 mod keyboard;
@@ -20,17 +20,17 @@ use std::{
 };
 use tray::TrayAction;
 
-/// Tên lớp của cửa sổ ẩn, để các bản Vilex tìm thấy nhau
+/// Class name of the hidden window, so that copies of Vilex can find each other
 const CLASS: &str = "Vilex";
-/// Chạm phím vừa xong. wparam 1: Ctrl+Shift, 0: Shift
+/// A key tap just finished. wparam 1: Ctrl+Shift, 0: Shift
 const WM_TAP: u32 = 0x8002;
-/// Cài đặt có thể vừa đổi. wparam 1: chắc chắn phải vẽ lại biểu tượng
+/// The settings may have changed. wparam 1: the icon must be redrawn for sure
 const WM_SYNC: u32 = 0x8003;
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const RUN_NAME: &str = "Vilex";
 
-/// --an: mở cùng máy, không hiện cửa sổ
+/// --an: open at login, without showing the window
 pub fn run(arg: Option<&str>) {
     unsafe { start(arg != Some("--an")) }
 }
@@ -38,12 +38,12 @@ pub fn run(arg: Option<&str>) {
 unsafe fn start(show: bool) {
     const ERROR_ALREADY_EXISTS: u32 = 183;
     CreateMutexW(null_mut(), 0, wide("vilex-mot-ban").as_ptr());
-    // đã có một bản đang chạy: cùng tệp thì chỉ mở cửa sổ,
-    // khác tệp thì đó là bản cũ, tắt nó để bản này gõ thay
+    // a copy is already running: the same file only opens the window,
+    // a different file means an old version, stop it so this one takes over
     if GetLastError() == ERROR_ALREADY_EXISTS && !take_over() {
         return ui::run();
     }
-    with(|_| ()); // nạp mô hình trước phím đầu tiên
+    with(|_| ()); // load the model before the first key
     password::watch_password_fields();
     tray::create();
     if !keyboard::hook() {
@@ -74,7 +74,7 @@ unsafe fn show_hook_error() {
     MessageBoxW(null_mut(), text.as_ptr(), title.as_ptr(), MB_ICONERROR);
 }
 
-/// Tắt bản Vilex chạy từ tệp khác. false: không có bản nào khác, hoặc không tắt được
+/// Stops a Vilex running from another file. false: there is none, or it could not be stopped
 unsafe fn take_over() -> bool {
     const SYNCHRONIZE: u32 = 0x10_0000;
     const WAIT_MS: u32 = 3000;
@@ -93,18 +93,18 @@ unsafe fn take_over() -> bool {
     if process.is_null() {
         return false;
     }
-    // bản cũ lưu từ đã học rồi tự thoát
+    // the old copy saves its learned words, then exits by itself
     PostThreadMessageW(thread, WM_QUIT, 0, 0);
     let gone = WaitForSingleObject(process, WAIT_MS) == 0;
     CloseHandle(process);
-    // mở cùng máy cũng phải là bản này
+    // open at login must also use this copy
     if gone && login() == Some(true) {
         set_login(true);
     }
     gone
 }
 
-/// Cửa sổ cài đặt báo cho bộ gõ đang chạy đọc lại tệp
+/// The settings window tells the running input method to read the files again
 pub fn changed() {
     unsafe {
         let hwnd = FindWindowW(wide(CLASS).as_ptr(), null());
@@ -114,7 +114,7 @@ pub fn changed() {
     }
 }
 
-// ---- mở cùng máy
+// ---- open at login
 
 pub fn login() -> Option<bool> {
     const RRF_RT_REG_SZ: u32 = 2;
@@ -157,7 +157,7 @@ pub fn set_login(on: bool) {
     };
 }
 
-// ---- Windows không cần cấp quyền
+// ---- Windows needs no permission
 
 pub fn allowed() -> Option<bool> {
     None

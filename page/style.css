@@ -1,4 +1,4 @@
-/* Giao diện của trang gõ thử. Mỗi màu có hai giá trị: nền sáng, nền tối. */
+/* Styles of the demo page. Each color has two values: light background, dark background. */
 :root {
   color-scheme: light dark;
   --background: light-dark(#ffffff, #140e0d);
@@ -21,7 +21,19 @@
   color-scheme: dark;
 }
 
-/* ---- nền chung */
+/* ---- shared base */
+
+/* The text in the HTML is Vietnamese, so hide the page until app.js sets the language. If the script fails it still shows after 2 seconds. */
+:root[data-loading] body {
+  animation: wait-for-language 2s;
+}
+
+@keyframes wait-for-language {
+  from,
+  to {
+    visibility: hidden;
+  }
+}
 
 * {
   box-sizing: border-box;
@@ -77,7 +89,7 @@ h2 + p {
   color: var(--muted);
 }
 
-/* ---- đầu trang và hai lá cờ */
+/* ---- top of the page and the two flags */
 
 .hero {
   background: var(--brand);
@@ -134,7 +146,7 @@ h2 + p {
   max-width: 34em;
 }
 
-/* ---- khung gõ thử */
+/* ---- typing box */
 
 .paper {
   position: relative;
@@ -238,7 +250,7 @@ h2 + p {
   overflow-wrap: anywhere;
 }
 
-/* ---- nút và ô chọn */
+/* ---- buttons and selects */
 
 button {
   font:
@@ -319,7 +331,7 @@ input[type='checkbox'] {
   accent-color: var(--text);
 }
 
-/* ---- bàn phím trên trang */
+/* ---- on-screen keyboard */
 
 #keyboard {
   margin-top: 12px;
@@ -379,7 +391,7 @@ input[type='checkbox'] {
   color: #171210;
 }
 
-/* ---- ví dụ */
+/* ---- examples */
 
 .cards {
   display: grid;
@@ -433,7 +445,7 @@ input[type='checkbox'] {
   background: var(--soft);
 }
 
-/* ---- biểu đồ và bảng */
+/* ---- charts and tables */
 
 .charts {
   display: grid;
@@ -567,7 +579,7 @@ td.name {
   font-weight: 800;
 }
 
-/* ---- bài tự đo */
+/* ---- self-test */
 
 #self-test {
   margin-top: 20px;
@@ -623,7 +635,7 @@ td.name {
   line-height: 1.15;
 }
 
-/* ---- liên kết và phần tải về */
+/* ---- links and downloads */
 
 .links {
   display: flex;
@@ -716,7 +728,7 @@ select {
   padding: 0 10px;
 }
 
-/* ---- màn hình hẹp: mỗi hàng của bảng thành một khối, tên cột nằm bên trái */
+/* ---- narrow screens: each table row becomes a block, with column names on the left */
 
 @media (max-width: 600px) {
   .examples button {

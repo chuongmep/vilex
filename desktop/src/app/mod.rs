@@ -1,4 +1,4 @@
-//! Phần chung của ba hệ máy: trạng thái, cài đặt, trình đơn, và cách hiểu một phím.
+//! The part shared by the three systems: state, settings, menu, and how to read a key.
 
 #[cfg(any(windows, target_os = "macos", test))]
 mod browser;
@@ -34,14 +34,14 @@ pub enum Key {
     Backspace,
     /// Enter, Tab
     Close,
-    /// phím hoặc chuột làm con trỏ đi chỗ khác
+    /// a key or the mouse moved the cursor elsewhere
     Other,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mode {
     Viet,
-    /// đang gõ tiếng Anh, không thêm dấu
+    /// typing English, no marks added
     Off,
     Paused,
 }
@@ -52,18 +52,18 @@ pub struct App {
     taps: Taps,
     clock: Instant,
     config: Config,
-    /// dấu thời gian của hai tệp lúc đọc hoặc ghi lần cuối
+    /// time marks of the two files when last read or written
     seen: Stamp,
-    /// có lần đổi từ mới, chưa ghi ra đĩa
+    /// a word was changed and is not on disk yet
     dirty: bool,
-    /// máy đang dùng bộ gõ riêng của nó, như Pinyin
+    /// the computer is using its own input method, such as Pinyin
     yielded: bool,
 }
 
 impl App {
     pub fn load() -> App {
         let mut app = App::at(config_dir());
-        // tạm dừng chỉ kéo dài tới lần mở sau
+        // a pause only lasts until the next launch
         if app.config.paused {
             app.config.paused = false;
             app.config.save();
@@ -88,7 +88,7 @@ impl App {
         app
     }
 
-    /// Đưa cài đặt đang có vào bộ đoán chữ
+    /// Passes the current settings to the word guesser
     fn apply(&mut self) {
         self.engine.guess = self.config.guess;
         self.engine.new_style = self.config.new_style;
@@ -100,7 +100,7 @@ impl App {
         self.seen = self.config.stamp();
     }
 
-    /// Đọc lại nếu cửa sổ cài đặt vừa sửa tệp. true: có thay đổi
+    /// Reads again if the settings window just changed a file. true: something changed
     #[allow(dead_code)]
     pub fn sync(&mut self) -> bool {
         if self.dirty || self.config.stamp() == self.seen {
@@ -112,12 +112,12 @@ impl App {
         true
     }
 
-    /// Ghi các từ vừa đổi ra đĩa, nếu có
+    /// Writes newly changed words to disk, if any
     pub fn save_words(&mut self) {
         if !std::mem::take(&mut self.dirty) {
             return;
         }
-        // cửa sổ cài đặt có thể vừa xoá bớt từ: lấy danh sách mới rồi thêm đúng từ vừa đổi
+        // the settings window may have removed words: take the new list, then add exactly the word just changed
         let last = self.engine.fixed.last().cloned();
         if self.config.stamp() != self.seen {
             self.config.reload();
@@ -136,7 +136,7 @@ impl App {
         self.seen = self.config.stamp();
     }
 
-    /// Giao diện tiếng Anh
+    /// English interface
     pub fn english(&self) -> bool {
         self.config.english
     }
@@ -151,7 +151,7 @@ impl App {
         }
     }
 
-    /// Hệ điều hành báo đang có bộ gõ khác nhận phím. true: vừa thay đổi
+    /// The system reports that another input method takes the keys. true: this just changed
     #[allow(dead_code)]
     pub fn yield_to_system(&mut self, on: bool) -> bool {
         if self.yielded == on {
@@ -163,7 +163,7 @@ impl App {
         true
     }
 
-    /// Mục này có dấu chọn không
+    /// Whether this item has a check mark
     pub fn checked(&self, item: Item) -> bool {
         let c = &self.config;
         let is = |method| c.on && !c.paused && c.method == method;
@@ -181,7 +181,7 @@ impl App {
         }
     }
 
-    /// Đổi một cài đặt bật tắt và ghi lại
+    /// Switches an on or off setting and saves it
     pub fn toggle(&mut self, item: Item) {
         self.sync();
         self.save_words();
@@ -191,9 +191,9 @@ impl App {
         self.apply();
     }
 
-    /// Shift hoặc Ctrl vừa nhấn xuống hay nhả ra
+    /// Shift or Ctrl was just pressed or released
     pub fn mod_key(&mut self, modifier: Mod, down: bool) -> Option<Tap> {
-        // Shift và Ctrl+Shift là phím riêng của nhiều bộ gõ khác
+        // Shift and Ctrl+Shift are special keys in many other input methods
         if self.mode() == Mode::Paused {
             self.taps = Taps::default();
             return None;
@@ -211,13 +211,19 @@ impl App {
         self.taps.up(modifier, ms, switch)
     }
 
-    /// Có phím khác hoặc chuột chen vào giữa lúc giữ Shift, Ctrl
+    /// Shift or Ctrl pressed or released while Alt, Cmd or Super is held: a shortcut, not a tap
+    pub fn mod_key_in_shortcut(&mut self, modifier: Mod, down: bool) {
+        self.mod_key(modifier, down);
+        self.not_a_tap();
+    }
+
+    /// Another key or the mouse came in while Shift or Ctrl was held
     pub fn not_a_tap(&mut self) {
         self.taps.interrupt();
     }
 
-    /// Một phím vừa bấm. None: để ứng dụng tự nhận phím đó.
-    /// Some: chặn phím và sửa chữ như chỉ dẫn (Enter, Tab thì gửi lại sau khi sửa)
+    /// A key was just pressed. None: the app gets the key itself.
+    /// Some: block the key and change the text as told (Enter and Tab are sent again after the change)
     pub fn press(&mut self, key: Key) -> Option<Edit> {
         self.not_a_tap();
         if self.mode() != Mode::Viet {
@@ -248,7 +254,7 @@ impl App {
         }
     }
 
-    /// Đổi từ vừa gõ sang cách hiểu kế tiếp
+    /// Changes the last word to its next reading
     pub fn switch(&mut self) -> Option<Edit> {
         if self.mode() != Mode::Viet {
             return None;
@@ -263,13 +269,13 @@ thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
 }
 
-/// Mọi hàm gọi lại của hệ điều hành đều chạy trên luồng chính.
-/// Đừng gọi hệ điều hành bên trong f, vì nó có thể gọi ngược vào đây
+/// Every callback from the operating system runs on the main thread.
+/// Do not call the operating system inside f, because it may call back into here
 pub fn with<R>(f: impl FnOnce(&mut App) -> R) -> R {
     APP.with_borrow_mut(|app| f(app.get_or_insert_with(App::load)))
 }
 
-/// Gõ thử với mô hình đi kèm: < là xoá lùi, ^ là chạm Shift
+/// Tries typing with the bundled model: < is backspace, ^ is a tap on Shift
 pub fn try_keys(keys: &str) -> String {
     with(|app| simulate(&mut app.engine, Kind::Vilex, keys))
 }

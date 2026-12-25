@@ -1,4 +1,4 @@
-//! Hook bàn phím và chuột: nhận phím, sửa chữ bằng SendInput.
+//! Keyboard and mouse hooks: receive keys, fix text with SendInput.
 
 use super::{ffi::*, password::in_password_field, tray, WM_SYNC, WM_TAP};
 use crate::app::{is_browser, with, App, Key, Mod, Tap, CLEAR};
@@ -9,27 +9,27 @@ use std::{
 };
 use vilex_core::typer::Edit;
 
-/// Đánh dấu phím do chính bộ gõ gửi ra, để không xử lý lại
+/// Marks keys sent by the input method itself, so they are not handled again
 const MAGIC: usize = 0x6774_6875;
-/// Máy có phím hay chuột mà hook im lặng lâu hơn mức này thì coi như hook đã bị gỡ
+/// If keys or mouse are used while the hook stays silent longer than this, the hook was removed
 const SILENCE_MS: i32 = 3000;
-/// Mã quét của phím xoá lùi
+/// Scan code of the backspace key
 const BACK_SCAN: u16 = 0x0E;
 
 thread_local! {
     static HOOKS: Cell<[Ptr; 2]> = const { Cell::new([null_mut(); 2]) };
-    /// lúc hook được Windows gọi lần cuối, theo GetTickCount
+    /// when Windows last called the hook, from GetTickCount
     static HEARD: Cell<u32> = const { Cell::new(0) };
-    /// cửa sổ nhận phím lần trước
+    /// the window that received keys last time
     static FRONT: Cell<Ptr> = const { Cell::new(null_mut()) };
-    /// cửa sổ đang dùng là trình duyệt
+    /// the window in use is a browser
     static BROWSER: Cell<bool> = const { Cell::new(false) };
 }
 
-// ---- đặt hook
+// ---- setting the hooks
 
-/// Đặt hook bàn phím và chuột, thay cho hook cũ nếu có.
-/// Đặt hook mới trước rồi mới gỡ hook cũ, để không lọt phím nào
+/// Sets the keyboard and mouse hooks, replacing old ones if any.
+/// Sets the new hook before removing the old one, so no key gets through
 pub unsafe fn hook() -> bool {
     const WH_KEYBOARD_LL: i32 = 13;
     const WH_MOUSE_LL: i32 = 14;
@@ -55,9 +55,9 @@ unsafe fn unhook(hooks: [Ptr; 2]) {
     }
 }
 
-/// Windows lặng lẽ gỡ hook nào trả lời chậm, như lúc máy quá tải hay vừa thức dậy, và không báo gì.
-/// Có phím hay chuột mà hook không được gọi thì đặt lại. Phím vào cửa sổ chạy quyền quản trị cũng
-/// không qua hook: đặt lại khi đó cũng vô hại
+/// Windows silently removes a hook that answers slowly, as under heavy load or after waking up, and reports nothing.
+/// If keys or mouse are used and the hook is not called, set it again. Keys to a window run as administrator also
+/// skip the hook: setting it again then does no harm
 pub unsafe fn rehook_if_removed() {
     let mut last = LastInput {
         size: size_of::<LastInput>() as u32,
@@ -95,12 +95,12 @@ unsafe extern "system" fn on_mouse(code: i32, wparam: usize, lparam: isize) -> i
     CallNextHookEx(null_mut(), code, wparam, lparam)
 }
 
-// ---- hiểu phím
+// ---- reading keys
 
-/// true: chặn phím này
+/// true: block this key
 unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
-    // cả Shift cũng cho qua, để chạm Shift không đổi chữ trong ô mật khẩu.
-    // Quên từ đang gõ, để ra khỏi ô thì không xoá nhầm
+    // let Shift through too, so that a tap on Shift does not change text in a password box.
+    // Forget the current word, so that nothing is deleted by mistake after leaving the box
     if in_password_field() {
         with(|a| {
             a.typer.forget();
@@ -121,7 +121,14 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
         _ => None,
     };
     if let Some(modifier) = modifier {
-        // làm sau khi phím đã nhả hẳn, để ứng dụng không thấy Shift cùng lúc với phím xoá
+        if [VK_MENU, VK_LWIN, VK_RWIN]
+            .into_iter()
+            .any(|vk| is_held(vk))
+        {
+            with(|a| a.mod_key_in_shortcut(modifier, down));
+            return false;
+        }
+        // done after the key is fully released, so the app does not see Shift together with backspace
         if let Some(tap) = with(|a| a.mod_key(modifier, down)) {
             PostMessageW(tray::window(), WM_TAP, (tap == Tap::Toggle) as usize, 0);
         }
@@ -161,9 +168,9 @@ unsafe fn is_held(vk: u16) -> bool {
     GetAsyncKeyState(vk as i32) < 0
 }
 
-/// Ký tự mà phím này gõ ra theo bố cục bàn phím của cửa sổ đang dùng
+/// The character this key types with the keyboard layout of the window in use
 unsafe fn typed_char(event: &KeyEvent, front: Ptr) -> Option<char> {
-    /// không làm đổi trạng thái phím chết của hệ thống
+    /// does not change the system's dead key state
     const KEEP_STATE: u32 = 4;
     let mut state = [0u8; 256];
     let mut buffer = [0u16; 8];
@@ -192,8 +199,8 @@ unsafe fn keyboard_layout(window: Ptr) -> Ptr {
     GetKeyboardLayout(GetWindowThreadProcessId(window, null_mut()))
 }
 
-/// Cửa sổ đang dùng có đang gõ bằng bộ gõ Trung, Nhật, Hàn không.
-/// Ở chế độ chữ Latinh của bộ gõ đó thì vẫn tính là không
+/// Whether the window in use is typing with a Chinese, Japanese or Korean input method.
+/// The Latin mode of that input method still counts as no
 unsafe fn uses_other_ime(front: Ptr) -> bool {
     const CHINESE: usize = 0x04;
     const JAPANESE: usize = 0x11;
@@ -223,7 +230,7 @@ unsafe fn uses_other_ime(front: Ptr) -> bool {
             TIMEOUT_MS,
             &mut answer,
         );
-        // không trả lời: coi như đang bật
+        // no answer: treat it as on
         if ok == 0 {
             1
         } else {
@@ -233,16 +240,16 @@ unsafe fn uses_other_ime(front: Ptr) -> bool {
     ask(IMC_GETOPENSTATUS) != 0 && ask(IMC_GETCONVERSIONMODE) & IME_CMODE_NATIVE != 0
 }
 
-// ---- tiến trình
+// ---- processes
 
-/// Đường dẫn tệp chạy của cửa sổ này. Rỗng nếu không xem được
+/// Path of this window's executable. Empty if it cannot be read
 unsafe fn program_of_window(window: Ptr) -> String {
     let mut pid = 0;
     GetWindowThreadProcessId(window, &mut pid);
     program(pid)
 }
 
-/// Đường dẫn tệp chạy của tiến trình này. Rỗng nếu không xem được
+/// Path of this process's executable. Empty if it cannot be read
 pub unsafe fn program(pid: u32) -> String {
     const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
     let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
@@ -258,9 +265,9 @@ pub unsafe fn program(pid: u32) -> String {
     String::from_utf16_lossy(&buffer[..len as usize])
 }
 
-// ---- sửa chữ
+// ---- fixing text
 
-/// Xoá lùi rồi gõ lại. then: phím gửi tiếp sau khi sửa, gồm mã phím và mã quét
+/// Deletes, then types again. then: the key to send after the fix, as key code and scan code
 pub unsafe fn send(edit: &Edit, then: Option<(u16, u16)>) {
     const INPUT_KEYBOARD: u32 = 1;
     const KEYEVENTF_KEYUP: u32 = 2;
@@ -289,7 +296,7 @@ pub unsafe fn send(edit: &Edit, then: Option<(u16, u16)>) {
     for unit in edit.insert.encode_utf16() {
         inputs.extend(press(0, unit, KEYEVENTF_UNICODE));
     }
-    // chỉ nhấn xuống: lúc nhả thì phím thật tự báo
+    // press only: the real key reports its own release
     if let Some((vk, scan)) = then {
         inputs.push(key(vk, scan, 0));
     }

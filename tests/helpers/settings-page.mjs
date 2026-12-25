@@ -1,4 +1,4 @@
-// Ghép cửa sổ cài đặt thành một tệp HTML, giống cách desktop/src/ui/server.rs làm lúc chạy thật.
+// Joins the settings window into one HTML file, the way desktop/src/ui/server.rs does at run time.
 import fs from 'node:fs';
 import { root } from './core.mjs';
 

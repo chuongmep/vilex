@@ -1,10 +1,10 @@
-//! Lớp gõ: nhận phím, trả về chữ và vị trí con trỏ. Trang web, Windows, macOS và Linux dùng chung.
-//! Không gọi hệ điều hành nên kiểm thử được ở đâu cũng được.
+//! The typing layer: takes keys, returns text and the cursor position. Shared by the web page, Windows, macOS and Linux.
+//! Makes no operating system calls, so it can be tested anywhere.
 //!
-//! - mod.rs lo việc gõ, chốt từ và xoá lùi
-//! - choices.rs lo phím đổi từ
-//! - system.rs đổi kết quả thành việc cần làm cho bộ gõ hệ thống
-//! - word.rs là một từ, và các hàm nhỏ xét ký tự
+//! - mod.rs handles typing, finishing words and backspace
+//! - choices.rs handles the switch key
+//! - system.rs turns the result into what a system input method has to do
+//! - word.rs is one word, and small functions that check characters
 mod choices;
 mod system;
 mod word;
@@ -15,20 +15,24 @@ pub use word::{is_word, Word};
 
 use crate::engine::{to_keys, Context, Engine, Lang, Method, Token};
 use crate::sim;
-use word::{bare, has_tone, is_letter, looks_like_code, string};
+use crate::syl::parse;
+use std::collections::BTreeSet;
+use word::{after_dot, bare, has_tone, is_letter, looks_like_code, string, AfterDot, BeforeDot};
 
-/// Đã viết tiếng Anh từ mức này thì chờ hết từ mới thêm dấu
+/// From this much English on, wait for the end of the word before adding marks
 const CALM: u8 = 3;
 const MAX_UNDO: usize = 200;
-/// Từ dài hơn chừng này thì thôi đoán: không từ thật nào dài vậy, mà mỗi phím lại phải đoán lại cả
-/// từ.
-/// Giữ một phím trong game vài phút là ra từ hàng nghìn chữ, và Windows gỡ hook bàn phím nào trả
-/// lời chậm
+/// Beyond this length stop guessing: no real word is this long, and every key would guess the whole word
+/// again.
+/// Holding a key in a game for a few minutes makes a word of thousands of letters, and Windows removes
+/// a keyboard hook that answers slowly
 const MAX_WORD: usize = 64;
-/// Từ Anh hay gặp hơn mức này thì không bị đổi sang tiếng Nhật
+/// English words more common than this are not turned into Japanese
 const COMMON_ENGLISH: f32 = 13.0;
+/// File extensions and codes that share keys with a Vietnamese word but are rare or missing in the English dictionary: 1.exe, 2.tif
+const CODE_ENDINGS: [&str; 4] = ["aif", "eof", "exe", "tif"];
 
-/// Vilex là kiểu mới. Telex và VNI là luật cũ, dùng để so
+/// Vilex is the new method. Telex and VNI are the classic rules, for comparison
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Kind {
     #[default]
@@ -42,27 +46,27 @@ pub struct Typer {
     pub kind: Kind,
     pub text: Vec<char>,
     pub pos: usize,
-    /// từ đang gõ và từ vừa gõ xong
+    /// the word being typed and the word just finished
     pub cur: Option<Word>,
     pub last: Option<Word>,
-    /// các từ trước last
+    /// the words before last
     ctx: Vec<(String, Lang)>,
-    /// kiểu gõ của bộ đoán chữ ở phím gần nhất
+    /// the method of the guesser at the latest key
     method: Method,
-    /// đang viết tiếng Anh được bao lâu, giữ qua dấu câu
+    /// how long this has been English, kept across punctuation
     english: u8,
-    /// None: không nhớ để hoàn tác
+    /// None: nothing is saved for undo
     undo: Option<Vec<(Vec<char>, usize)>>,
-    /// phần trước mốc này đã giao hẳn cho ứng dụng, không sửa lại được (chỉ IBus dùng)
+    /// the part before this point was handed to the app and cannot be changed (IBus only)
     sent: usize,
-    /// các cách viết tiếng Nhật của từ sắp chốt, do nơi gọi đưa vào
+    /// Japanese spellings of the word about to finish, passed in by the caller
     pub ja: Vec<String>,
-    /// đang ở giữa một từ quá dài: chữ đi thẳng, không đoán, tới hết từ
+    /// inside a word that is too long: letters go straight through until the word ends
     skip: bool,
 }
 
-/// Dấu câu đứng ngay sau cho biết từ vừa gõ là mã.
-/// max-width, max(a, b): từ mượn dính liền với dấu của mã thì để nguyên phím
+/// Punctuation right after a word shows that it was code.
+/// max-width, max(a, b): a loanword attached to code punctuation keeps its raw keys
 fn marks_code(engine: &Engine, sep: char, keys: &str) -> bool {
     match sep {
         '@' | '_' | '\\' => true,
@@ -71,9 +75,18 @@ fn marks_code(engine: &Engine, sep: char, keys: &str) -> bool {
     }
 }
 
-// ---- cho ô nhập
+/// The keys are exactly the letters and marks of this word, in Telex or VNI, in any order.
+/// params giving phấm or dirs giving dí are far guesses, not accepted in code
+fn spells(keys: &str, text: &str) -> bool {
+    let set = |s: &str| s.chars().collect::<BTreeSet<char>>();
+    [false, true]
+        .iter()
+        .any(|vni| set(&to_keys(text, *vni)) == set(keys))
+}
+
+// ---- for input boxes
 impl Typer {
-    /// Cho ô nhập có con trỏ tự do và hoàn tác
+    /// For input boxes with a free cursor and undo
     pub fn new(kind: Kind) -> Typer {
         Typer {
             kind,
@@ -82,7 +95,7 @@ impl Typer {
         }
     }
 
-    /// Ô nhập vừa đổi chữ hoặc đổi chỗ con trỏ mà không qua bộ gõ
+    /// The text or cursor of the box changed without going through the input method
     pub fn set(&mut self, text: Vec<char>, pos: usize) {
         if text != self.text || pos != self.pos {
             self.pos = pos.min(text.len());
@@ -99,7 +112,7 @@ impl Typer {
         }
     }
 
-    /// Nhớ chữ đang có để hoàn tác
+    /// Saves the current text for undo
     pub fn save(&mut self) {
         let Some(undo) = &mut self.undo else { return };
         if undo.last().is_some_and(|(text, _)| *text == self.text) {
@@ -116,7 +129,7 @@ impl Typer {
         self.drop_words();
     }
 
-    /// Như forget_words, nhưng vẫn nhớ là đang viết tiếng Anh
+    /// Like forget_words, but still remembers that this is English
     fn drop_words(&mut self) {
         self.cur = None;
         self.last = None;
@@ -124,13 +137,13 @@ impl Typer {
     }
 }
 
-// ---- gõ
+// ---- typing
 impl Typer {
     pub fn key(&mut self, engine: &mut Engine, c: char) {
         if !is_word(c) {
             return self.finish(engine, c);
         }
-        // giữa một từ quá dài: chữ vào thẳng, không đoán lại cả từ (xem MAX_WORD)
+        // inside a word that is too long: letters go straight in without guessing again (see MAX_WORD)
         let (start, end) = self.word_at_cursor();
         if end - start >= MAX_WORD {
             self.save();
@@ -145,7 +158,7 @@ impl Typer {
         self.pos += 1;
     }
 
-    /// Thay chữ của một từ, cả trong văn bản
+    /// Replaces the text of a word, in the document too
     fn put(&mut self, word: &mut Word, out: &str) {
         let new: Vec<char> = out.chars().collect();
         self.text
@@ -153,9 +166,9 @@ impl Typer {
         word.out = new;
     }
 
-    /// words: (phím thô, chữ đã chốt hoặc rỗng).
-    /// english: đã viết tiếng Anh được bao lâu, xem Engine::english_streak.
-    /// Từ 2 trở lên thì coi như vẫn trong đoạn tiếng Anh
+    /// words: (raw keys, final text or empty).
+    /// english: how long this has been English, see Engine::english_streak.
+    /// 2 or more counts as still inside an English passage
     fn decode(
         engine: &Engine,
         english: u8,
@@ -174,7 +187,7 @@ impl Typer {
         engine.decode(&raw, &locked, context)
     }
 
-    /// Hai từ ngay trước từ đang gõ
+    /// The two words right before the word being typed
     fn context(&self) -> Vec<(String, Lang)> {
         let mut words = self.ctx.clone();
         if let Some(last) = self.last.as_ref().filter(|w| w.joined) {
@@ -190,7 +203,7 @@ impl Typer {
         to_keys(text, self.kind == Kind::Vni || self.method == Method::Vni)
     }
 
-    /// Đầu và cuối của từ có con trỏ, không lấn vào phần đã giao cho ứng dụng
+    /// Start and end of the word with the cursor, not reaching into the part handed to the app
     fn word_at_cursor(&self) -> (usize, usize) {
         let before = &self.text[self.sent.min(self.pos)..self.pos];
         let after = &self.text[self.pos..];
@@ -199,25 +212,51 @@ impl Typer {
         (self.pos - left, self.pos + right)
     }
 
-    /// Bắt đầu một từ, hoặc quay lại một từ tại con trỏ
-    fn open(&mut self) -> Word {
+    /// Starts a word, or goes back to the word at the cursor
+    fn open(&mut self, engine: &Engine) -> Word {
         let (start, end) = self.word_at_cursor();
         let run = self.text[..start]
             .iter()
             .rev()
             .take_while(|c| !c.is_whitespace())
             .count();
-        let code = looks_like_code(&self.text[start - run..start]);
+        let from = start - run;
+        let run = &self.text[from..start];
+        let code = looks_like_code(run);
+        // text with marks is not code, keep typing it as a normal word
+        let marked = !self.text[start..end].iter().all(char::is_ascii);
+        let dot = if code && self.kind == Kind::Vilex && self.method != Method::English {
+            after_dot(run)
+        } else {
+            AfterDot::No
+        };
         let before = start.checked_sub(1).map(|i| self.text[i]);
         if let Some(mut last) = self.last.take() {
             let touching = last.end() + 1 == start;
             if code && touching && last.text() != last.raw && before != Some('/') {
-                // "tôi@" hoá ra là địa chỉ: trả lại phím thô
-                let (raw, old) = (last.raw.clone(), last.out.len());
+                // "tôi@" turns out to be an address: give the raw keys back
+                let (raw, text) = (last.raw.clone(), last.text());
+                let (after, inside) = (self.text.len() - start, self.pos - start);
                 self.put(&mut last, &raw);
-                self.pos = self.pos + last.out.len() - old;
-                let start = start + last.out.len() - old;
-                return Word::new(start, String::new(), String::new(), vec![], code);
+                self.show_before_dot(&mut last, true);
+                let start = self.text.len() - after;
+                self.pos = start + inside;
+                let mut word = Word::new(start, String::new(), String::new(), vec![], code);
+                if dot != AfterDot::No {
+                    // học.rồi: the first word has marks and is not an English word with the same keys, as in os.path
+                    let english = engine.model.en.contains_key(raw.to_lowercase().as_str());
+                    word.after_dot = if !text.is_ascii() && !english {
+                        AfterDot::Likely
+                    } else {
+                        after_dot(&self.text[from..start])
+                    };
+                    word.before_dot = Some(BeforeDot {
+                        raw,
+                        text,
+                        shows_raw: true,
+                    });
+                }
+                return word;
             }
             if last.joined && touching && before == Some(' ') {
                 self.last = Some(last);
@@ -225,7 +264,7 @@ impl Typer {
                 self.ctx.clear();
             }
         }
-        let code = code || self.method == Method::English;
+        let code = (code && (dot == AfterDot::No || !marked)) || self.method == Method::English;
         let left = string(&self.text[start..self.pos]);
         let right = string(&self.text[self.pos..end]);
         let toned = !code && has_tone(&left);
@@ -236,11 +275,63 @@ impl Typer {
         };
         let mut word = Word::new(start, raw, rest, self.text[start..end].to_vec(), code);
         word.toned = toned;
+        if code {
+            word.after_dot = dot;
+        }
         word
     }
 
-    /// Từ đang gõ nếu con trỏ vẫn ở trong nó, không thì mở từ mới
-    fn current_or_open(&mut self) -> Word {
+    /// The word before the period follows the word after it: tooi.com goes back to raw keys, học.rồi gets its marks back
+    fn show_before_dot(&mut self, word: &mut Word, code: bool) {
+        let Some(before) = word.before_dot.as_mut().filter(|b| b.shows_raw != code) else {
+            return;
+        };
+        let (old, new) = if code {
+            (&before.text, &before.raw)
+        } else {
+            (&before.raw, &before.text)
+        };
+        let end = word.start - 1;
+        let Some(start) = end.checked_sub(old.chars().count()) else {
+            return;
+        };
+        if start < self.sent || string(&self.text[start..end]) != *old {
+            return;
+        }
+        self.text.splice(start..end, new.chars());
+        word.start = start + new.chars().count() + 1;
+        before.shows_raw = code;
+    }
+
+    /// Whether the keys after a period give a whole Vietnamese word. If they could be English, a domain or code,
+    /// treat them as code
+    fn is_vietnamese_after_dot(&self, engine: &Engine, word: &Word) -> bool {
+        let keys = word.keys();
+        let low = keys.to_lowercase();
+        let low = low.trim_matches('\'');
+        let done = Self::decode(engine, self.english, &self.context(), &[(&keys, "")]).pop();
+        let Some(token) = done.filter(|t| t.lang == Lang::Vi) else {
+            return false;
+        };
+        let text = token.text.to_lowercase();
+        let text = text.trim_matches('\'');
+        if CODE_ENDINGS.contains(&low) || low.len() < 3 || !spells(low, text) {
+            return false;
+        }
+        let english = engine.model.en.get(low);
+        let likely = word.after_dot == AfterDot::Likely;
+        let standard = parse(text).is_some_and(|(base, tone)| engine.rules.level(&base, tone) == 2);
+        match (token.marks.typed(), likely) {
+            (0, _) | (1, false) => false,
+            (1, true) => standard && english.is_none(),
+            (_, false) => standard && token.marks.is_full() && english.is_none(),
+            // hoof is English too, but TP.Hoof must be Hồ
+            (_, true) => english.is_none_or(|cost| *cost >= COMMON_ENGLISH),
+        }
+    }
+
+    /// The word being typed if the cursor is still inside it, otherwise a new word
+    fn current_or_open(&mut self, engine: &Engine) -> Word {
         let pos = self.pos;
         let fits = |w: &Word| {
             if w.rest.is_empty() {
@@ -253,24 +344,31 @@ impl Typer {
             Some(word) => word,
             None => {
                 self.save();
-                self.open()
+                self.open(engine)
             }
         }
     }
 
     fn letter(&mut self, engine: &Engine, key: char) {
         self.method = engine.method;
-        let mut word = self.current_or_open();
+        let mut word = self.current_or_open(engine);
         if word.locked {
             word.locked = false;
+            let after_dot = std::mem::replace(&mut word.after_dot, AfterDot::No);
             if word.text() == word.keys() {
                 word.code = true;
             } else {
+                word.code &= after_dot == AfterDot::No;
                 word.raw = self.keys_of(&word.text());
                 word.toned = has_tone(&word.text());
             }
         }
         word.push_key(key);
+        if word.after_dot != AfterDot::No {
+            word.code = !self.is_vietnamese_after_dot(engine, &word);
+            let code = word.code;
+            self.show_before_dot(&mut word, code);
+        }
         word.choices.clear();
         word.kept = false;
         let (show, guess) = self.preview(engine, &word);
@@ -288,8 +386,8 @@ impl Typer {
         self.cur = Some(word);
     }
 
-    /// Chữ hiện ra khi đang gõ dở, và chữ sẽ ra khi hết từ.
-    /// Chỉ áp những dấu đã gõ, phần đoán chờ tới khi hết từ
+    /// The text shown while typing, and the text once the word ends.
+    /// Only typed marks are applied, guesses wait until the word ends
     fn preview(&self, engine: &Engine, word: &Word) -> (String, String) {
         let keys = word.keys();
         if word.code {
@@ -303,8 +401,8 @@ impl Typer {
         let Some(token) = done else {
             return (keys.clone(), keys);
         };
-        // giữa đoạn tiếng Anh thì chờ hết từ mới thêm dấu, để ther không nhảy thành thẻ rồi lại
-        // thành there
+        // inside English, wait for the end of the word, so that ther does not jump to thẻ and then
+        // to there
         let only_guessed =
             token.lang == Lang::Vi && token.marks.mark_keys() == 0 && keys.is_ascii();
         let show = if self.english < CALM && !only_guessed {
@@ -319,7 +417,7 @@ impl Typer {
         sim::classic(keys, self.kind == Kind::Vni, check, &engine.rules)
     }
 
-    /// Hết một từ: chốt từ đó, và được sửa lại đúng một từ ngay trước nó
+    /// A word ends: make it final, and exactly one word before it may still be revised
     pub fn finish(&mut self, engine: &mut Engine, sep: char) {
         let ja = std::mem::take(&mut self.ja);
         if let Some(word) = self.cur.take() {
@@ -347,15 +445,16 @@ impl Typer {
         } else if word.code || code_after {
             if code_after && !word.locked {
                 self.put(&mut word, &keys);
+                self.show_before_dot(&mut word, true);
             }
             word.lang = Lang::En;
             if let Some(previous) = previous {
                 self.ctx.push((previous.text(), previous.lang));
             }
         } else {
-            // vừa xoá lùi: phím thô suy ra từ chữ còn lại có thể không thành âm tiết nào (ddaaf),
-            // nên giữ đúng chữ có dấu đang thấy.
-            // Chữ đang thấy mà chính là phím thô (gõ dư q rồi xoá: tooi) thì vẫn giải mã như thường
+            // just after a backspace: raw keys worked out from the remaining letters may form no syllable (ddaaf),
+            // so keep exactly the marked text on screen.
+            // If the text on screen is the raw keys themselves (an extra q typed and deleted: tooi), decode as usual
             if word.kept && word.text() != keys {
                 word.locked = true;
             }
@@ -375,7 +474,7 @@ impl Typer {
         self.ctx.drain(..old);
     }
 
-    /// Đoán từ này cùng từ ngay trước, sửa luôn từ trước nếu cần
+    /// Guesses this word together with the previous one, and revises the previous one if needed
     fn decode_with_previous(
         &mut self,
         engine: &mut Engine,
@@ -406,7 +505,7 @@ impl Typer {
         tokens.pop()
     }
 
-    /// Nhận chữ bộ đoán đưa ra, trừ khi từ này là tiếng Nhật
+    /// Accepts the guesser's text, unless this word is Japanese
     fn accept(
         &mut self,
         engine: &Engine,
@@ -437,7 +536,7 @@ impl Typer {
             }
             Some(_) => {}
             None => {
-                // xoá dấu cách sau từ vừa gõ: quay lại gõ tiếp từ đó
+                // deleting the space after the word just typed: go back to typing that word
                 let pos = self.pos;
                 let just_after = |w: &mut Word| w.joined && w.end() + 1 == pos;
                 if let Some(last) = self.last.take_if(just_after) {
@@ -457,11 +556,18 @@ impl Typer {
         self.text.remove(self.pos);
     }
 
-    /// Bỏ chữ cuối của từ đang gõ
+    /// Removes the last letter of the word being typed
     fn shorten(&mut self, mut word: Word) {
         self.remove_before_cursor();
         word.out.pop();
         let text = word.text();
+        if word.after_dot != AfterDot::No {
+            // if marks remain, this is a normal word from now on, if not, check it again from the start
+            word.code = text.is_ascii();
+            if !word.code {
+                word.after_dot = AfterDot::No;
+            }
+        }
         word.toned = !word.code && has_tone(&text);
         word.raw = if word.code {
             text.clone()
@@ -478,7 +584,7 @@ impl Typer {
     }
 }
 
-/// Gõ thử một chuỗi phím: < là xoá lùi, ^ là chạm Shift
+/// Tries a key sequence: < is backspace, ^ is a tap on Shift
 pub fn simulate(engine: &mut Engine, kind: Kind, keys: &str) -> String {
     engine.reset();
     let mut typer = Typer::new(kind);

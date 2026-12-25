@@ -1,10 +1,10 @@
-//! Các mục trong trình đơn, dùng chung cho trình đơn của ba hệ máy và cửa sổ cài đặt.
+//! Menu items, shared by the menus of the three systems and the settings window.
 
-/// Các mục trong trình đơn. Số hiệu bắt đầu từ 1.
-/// ui/settings.js gọi các mục này bằng số hiệu, nên mục mới phải thêm vào cuối
+/// Menu items. The numbers start at 1.
+/// ui/settings.js calls these items by number, so new items must go at the end
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(usize)]
-#[allow(dead_code)] // mỗi hệ máy dùng một phần
+#[allow(dead_code)] // each system uses some of them
 pub enum Item {
     On = 1,
     Guess,
@@ -21,7 +21,7 @@ pub enum Item {
 }
 
 impl Item {
-    /// Các mục theo đúng thứ tự trong trình đơn. On không có mặt vì đã có Mix, Telex, VNI và English
+    /// Items in menu order. On is missing because Mix, Telex, VNI and English are there
     #[allow(dead_code)]
     pub const ALL: [Item; 11] = [
         Item::Settings,
@@ -84,7 +84,7 @@ impl Item {
         }
     }
 
-    /// Trước mục này có một vạch ngăn trong trình đơn
+    /// There is a separator before this item in the menu
     #[allow(dead_code)]
     pub fn starts_group(self) -> bool {
         matches!(self, Item::Mix | Item::Pause | Item::Guess | Item::Quit)

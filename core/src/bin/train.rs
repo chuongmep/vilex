@@ -1,6 +1,6 @@
-//! Huấn luyện mô hình: đếm bộ ba âm tiết từ văn bản, tỉa theo lượng thông tin, ghi tệp nhị phân
-//! gọn.
-//! Chạy: train <thư mục dữ liệu> <tệp ra> <số bigram> <số trigram> <trọng số lời nói>
+//! Trains the model: counts syllable trigrams in text, prunes them by information, and writes a
+//! compact binary file.
+//! Run: train <data folder> <output file> <bigrams> <trigrams> <weight of spoken text>
 use std::collections::HashMap;
 use std::fs;
 use vilex_core::model::{hash, pair_key, triple_key};
@@ -9,31 +9,31 @@ use vilex_core::syl::{parse, Rules};
 const DIGITS: [&str; 11] = [
     "không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín", "mốt",
 ];
-/// Số từ nước ngoài hay gặp nhất được đưa vào từ vựng
+/// How many of the most common foreign words go into the vocabulary
 const MAX_FOREIGN: usize = 6000;
 const SORT_THREADS: usize = 4;
-/// Âm tiết vào từ vựng khi gặp ít nhất chừng này lần trong văn bản, hoặc trong phụ đề
+/// A syllable enters the vocabulary when seen at least this often in the text, or in the subtitles
 const MIN_COUNT: f32 = 12.0;
 const MIN_SUBTITLE_COUNT: f64 = 40.0;
-/// Hệ số lùi khi tính một cụm giúp được bao nhiêu so với cụm ngắn hơn
+/// Backoff factor when working out how much a group helps compared with a shorter one
 const BACKOFF: f64 = 0.4;
-/// Bảng băm đầy chừng này phần
+/// How full the hash table gets
 const TABLE_LOAD: f64 = 0.88;
-/// Tránh ln(0) cho từ chưa gặp
+/// Avoids ln(0) for words never seen
 const FLOOR: f64 = 1e-9;
 
-/// Khoá của cụm và số lần gặp, đã xếp theo khoá
+/// Keys of the groups and their counts, sorted by key
 type Counts = Vec<(u64, f32)>;
 
-/// Cụm đáng giữ
+/// A group worth keeping
 struct Gram {
-    /// giúp đoán tốt hơn bao nhiêu
+    /// how much it improves guessing
     gain: f64,
     key: u64,
     cost: u8,
 }
 
-// ---- đếm
+// ---- counting
 
 fn sort_and_count(mut keys: Vec<u64>) -> Vec<(u64, u32)> {
     let size = keys.len().div_ceil(SORT_THREADS).max(1);
@@ -42,7 +42,7 @@ fn sort_and_count(mut keys: Vec<u64>) -> Vec<(u64, u32)> {
             scope.spawn(move || chunk.sort_unstable());
         }
     });
-    // trộn các phần đã xếp
+    // merge the sorted parts
     let mut parts: Vec<&[u64]> = keys.chunks(size).collect();
     let mut counts = vec![];
     while let Some(key) = parts.iter().filter_map(|p| p.first()).min().copied() {
@@ -57,7 +57,7 @@ fn sort_and_count(mut keys: Vec<u64>) -> Vec<(u64, u32)> {
     counts
 }
 
-/// Cộng hai bảng đếm, bảng thứ hai nhân với weight
+/// Adds two count tables, the second one multiplied by weight
 fn merge(first: &[(u64, u32)], second: &[(u64, u32)], weight: f32) -> Counts {
     let mut parts = [(first, 1.0), (second, weight)];
     let mut merged = vec![];
@@ -79,14 +79,14 @@ fn merge(first: &[(u64, u32)], second: &[(u64, u32)], weight: f32) -> Counts {
     merged
 }
 
-/// Âm tiết hợp luật dưới dạng chữ chưa có thanh rồi tới số thanh: đươc5
+/// A well-formed syllable as its letters without the tone, then the tone number: đươc5
 fn canonical(rules: &Rules, word: &str) -> Option<String> {
     let (base, tone) = parse(word)?;
     (rules.level(&base, tone) > 0).then(|| format!("{base}{tone}"))
 }
 
-/// Cắt văn bản thành các đoạn rồi đưa từng đoạn cho f.
-/// Với wiki thì bỏ các dãy chữ số đọc thành lời của viwik18
+/// Splits the text into passages and passes each one to f.
+/// For wiki, drops the digit sequences that viwik18 spelled out as words
 fn for_each_segment<'a>(text: &'a str, wiki: bool, f: &mut dyn FnMut(&[&'a str])) {
     for part in text.split(if wiki { "  " } else { "\n" }) {
         let words: Vec<&str> = part.split_whitespace().collect();
@@ -134,11 +134,11 @@ fn count_words(text: &str, wiki: bool) -> HashMap<String, u32> {
     counts
 }
 
-/// Khoá của mọi từ đơn, cặp và bộ ba trong văn bản
+/// Keys of every single word, pair and trigram in the text
 fn collect_grams(text: &str, wiki: bool, ids: &HashMap<&str, u16>) -> [Vec<u64>; 3] {
     let [mut singles, mut pairs, mut triples] = [vec![], vec![], vec![]];
     for_each_segment(text, wiki, &mut |segment| {
-        // 1 là dấu mở câu
+        // 1 is the sentence start marker
         let (mut a, mut b) = (1u64, 1u64);
         for word in segment {
             let c = ids.get(*word).copied().unwrap_or(0) as u64;
@@ -151,7 +151,7 @@ fn collect_grams(text: &str, wiki: bool, ids: &HashMap<&str, u16>) -> [Vec<u64>;
     [singles, pairs, triples]
 }
 
-/// Chạy f trên từng văn bản, mỗi văn bản một luồng
+/// Runs f on each text, one thread per text
 fn in_parallel<T: Send>(texts: &[String], f: impl Fn(&str) -> T + Sync) -> Vec<T> {
     std::thread::scope(|scope| {
         let f = &f;
@@ -160,18 +160,18 @@ fn in_parallel<T: Send>(texts: &[String], f: impl Fn(&str) -> T + Sync) -> Vec<T
     })
 }
 
-// ---- dữ liệu vào
+// ---- input data
 
 struct Sources {
     wiki: Vec<String>,
-    /// lời nói, không bắt buộc
+    /// spoken text, optional
     talk: String,
     subtitles: Frequencies,
     wordfreq: Frequencies,
     english: Vec<(String, f64)>,
 }
 
-/// Tần suất của các âm tiết hợp luật
+/// Frequencies of the well-formed syllables
 struct Frequencies {
     counts: HashMap<String, f64>,
     total: f64,
@@ -195,7 +195,7 @@ impl Frequencies {
     }
 }
 
-/// Mỗi dòng là một từ, dấu ngăn, rồi một số
+/// Each line is a word, a separator, then a number
 fn read_table(path: &str, separator: char) -> Vec<(String, f64)> {
     let text = fs::read_to_string(path).unwrap();
     text.lines()
@@ -224,10 +224,10 @@ impl Sources {
     }
 }
 
-// ---- từ vựng
+// ---- vocabulary
 
 struct Vocabulary {
-    /// hai chỗ đầu dành cho từ lạ và dấu mở câu, rồi tới âm tiết, rồi từ nước ngoài
+    /// the first two places are for unknown words and the sentence start, then syllables, then foreign words
     names: Vec<String>,
     syllable_count: usize,
 }
@@ -256,10 +256,10 @@ impl Vocabulary {
             .map(|(name, _)| name)
             .collect();
         known.sort();
-        // cùng số lần gặp thì xếp theo chữ, để chạy lại ra đúng một tệp
+        // equal counts are sorted by text, so that running again gives exactly the same file
         foreign.sort_by(|x, y| y.1.total_cmp(&x.1).then_with(|| x.0.cmp(y.0)));
         foreign.truncate(MAX_FOREIGN);
-        eprintln!("am tiet {} tu ngoai {}", known.len(), foreign.len());
+        eprintln!("syllables {} foreign words {}", known.len(), foreign.len());
 
         let syllable_count = known.len();
         let mut names = vec!["<f>".to_string(), "<s>".to_string()];
@@ -271,7 +271,7 @@ impl Vocabulary {
         }
     }
 
-    /// Số hiệu của từng từ có trong văn bản
+    /// Number of each word in the text
     fn ids<'a>(
         &self,
         words: impl Iterator<Item = &'a String>,
@@ -293,7 +293,7 @@ impl Vocabulary {
             .collect()
     }
 
-    /// Xác suất từng từ. Âm tiết thì trộn wiki kèm lời nói, phụ đề và wordfreq
+    /// Probability of each word. Syllables blend wiki with spoken text, subtitles and wordfreq
     fn probabilities(&self, singles: &Counts, sources: &Sources) -> Vec<f64> {
         let total: f64 = singles.iter().map(|x| x.1 as f64).sum();
         let counts: HashMap<u64, f64> = singles.iter().map(|x| (x.0, x.1 as f64)).collect();
@@ -315,16 +315,16 @@ impl Vocabulary {
     }
 }
 
-// ---- tỉa
+// ---- pruning
 
-/// Giữ những cụm giúp nhiều nhất
+/// Keeps the groups that help the most
 fn keep_best(mut grams: Vec<Gram>, max: usize) -> Vec<Gram> {
     grams.sort_by(|x, y| y.gain.total_cmp(&x.gain));
     grams.truncate(max);
     grams
 }
 
-/// Cụm này đoán tốt hơn cụm ngắn hơn bao nhiêu. None: không giúp gì
+/// How much better this group guesses than the shorter one. None: it does not help
 fn gram(key: u64, count: f64, context_total: f64, shorter: f64) -> Option<Gram> {
     let p = count / context_total;
     let gain = count * (p.ln() - (BACKOFF * shorter).ln());
@@ -335,7 +335,7 @@ fn gram(key: u64, count: f64, context_total: f64, shorter: f64) -> Option<Gram> 
     })
 }
 
-/// Tổng số lần gặp của từng phần đứng trước
+/// Total count for each leading part
 fn context_totals(counts: &Counts) -> HashMap<u64, f64> {
     let mut totals: HashMap<u64, f64> = HashMap::new();
     for (key, count) in counts {
@@ -358,7 +358,7 @@ fn prune_pairs(counts: &Counts, singles: &[f64], max: usize) -> Vec<Gram> {
 
 fn prune_triples(counts: &Counts, pairs: &[Gram], singles: &[f64], max: usize) -> Vec<Gram> {
     let totals = context_totals(counts);
-    // xác suất đúng như lúc đọc lại từ tệp
+    // the exact probability as it will be read back from the file
     let pairs: HashMap<u64, f32> = pairs
         .iter()
         .map(|g| (g.key, (-(g.cost as f32) / 12.0).exp()))
@@ -375,14 +375,14 @@ fn prune_triples(counts: &Counts, pairs: &[Gram], singles: &[f64], max: usize) -
     keep_best(grams.collect(), max)
 }
 
-// ---- ghi tệp. Định dạng khớp với model.rs
+// ---- writing the file. The format matches model.rs
 
-/// Chi phí -ln(p) thành một byte
+/// A cost -ln(p) as one byte
 fn quantize(p: f64) -> u8 {
     (-(p.ln()) * 12.0).round().clamp(0.0, 255.0) as u8
 }
 
-/// Các phần của tệp mô hình, mỗi phần có 4 byte độ dài đứng trước
+/// The parts of the model file, each with its 4-byte length in front
 #[derive(Default)]
 struct Output(Vec<u8>);
 
@@ -400,7 +400,7 @@ impl Output {
         self.section(lines.collect::<Vec<_>>().join("\n").as_bytes());
     }
 
-    /// Bảng băm dò tuyến tính: size dấu vân tay 16 bit, rồi tới size chi phí
+    /// Hash table with linear probing: size 16-bit fingerprints, then size costs
     fn table(&mut self, items: impl ExactSizeIterator<Item = (u64, u8)>) {
         let size = (items.len() as f64 / TABLE_LOAD) as usize + 1;
         let mut fingerprints = vec![0u16; size];
@@ -421,7 +421,7 @@ impl Output {
     }
 }
 
-/// Chi phí của từng bộ ba chữ cái, để chấm từ Anh lạ
+/// Cost of each letter trigram, for scoring unknown English words
 fn letter_costs(english: &[(String, f64)]) -> Vec<u8> {
     let mut weights = vec![0.02f64; 27 * 27 * 27];
     for (word, p) in english {
@@ -476,7 +476,7 @@ fn main() {
         merge(&wiki, &talk, talk_weight)
     });
     eprintln!(
-        "dem xong: {} {} {}",
+        "counted: {} {} {}",
         singles.len(),
         pairs.len(),
         triples.len()
@@ -485,7 +485,7 @@ fn main() {
     let probabilities = vocabulary.probabilities(&singles, &sources);
     let pairs = prune_pairs(&pairs, &probabilities, max_pairs);
     let triples = prune_triples(&triples, &pairs, &probabilities, max_triples);
-    eprintln!("giu {} {}", pairs.len(), triples.len());
+    eprintln!("kept {} {}", pairs.len(), triples.len());
 
     let costs = |p: &[f64]| p.iter().map(|p| quantize(*p)).collect::<Vec<u8>>();
     let english = &sources.english;
@@ -502,10 +502,10 @@ fn main() {
         let [a, b, c] = [g.key >> 32, g.key >> 16, g.key].map(|x| x as u16);
         (triple_key(a, b, c), g.cost)
     }));
-    // tiếng Anh: từ và tần suất, cộng bộ ba chữ cái cho từ lạ
+    // English: words and frequencies, plus letter trigrams for unknown words
     out.lines(english.iter().map(|x| x.0.as_str()));
     out.section(&costs(&english_probabilities));
     out.section(&letter_costs(english));
     fs::write(&args[2], &out.0).unwrap();
-    eprintln!("ghi {} byte", out.0.len());
+    eprintln!("wrote {} bytes", out.0.len());
 }

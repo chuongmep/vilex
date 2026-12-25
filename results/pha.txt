@@ -1,13 +1,13 @@
-Tên riêng, địa danh 12/12
-Mã, đường dẫn, số 18/18
-Anh trùng âm tiết Việt 12/16
-Tiếng lóng, viết tắt 8/10
-Vần hiếm 12/12
-Gõ chồng phím, bỏ dấu muộn 13/13
-tong 75/81
-Anh trùng âm tiết Việt: nghe nhacj too quas -> nghe nhạc tô quá (muon nghe nhạc too quá)
-Anh trùng âm tiết Việt: queue ddaayf -> quêu đầy (muon queue đầy)
-Anh trùng âm tiết Việt: own -> ơn (muon own)
-Anh trùng âm tiết Việt: nhaf cos car -> nhà có cả (muon nhà có car)
-Tiếng lóng, viết tắt: khphas -> khphas (muon khphá)
-Tiếng lóng, viết tắt: okie nha -> okie nhà (muon okie nha)
+Names and places 12/12
+Code, paths, numbers 18/18
+English that matches Vietnamese 12/16
+Slang, abbreviations 8/10
+Rare rhymes 12/12
+Overlapping keys, late marks 13/13
+total 75/81
+English that matches Vietnamese: nghe nhacj too quas -> nghe nhạc tô quá (expected nghe nhạc too quá)
+English that matches Vietnamese: queue ddaayf -> quêu đầy (expected queue đầy)
+English that matches Vietnamese: own -> ơn (expected own)
+English that matches Vietnamese: nhaf cos car -> nhà có cả (expected nhà có car)
+Slang, abbreviations: khphas -> khphas (expected khphá)
+Slang, abbreviations: okie nha -> okie nhà (expected okie nha)

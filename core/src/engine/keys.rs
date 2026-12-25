@@ -1,11 +1,11 @@
-//! Đổi chữ đã có dấu về phím thô.
+//! Turns marked text back into raw keys.
 use super::Method;
 use crate::syl::{plain, TONED};
 
 const TELEX_TONES: [char; 6] = [' ', 's', 'f', 'r', 'x', 'j'];
 const VNI_TONES: [char; 6] = [' ', '1', '2', '3', '4', '5'];
 
-/// Phím dấu mũ, móc, trăng, gạch đi sau một chữ cái. None: chữ không cần phím dấu
+/// The key for the circumflex, horn, breve or bar after a letter. None: the letter needs no mark key
 pub(crate) fn mark_key(letter: char, vni: bool) -> Option<char> {
     match (letter, vni) {
         ('ă' | 'ơ' | 'ư', false) => Some('w'),
@@ -18,8 +18,8 @@ pub(crate) fn mark_key(letter: char, vni: bool) -> Option<char> {
     }
 }
 
-/// Đưa chữ đã có dấu về phím thô, để quay lại sửa một từ cũ vẫn gõ tiếp được:
-/// "việ" thành "vieej", kiểu VNI thì thành "vie65"
+/// Turns marked text back into raw keys, so that typing can go on in an older word:
+/// "việ" becomes "vieej", or "vie65" with VNI
 pub fn to_keys(text: &str, vni: bool) -> String {
     let mut keys = String::new();
     let mut tone = 0;
@@ -47,9 +47,23 @@ pub fn to_keys(text: &str, vni: bool) -> String {
         }
     }
     if tone > 0 {
-        keys.push(if vni { VNI_TONES } else { TELEX_TONES }[tone]);
+        // in 'việt' the tone key still belongs to the word and goes before the closing quote
+        let end = keys.trim_end_matches('\'').len();
+        keys.insert(end, if vni { VNI_TONES } else { TELEX_TONES }[tone]);
     }
     keys
+}
+
+/// Splits off single quotes at both ends: 'việt' becomes ', việt and '. A quote between two letters belongs to the word:
+/// don't. If there are only quotes, leave them alone
+pub(super) fn split_quotes(word: &str) -> (&str, &str, &str) {
+    let from_word = word.trim_start_matches('\'');
+    let core = from_word.trim_end_matches('\'');
+    if core.is_empty() {
+        return ("", word, "");
+    }
+    let start = word.len() - from_word.len();
+    (&word[..start], core, &from_word[core.len()..])
 }
 
 pub(super) fn is_tone_letter(c: char) -> bool {
@@ -57,7 +71,7 @@ pub(super) fn is_tone_letter(c: char) -> bool {
 }
 
 impl Method {
-    /// Telex thì số chỉ là số, VNI thì chữ chỉ là chữ
+    /// In Telex digits are only digits, in VNI letters are only letters
     pub(super) fn accepts(self, key: char) -> bool {
         match self {
             Method::Telex => !key.is_ascii_digit(),

@@ -1,7 +1,7 @@
-//! Gõ liên tục rất lâu với một bộ gõ không bao giờ khởi động lại, như máy để Vilex chạy nhiều năm.
-//! Đếm từng byte đang giữ trên heap: sau lúc làm nóng, bộ nhớ không được tăng theo số phím đã gõ.
-//! Cũng đo phím chậm nhất, vì Windows tự gỡ hook bàn phím nếu hook trả lời quá lâu.
-//! Mặc định 400.000 phím. Chạy dài hơn: VILEX_PHIM=20000000 cargo test --release --test long_run --
+//! Types for a very long time with one input method that never restarts, like a computer that runs Vilex for years.
+//! Counts every byte held on the heap: after warming up, memory must not grow with the number of keys.
+//! Also measures the slowest key, because Windows removes a keyboard hook that takes too long.
+//! 400,000 keys by default. For a longer run: VILEX_PHIM=20000000 cargo test --release --test long_run --
 //! --nocapture
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicIsize, Ordering::Relaxed};
@@ -71,7 +71,7 @@ const WORDS: [&str; 30] = [
     "mix",
 ];
 
-/// Cách desktop dùng Typer: một Typer::tail() sống suốt đời tiến trình, sửa bằng edit_*
+/// How desktop uses Typer: one Typer::tail() for the life of the process, edited with edit_*
 struct Session {
     e: Engine,
     t: Typer,
@@ -103,8 +103,8 @@ impl Session {
         self.keys += 1;
         r
     }
-    /// Một câu khoảng 30 từ, có xoá lùi, đổi từ bằng Shift, Enter, đổi kiểu gõ và con trỏ đi chỗ
-    /// khác
+    /// A sentence of about 30 words, with backspace, Shift changes, Enter, method changes and the cursor moving
+    /// away
     fn sentence(&mut self) {
         for _ in 0..30 {
             let w = WORDS[self.next(WORDS.len())];
@@ -126,7 +126,7 @@ impl Session {
             }
             let end = if self.next(8) == 0 { '.' } else { ' ' };
             self.timed(|e, t| t.edit_key(e, end));
-            // Shift đổi từ thì ghi nhớ từ đó, như desktop gọi Engine::fix
+            // When Shift changes a word it is remembered, as desktop calls Engine::fix
             if self.next(40) == 0 {
                 if let Some(l) = self.t.last.as_ref() {
                     let (raw, text) = (l.keys(), format!("{}{}", l.text(), self.keys % 997));
@@ -151,7 +151,7 @@ fn memory_stays_flat() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(400_000);
     let mut s = Session::new();
-    // làm nóng: danh sách từ đã đổi đầy tới trần 500, các bộ đệm đạt cỡ lớn nhất
+    // warm up: the list of changed words fills to its cap of 500, the buffers reach their largest size
     while s.keys < total / 4 {
         s.sentence();
     }
@@ -168,36 +168,36 @@ fn memory_stays_flat() {
     let end = live_kb();
     let rate = (s.keys - total / 4) as f64 / start.elapsed().as_secs_f64();
     println!(
-        "sau làm nóng {base:.0} KB, giữa chừng {:?}, cuối {end:.0} KB, đỉnh {peak:.0} KB",
+        "after warm-up {base:.0} KB, midway {:?}, end {end:.0} KB, peak {peak:.0} KB",
         marks
             .iter()
-            .map(|m| format!("{} phím: {:.0} KB", m.0, m.1))
+            .map(|m| format!("{} keys: {:.0} KB", m.0, m.1))
             .collect::<Vec<_>>()
     );
     println!(
-        "{} phím, {rate:.0} phím/giây, phím chậm nhất {:?}, từ đã đổi {}",
+        "{} keys, {rate:.0} keys/second, slowest key {:?}, changed words {}",
         s.keys,
         s.slowest,
         s.e.fixed.len()
     );
     assert!(s.e.fixed.len() <= 500);
-    // lệch vài KB là do độ dài từ ngẫu nhiên lúc dừng. Rò rỉ thật thì tăng theo số phím, gấp đôi
-    // phím là gấp đôi
+    // a few KB of difference come from random word lengths at the stop. A real leak grows with the keys, twice
+    // the keys is twice the leak
     assert!(
         end - base < 64.0,
-        "bộ nhớ tăng {:.0} KB sau {} phím",
+        "memory grew by {:.0} KB after {} keys",
         end - base,
         s.keys - total / 4
     );
     assert!(
         s.slowest < Duration::from_millis(100),
-        "có phím mất {:?}",
+        "one key took {:?}",
         s.slowest
     );
 }
 
-/// Giữ một phím chữ thật lâu, hay gõ một chuỗi dài không có dấu cách: mỗi phím vẫn phải nhanh, và
-/// gõ tiếp vẫn đúng
+/// Holding a letter key for a long time, or a long run without spaces: every key must stay fast, and
+/// typing afterwards still works
 #[test]
 fn long_word_stays_fast() {
     let mut s = Session::new();
@@ -215,18 +215,18 @@ fn long_word_stays_fast() {
         s.slowest = s.slowest.max(d);
     }
     println!(
-        "thời gian một phím theo độ dài từ: {worst:?}, chậm nhất {:?}, Typer giữ {} ký tự",
+        "time per key by word length: {worst:?}, slowest {:?}, Typer holds {} characters",
         s.slowest,
         s.t.text.len()
     );
     assert!(
         s.slowest < Duration::from_millis(20),
-        "từ dài làm một phím mất {:?}",
+        "a long word made one key take {:?}",
         s.slowest
     );
     assert!(
         s.t.text.len() <= 2 * 256,
-        "Typer giữ {} ký tự",
+        "Typer holds {} characters",
         s.t.text.len()
     );
     let tail: String = screen[screen.len() - 10..].iter().collect();
@@ -234,11 +234,11 @@ fn long_word_stays_fast() {
     assert_eq!(
         screen[..20_000].iter().collect::<String>(),
         "a".repeat(20_000),
-        "chữ a đi thẳng, không mất, không thành â"
+        "the a's go straight through, none lost, none turned into â"
     );
 }
 
-/// IBus giữ từ đang gõ ở dạng chữ tạm: từ quá dài phải được giao hẳn cho ứng dụng, không được mất
+/// IBus keeps the current word as temporary text: a word that is too long must go to the app, nothing may be lost
 #[test]
 fn long_word_is_handed_over() {
     let mut s = Session::new();
@@ -252,7 +252,7 @@ fn long_word_is_handed_over() {
     assert_eq!(sent + &rest, "x".repeat(200) + " ok ");
 }
 
-/// Trang web dùng Typer::new với key(): giữ phím trong khung gõ thử cũng không được làm treo tab
+/// The web page uses Typer::new with key(): holding a key in the typing box must not hang the tab either
 #[test]
 fn long_word_on_the_web_stays_fast() {
     let mut s = Session::new();
@@ -264,10 +264,10 @@ fn long_word_on_the_web_stays_fast() {
         slowest = slowest.max(at.elapsed());
     }
     let text: String = t.text.iter().collect();
-    println!("web: chậm nhất {slowest:?}");
+    println!("web: slowest {slowest:?}");
     assert!(
         slowest < Duration::from_millis(20),
-        "một phím mất {slowest:?}"
+        "one key took {slowest:?}"
     );
     assert!(
         text.starts_with(&"a".repeat(5000)) && text.ends_with(" việt "),

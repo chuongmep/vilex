@@ -1,9 +1,9 @@
-//! Hình của biểu tượng ở khay Windows và thanh trình đơn macOS.
+//! The picture of the icon in the Windows tray and the macOS menu bar.
 
 use super::Mode;
 
-/// Ô vuông bo góc, bên trong là chữ V khi bật, chữ E khi tắt, hai vạch khi tạm dừng.
-/// Tâm ở 0, ô vuông tới 15,5 mỗi phía. None: ngoài ô vuông, Some(true): thuộc chữ
+/// A rounded square with the letter V when on, the letter E when off, two bars when paused.
+/// The center is 0, the square reaches 15.5 on each side. None: outside the square, Some(true): part of the letter
 pub fn icon_at(mode: Mode, x: f32, y: f32) -> Option<bool> {
     let letter = y.abs() < 9.5
         && match mode {

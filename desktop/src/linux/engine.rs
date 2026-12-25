@@ -1,4 +1,4 @@
-//! Bộ gõ chạy trong IBus: nhận phím, hiện chữ tạm, giao chữ cho ứng dụng.
+//! The input method inside IBus: takes keys, shows temporary text, hands text to the app.
 
 use super::{ffi::*, IBUS_NAME};
 use crate::{
@@ -12,24 +12,28 @@ use std::{
 };
 use vilex_core::typer::is_word;
 
-/// Ô nhập mật khẩu và mã PIN, theo IBusInputPurpose
+/// Input boxes for passwords and PINs, from IBusInputPurpose
 const PASSWORD: c_uint = 8;
 const PIN: c_uint = 9;
-/// IBUS_ENGINE_PREEDIT_COMMIT: rời ô thì ứng dụng tự nhận nốt chữ tạm
+/// IBUS_ENGINE_PREEDIT_COMMIT: on leaving the box the app takes the remaining temporary text itself
 const COMMIT_ON_LEAVE: c_uint = 1;
-/// IBUS_ATTR_TYPE_UNDERLINE và IBUS_ATTR_UNDERLINE_SINGLE
+/// IBUS_ATTR_TYPE_UNDERLINE and IBUS_ATTR_UNDERLINE_SINGLE
 const UNDERLINE: c_uint = 1;
 const SINGLE_LINE: c_uint = 1;
-/// PROP_TYPE_NORMAL là nút bấm, PROP_TYPE_TOGGLE là nút bật tắt
+/// PROP_TYPE_NORMAL is a button, PROP_TYPE_TOGGLE is an on or off switch
 const BUTTON: c_uint = 0;
 const TOGGLE: c_uint = 1;
 
-/// Phím vừa nhả ra
+/// The key was just released
 const RELEASE: c_uint = 1 << 30;
-/// Ctrl, Alt, Super (hai cách ghi), Hyper, Meta
+/// The five mouse buttons being held
+const MOUSE: c_uint = 0x1f << 8;
+/// Ctrl, Alt, Super (written two ways), Hyper, Meta
 const SHORTCUT: c_uint = 1 << 2 | 1 << 3 | 1 << 6 | 1 << 26 | 1 << 27 | 1 << 28;
+/// Like SHORTCUT without Ctrl and with AltGr: while these are held, Shift and Ctrl are not taps
+const NOT_A_TAP: c_uint = SHORTCUT & !(1 << 2) | 1 << 7;
 
-/// Mã phím của X11
+/// X11 key codes
 mod keys {
     use super::c_uint;
 
@@ -41,7 +45,7 @@ mod keys {
     pub const SHIFT_RIGHT: c_uint = 0xffe2;
     pub const CTRL_LEFT: c_uint = 0xffe3;
     pub const CTRL_RIGHT: c_uint = 0xffe4;
-    /// từ CapsLock, qua Alt, Super, tới Hyper
+    /// from CapsLock through Alt and Super to Hyper
     pub const CAPS_LOCK: c_uint = 0xffe5;
     pub const HYPER_RIGHT: c_uint = 0xffee;
     pub const ALT_GR: c_uint = 0xfe03;
@@ -61,15 +65,15 @@ const ITEMS: [Item; 9] = [
 
 thread_local! {
     static CONNECTION: Cell<Ptr> = const { Cell::new(null_mut()) };
-    /// số engine đã tạo, để mỗi engine có một đường dẫn riêng
+    /// number of engines created, so that each has its own path
     static COUNT: Cell<u32> = const { Cell::new(0) };
-    /// con trỏ đang ở ô mật khẩu
+    /// the cursor is in a password box
     static SECRET: Cell<bool> = const { Cell::new(false) };
-    /// chữ tạm đang hiện
+    /// the temporary text being shown
     static SHOWN: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
-/// Nối với IBus và chạy tới khi IBus tắt
+/// Connects to IBus and runs until IBus stops
 pub fn serve() {
     unsafe {
         ibus_init();
@@ -78,7 +82,7 @@ pub fn serve() {
             eprintln!("Không nối được với IBus. Hãy chạy ibus-daemon trước.");
             std::process::exit(1);
         }
-        with(|_| ()); // nạp mô hình trước phím đầu tiên
+        with(|_| ()); // load the model before the first key
         connect(bus, c"disconnected", on_disconnected as *const c_void);
         let connection = ibus_bus_get_connection(bus);
         CONNECTION.set(connection);
@@ -123,10 +127,12 @@ unsafe extern "C" fn on_focus_in(engine: Ptr, _: Ptr) {
     show_menu(engine);
 }
 
-/// Ứng dụng tự nhận nốt chữ tạm (COMMIT_ON_LEAVE), ở đây chỉ cần quên
+/// The app takes the remaining temporary text itself (COMMIT_ON_LEAVE), here we only need to forget it.
+/// IBus does not report the mouse, but this signal arrives when the user clicks in the box or elsewhere
 unsafe extern "C" fn on_leave(_: Ptr, _: Ptr) {
     SHOWN.take();
     with(|a| {
+        a.not_a_tap();
         a.typer.forget();
         a.save_words();
     });
@@ -136,7 +142,7 @@ unsafe extern "C" fn on_content_type(_: Ptr, purpose: c_uint, _: c_uint, _: Ptr)
     SECRET.set(matches!(purpose, PASSWORD | PIN));
 }
 
-/// Người dùng bấm một mục trong trình đơn của IBus
+/// The user clicked an item in the IBus menu
 unsafe extern "C" fn on_property(engine: Ptr, name: *const c_char, _: c_uint, _: Ptr) {
     let id = CStr::from_ptr(name)
         .to_str()
@@ -159,23 +165,26 @@ unsafe extern "C" fn on_key(
     handle_key(engine, keyval, state) as c_int
 }
 
-// ---- bàn phím
+// ---- keyboard
 
-/// true: đã nhận phím, ứng dụng không thấy phím đó nữa
+/// true: the key was taken, the app no longer sees it
 unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
     let down = state & RELEASE == 0;
-    // cửa sổ cài đặt vừa đổi gì đó
+    // the settings window just changed something
     if down && with(App::sync) {
         flush(engine);
         show_menu(engine);
     }
+    if state & MOUSE != 0 {
+        with(App::not_a_tap);
+    }
     match keyval {
         keys::SHIFT_LEFT | keys::SHIFT_RIGHT => {
-            handle_modifier(engine, Mod::Shift, down);
+            handle_modifier(engine, Mod::Shift, down, state);
             return false;
         }
         keys::CTRL_LEFT | keys::CTRL_RIGHT => {
-            handle_modifier(engine, Mod::Ctrl, down);
+            handle_modifier(engine, Mod::Ctrl, down, state);
             return false;
         }
         _ if !down => return false,
@@ -208,7 +217,7 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
         Key::Char(c) => {
             let writing = is_writing();
             with(|a| a.press(Key::Char(c)));
-            // dấu cách hay dấu câu khi không có chữ tạm: để phím đi thẳng tới ứng dụng
+            // a space or punctuation with no temporary text: let the key go straight to the app
             if !writing && !is_word(c) {
                 with(|a| a.typer.split());
                 return false;
@@ -219,7 +228,11 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
     }
 }
 
-unsafe fn handle_modifier(engine: Ptr, modifier: Mod, down: bool) {
+unsafe fn handle_modifier(engine: Ptr, modifier: Mod, down: bool, state: c_uint) {
+    if state & NOT_A_TAP != 0 {
+        with(|a| a.mod_key_in_shortcut(modifier, down));
+        return;
+    }
     match with(|a| a.mod_key(modifier, down)) {
         Some(Tap::Switch) if !SECRET.get() => {
             if with(App::switch).is_some() {
@@ -244,7 +257,7 @@ unsafe fn meaning(keyval: c_uint, state: c_uint) -> Key {
     }
 }
 
-/// Enter, Tab: chốt từ đang gõ rồi để phím đi tiếp tới ứng dụng
+/// Enter, Tab: finish the current word, then let the key go on to the app
 unsafe fn close_word(engine: Ptr) {
     let mut word: Vec<char> = SHOWN.with_borrow(|s| s.chars().collect());
     if let Some(edit) = with(|a| a.press(Key::Close)) {
@@ -260,21 +273,21 @@ unsafe fn toggle(engine: Ptr, item: Item) {
     show_menu(engine);
 }
 
-// ---- chữ trên màn hình
+// ---- text on screen
 
-/// Từ đang gõ còn nằm trong vùng chữ tạm
+/// The current word is still in the temporary text area
 fn is_writing() -> bool {
     SHOWN.with_borrow(|s| !s.is_empty())
 }
 
-/// Giao phần đã chắc cho ứng dụng, phần còn lại để ở vùng chữ tạm
+/// Hands the certain part to the app, the rest stays in the temporary text area
 unsafe fn refresh(engine: Ptr) {
     let (ready, rest) = with(|a| a.typer.split());
     commit(engine, &ready);
     show(engine, rest);
 }
 
-/// Giao hết chữ tạm cho ứng dụng rồi quên
+/// Hands all temporary text to the app, then forgets it
 unsafe fn flush(engine: Ptr) {
     let word = SHOWN.with_borrow(String::clone);
     show(engine, String::new());
@@ -303,7 +316,7 @@ unsafe fn text(s: &str) -> Ptr {
     ibus_text_new_from_string(CString::new(s).unwrap_or_default().as_ptr())
 }
 
-/// Trình đơn của Vilex trong biểu tượng bàn phím của máy
+/// The Vilex menu inside the system keyboard icon
 unsafe fn show_menu(engine: Ptr) {
     let list = ibus_prop_list_new();
     let english = with(|a| a.english());
@@ -331,4 +344,69 @@ unsafe fn show_menu(engine: Ptr) {
         );
     }
     ibus_engine_register_properties(engine, list);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Presses these keys with the held modifiers, then releases the last one. Shift and Ctrl do not reach the engine
+    fn tap(presses: &[(c_uint, c_uint)], last: Mod) -> Option<Tap> {
+        for &(keyval, state) in presses {
+            assert!(!unsafe { handle_key(null_mut(), keyval, state) });
+        }
+        let tap = with(|a| a.mod_key(last, false));
+        with(|a| (a.mod_key(Mod::Shift, false), a.mod_key(Mod::Ctrl, false)));
+        tap
+    }
+
+    #[test]
+    fn no_tap_while_alt_or_super_is_held() {
+        const CTRL: c_uint = 1 << 2;
+        const ALT: c_uint = 1 << 3;
+        const SUPER: c_uint = 1 << 6;
+        const ALT_GR: c_uint = 1 << 7;
+        const NUM_LOCK: c_uint = 1 << 4;
+        const ALT_LEFT: c_uint = 0xffe9;
+        let (shift, ctrl) = (keys::SHIFT_LEFT, keys::CTRL_LEFT);
+
+        assert_eq!(tap(&[(shift, NUM_LOCK)], Mod::Shift), Some(Tap::Switch));
+        assert_eq!(
+            tap(&[(ctrl, 0), (shift, CTRL)], Mod::Shift),
+            Some(Tap::Toggle)
+        );
+        for held in [ALT, SUPER, ALT_GR] {
+            assert_eq!(tap(&[(shift, held)], Mod::Shift), None);
+            assert_eq!(tap(&[(ctrl, held), (shift, held | CTRL)], Mod::Ctrl), None);
+        }
+        // Alt pressed after Shift
+        assert_eq!(tap(&[(shift, 0), (ALT_LEFT, 1)], Mod::Shift), None);
+    }
+
+    /// Holds Ctrl+Shift, the mouse does something, then Shift is released
+    fn ctrl_shift(mouse: impl FnOnce()) -> Option<Tap> {
+        unsafe {
+            handle_key(null_mut(), keys::CTRL_LEFT, 0);
+            handle_key(null_mut(), keys::SHIFT_LEFT, 1 << 2);
+        }
+        mouse();
+        let tap = with(|a| a.mod_key(Mod::Shift, false));
+        with(|a| a.mod_key(Mod::Ctrl, false));
+        tap
+    }
+
+    #[test]
+    fn mouse_click_is_not_a_toggle() {
+        const LEFT_BUTTON: c_uint = 1 << 8;
+        const ALT_LEFT: c_uint = 0xffe9;
+        assert_eq!(ctrl_shift(|| ()), Some(Tap::Toggle));
+        // a click in the input box makes the app send reset
+        let click = || unsafe { on_leave(null_mut(), null_mut()) };
+        assert_eq!(ctrl_shift(click), None);
+        // a mouse button was still held when a key was released
+        let drag = || unsafe {
+            handle_key(null_mut(), ALT_LEFT, RELEASE | LEFT_BUTTON);
+        };
+        assert_eq!(ctrl_shift(drag), None);
+    }
 }

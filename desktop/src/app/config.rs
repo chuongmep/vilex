@@ -1,5 +1,5 @@
-//! Cài đặt và các từ đã đổi, lưu trong hai tệp chữ.
-//! Bộ gõ và cửa sổ cài đặt là hai tiến trình, nói chuyện với nhau qua hai tệp này.
+//! Settings and changed words, stored in two text files.
+//! The input method and the settings window are two processes that talk through these two files.
 
 use super::Item;
 use std::{fs, io::Write, path::PathBuf, time::SystemTime};
@@ -7,28 +7,28 @@ use vilex_core::engine::Method;
 
 const SETTINGS: &str = "cai-dat.txt";
 const WORDS: &str = "tu-da-doi.txt";
-/// Dấu của cửa sổ cài đặt đang mở
+/// Mark of the settings window that is open
 const WINDOW: &str = "cua-so.txt";
 
-/// Thời gian sửa, cỡ tệp và số hiệu tệp của SETTINGS và WORDS
+/// Modification time, size and file number of SETTINGS and WORDS
 pub(super) type Stamp = [Option<(SystemTime, u64, u64)>; 2];
 
-/// Những gì nằm trên đĩa
+/// What is on disk
 pub struct Config {
-    /// false: gõ tiếng Anh, không thêm dấu
+    /// false: typing English, no marks added
     pub on: bool,
-    /// kiểu gõ khi đang bật: Mix, Telex hoặc VNI
+    /// the method when turned on: Mix, Telex or VNI
     pub method: Method,
-    /// đứng hẳn sang một bên cho bộ gõ khác, chỉ tới lần mở sau
+    /// steps aside completely for other input methods, only until the next launch
     pub paused: bool,
-    /// cửa sổ đang mở rộng
+    /// the window is expanded
     pub wide: bool,
-    /// giao diện tiếng Anh
+    /// English interface
     pub english: bool,
     pub guess: bool,
     pub new_style: bool,
     pub ctrl_switch: bool,
-    /// phím thô và chữ đã chọn, cũ trước mới sau
+    /// raw keys and chosen text, oldest first
     pub words: Vec<(String, String)>,
     dir: Option<PathBuf>,
 }
@@ -61,19 +61,19 @@ impl Config {
         config
     }
 
-    /// Đọc lại từ đĩa
+    /// Reads again from disk
     pub(super) fn reload(&mut self) {
         *self = Config::at(self.dir.take());
     }
 
-    /// Rỗng nếu chưa có tệp
+    /// Empty if there is no file yet
     fn read(&self, file: &str) -> String {
         let path = self.dir.as_ref().map(|dir| dir.join(file));
         path.and_then(|path| fs::read_to_string(path).ok())
             .unwrap_or_default()
     }
 
-    /// Mỗi dòng là khoá=giá trị. Khoá lạ thì bỏ qua
+    /// Each line is key=value. Unknown keys are skipped
     fn read_settings(&mut self, text: &str) {
         for (key, value) in text.lines().filter_map(|line| line.split_once('=')) {
             let value = value.trim();
@@ -90,8 +90,8 @@ impl Config {
                 "tam-dung" => self.paused = on,
                 "mo-rong" => self.wide = on,
                 "tieng-anh" => self.english = on,
-                // bản cũ ghi khoá tu-them-dau và mặc định bật,
-                // nên đổi tên khoá để ai cũng về mặc định mới là tắt
+                // old versions wrote the key tu-them-dau and had it on by default,
+                // so the key was renamed to give everyone the new default, off
                 "doan-dau" => self.guess = on,
                 "kieu-moi" => self.new_style = on,
                 "doi-bang-ctrl" => self.ctrl_switch = on,
@@ -100,10 +100,10 @@ impl Config {
         }
     }
 
-    /// Dấu của hai tệp trên đĩa, để biết tiến trình kia có vừa sửa không.
-    /// Hai lần ghi trong cùng một tích tắc đồng hồ, cùng cỡ tệp, thì thời gian sửa không đổi
-    /// (Linux làm tròn tới vài ms). Mỗi lần ghi là một tệp mới đổi tên đè lên, nên trên Linux
-    /// và macOS số inode luôn đổi
+    /// Marks of the two files on disk, to know whether the other process just changed them.
+    /// Two writes within the same clock tick with the same size leave the modification time unchanged
+    /// (Linux rounds to a few ms). Each write renames a new file over the old one, so on Linux
+    /// and macOS the inode number always changes
     pub(super) fn stamp(&self) -> Stamp {
         [SETTINGS, WORDS].map(|file| {
             let meta = fs::metadata(self.dir.as_ref()?.join(file)).ok()?;
@@ -111,10 +111,10 @@ impl Config {
         })
     }
 
-    /// Bấm vào một mục trong trình đơn
+    /// A menu item was clicked
     pub fn toggle(&mut self, item: Item) {
         match item {
-            // đang tạm dừng mà bấm bật thì gõ lại ngay
+            // turning on while paused starts typing again at once
             Item::On => {
                 if std::mem::take(&mut self.paused) {
                     self.on = true
@@ -123,7 +123,7 @@ impl Config {
                 }
             }
             Item::Pause => self.paused ^= true,
-            // chọn kiểu nào thì gõ được ngay kiểu đó, kể cả khi đang tạm dừng
+            // choosing a method makes it work at once, even while paused
             Item::Mix | Item::Telex | Item::Vni => {
                 (self.on, self.paused) = (true, false);
                 self.method = match item {
@@ -171,7 +171,7 @@ impl Config {
         }
     }
 
-    /// Cửa sổ mới nhất ghi dấu của mình, cửa sổ cũ thấy khác thì tự đóng
+    /// The newest window writes its mark, an older window sees a different one and closes itself
     pub fn claim_window(&self, id: &str) {
         self.write(WINDOW, id.into());
     }
@@ -182,14 +182,14 @@ impl Config {
             .is_none_or(|owner| owner == id)
     }
 
-    /// Ghi ra tệp tạm rồi đổi tên, để tiến trình kia không bao giờ đọc phải tệp dở dang.
-    /// Hỏng đĩa thì vẫn gõ được, chỉ không nhớ
+    /// Writes a temporary file and renames it, so the other process never reads a half-written file.
+    /// If the disk fails typing still works, only nothing is remembered
     fn write(&self, file: &str, body: String) {
         let Some(dir) = &self.dir else { return };
         let temporary = dir.join(format!("{file}.{}", std::process::id()));
         let mut create_dir = fs::DirBuilder::new();
         let mut open = fs::OpenOptions::new();
-        // chỉ mình người dùng đọc được
+        // only the user can read it
         #[cfg(unix)]
         {
             use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -210,7 +210,7 @@ impl Config {
     }
 }
 
-/// Thư mục chứa mọi tệp Vilex ghi ra. Mỗi hệ máy một chỗ
+/// The folder for every file Vilex writes. Each system has its own place
 pub fn config_dir() -> Option<PathBuf> {
     let var = |name| {
         std::env::var_os(name)
@@ -234,6 +234,6 @@ fn file_id(meta: &fs::Metadata) -> u64 {
 
 #[cfg(not(unix))]
 fn file_id(_: &fs::Metadata) -> u64 {
-    // NTFS ghi thời gian sửa tới 100 ns
+    // NTFS stores modification times down to 100 ns
     0
 }

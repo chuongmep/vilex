@@ -1,22 +1,22 @@
-//! Event tap: nhận phím và chuột của cả máy, sửa chữ bằng phím giả.
+//! Event tap: receives keys and mouse for the whole computer, fixes text with synthetic keys.
 
 use super::{ffi::*, menu::refresh};
 use crate::app::{is_browser, with, App, Item, Key, Mod, Tap, CLEAR};
 use std::{cell::Cell, ptr::null_mut};
 use vilex_core::typer::Edit;
 
-// loại sự kiện, theo CGEventType
+// event type, from CGEventType
 const LEFT_MOUSE_DOWN: u32 = 1;
 const RIGHT_MOUSE_DOWN: u32 = 3;
 const KEY_DOWN: u32 = 10;
-/// phím bổ trợ vừa nhấn hoặc nhả
+/// a modifier key was just pressed or released
 const FLAGS_CHANGED: u32 = 12;
 const OTHER_MOUSE_DOWN: u32 = 25;
-/// hệ thống tạm ngắt event tap, vì trả lời chậm hoặc vì người dùng
+/// the system paused the event tap, because it answered slowly or because of the user
 const TAP_DISABLED_BY_TIMEOUT: u32 = 0xffff_fffe;
 const TAP_DISABLED_BY_USER: u32 = 0xffff_ffff;
 
-// phím bổ trợ đang giữ, theo CGEventFlags
+// modifier keys being held, from CGEventFlags
 const SHIFT: u64 = 0x2_0000;
 const CTRL: u64 = 0x4_0000;
 const ALT_CMD: u64 = 0x18_0000;
@@ -24,7 +24,7 @@ const ALT_CMD: u64 = 0x18_0000;
 /// kCGKeyboardEventKeycode
 const KEYCODE_FIELD: u32 = 9;
 
-/// Mã phím của bàn phím Mac
+/// Mac keyboard key codes
 mod keys {
     pub const RETURN: i64 = 36;
     pub const TAB: i64 = 48;
@@ -36,24 +36,24 @@ mod keys {
     pub const KEYPAD_ENTER: i64 = 76;
 }
 
-/// Mỗi sự kiện chỉ chở được chừng này đơn vị UTF-16
+/// Each event can only carry this many UTF-16 units
 const MAX_UNITS: usize = 20;
 
 thread_local! {
     static TAP: Cell<Ptr> = const { Cell::new(null_mut()) };
 }
 
-/// Đã được cấp quyền Trợ năng chưa
+/// Whether the Accessibility permission was granted
 pub fn is_trusted() -> bool {
     unsafe { AXIsProcessTrustedWithOptions(null_mut()) != 0 }
 }
 
-/// Đang nhận phím hoặc nhận được ngay khi cần. false: còn chờ quyền Trợ năng
+/// Receiving keys, or able to as soon as needed. false: still waiting for the Accessibility permission
 pub fn is_ready() -> bool {
     !TAP.get().is_null() || is_trusted()
 }
 
-/// Bắt đầu nhận phím. false: chưa được cấp quyền
+/// Starts receiving keys. false: no permission yet
 pub unsafe fn listen() -> bool {
     // kCGSessionEventTap, kCGHeadInsertEventTap, kCGEventTapOptionDefault
     const SESSION: u32 = 1;
@@ -84,7 +84,7 @@ pub unsafe fn listen() -> bool {
 }
 
 unsafe extern "C" fn on_event(proxy: Ptr, kind: u32, event: Ptr, _: Ptr) -> Ptr {
-    // cửa sổ vừa đổi gì đó, hoặc máy vừa đổi bộ gõ
+    // the window just changed something, or the computer changed its input method
     let other = uses_other_ime();
     if with(|a| a.sync() | a.yield_to_system(other)) {
         refresh();
@@ -100,7 +100,7 @@ unsafe extern "C" fn on_event(proxy: Ptr, kind: u32, event: Ptr, _: Ptr) -> Ptr 
             with(|a| a.typer.forget());
             CGEventTapEnable(TAP.get(), true);
         }
-        // chuột
+        // mouse
         _ => {
             with(|a| a.press(Key::Other));
         }
@@ -108,8 +108,8 @@ unsafe extern "C" fn on_event(proxy: Ptr, kind: u32, event: Ptr, _: Ptr) -> Ptr 
     event
 }
 
-/// Máy đang chọn một bộ gõ như Pinyin hay Kotoeri chứ không phải bố cục phím thường.
-/// Chế độ Romaji của bộ gõ Nhật thì vẫn là gõ thường
+/// The computer has an input method such as Pinyin or Kotoeri selected, not a plain keyboard layout.
+/// The Romaji mode of the Japanese input method still counts as plain typing
 unsafe fn uses_other_ime() -> bool {
     let source = TISCopyCurrentKeyboardInputSource();
     if source.is_null() {
@@ -128,22 +128,21 @@ unsafe fn is_roman(mode: Ptr) -> bool {
         return false;
     }
     let roman = string("com.apple.inputmethod.Roman");
-    // BOOL chỉ nằm ở byte thấp
+    // BOOL is only in the low byte
     msg!(mode, c"isEqualToString:", roman => Ptr) as usize & 0xff != 0
 }
 
 unsafe fn handle_modifier(proxy: Ptr, event: Ptr) {
     let flags = CGEventGetFlags(event);
-    let tap = match CGEventGetIntegerValueField(event, KEYCODE_FIELD) {
-        keys::SHIFT_LEFT | keys::SHIFT_RIGHT => with(|a| a.mod_key(Mod::Shift, flags & SHIFT != 0)),
-        keys::CONTROL_LEFT | keys::CONTROL_RIGHT => {
-            with(|a| a.mod_key(Mod::Ctrl, flags & CTRL != 0))
-        }
-        _ => {
-            with(App::not_a_tap);
-            None
-        }
+    let (modifier, down) = match CGEventGetIntegerValueField(event, KEYCODE_FIELD) {
+        keys::SHIFT_LEFT | keys::SHIFT_RIGHT => (Mod::Shift, flags & SHIFT != 0),
+        keys::CONTROL_LEFT | keys::CONTROL_RIGHT => (Mod::Ctrl, flags & CTRL != 0),
+        _ => return with(App::not_a_tap),
     };
+    if flags & ALT_CMD != 0 {
+        return with(|a| a.mod_key_in_shortcut(modifier, down));
+    }
+    let tap = with(|a| a.mod_key(modifier, down));
     match tap {
         Some(Tap::Switch) => {
             if let Some(edit) = with(App::switch) {
@@ -158,7 +157,7 @@ unsafe fn handle_modifier(proxy: Ptr, event: Ptr) {
     }
 }
 
-/// true: chặn phím này
+/// true: block this key
 unsafe fn handle_key(proxy: Ptr, event: Ptr) -> bool {
     let shortcut = CGEventGetFlags(event) & (CTRL | ALT_CMD) != 0;
     let key = match CGEventGetIntegerValueField(event, KEYCODE_FIELD) {
@@ -172,12 +171,12 @@ unsafe fn handle_key(proxy: Ptr, event: Ptr) -> bool {
         return false;
     };
     send(proxy, &edit);
-    // chữ sửa đi trước, rồi Enter hoặc Tab đi tiếp như thường
+    // the corrected text goes first, then Enter or Tab as usual
     !close
 }
 
 unsafe fn typed_char(event: Ptr) -> Option<char> {
-    /// phím mũi tên và phím chức năng báo về các mã này
+    /// arrow and function keys report these codes
     const FUNCTION_KEYS: std::ops::RangeInclusive<char> = '\u{f700}'..='\u{f8ff}';
     let mut len = 0;
     let mut buffer = [0u16; 4];
@@ -188,7 +187,7 @@ unsafe fn typed_char(event: Ptr) -> Option<char> {
     char::from_u32(buffer[0] as u32).filter(|c| !c.is_control() && !FUNCTION_KEYS.contains(c))
 }
 
-/// Mã của ứng dụng đang dùng, như com.apple.Safari
+/// Identifier of the app in use, such as com.apple.Safari
 unsafe fn front_application() -> String {
     let pool = objc_autoreleasePoolPush();
     let workspace = msg!(class(c"NSWorkspace"), c"sharedWorkspace");
@@ -198,7 +197,7 @@ unsafe fn front_application() -> String {
     name
 }
 
-/// Xoá lùi rồi gõ lại. Phím gửi qua proxy tới ứng dụng trước phím đang xử lý, và không quay lại đây
+/// Deletes, then types again. Keys sent through the proxy reach the app before the current key and do not come back here
 unsafe fn send(proxy: Ptr, edit: &Edit) {
     let clear = edit.delete > 0 && is_browser(&front_application());
     if clear {
@@ -213,14 +212,14 @@ unsafe fn send(proxy: Ptr, edit: &Edit) {
     }
 }
 
-/// Nhấn rồi nhả một phím. text khác rỗng thì phím đó gõ ra text
+/// Presses and releases a key. If text is not empty the key types text
 unsafe fn post(proxy: Ptr, code: u16, text: &[u16]) {
     for down in [true, false] {
         let event = CGEventCreateKeyboardEvent(null_mut(), code, down);
         if event.is_null() {
             return;
         }
-        CGEventSetFlags(event, 0); // người gõ có thể đang giữ Shift
+        CGEventSetFlags(event, 0); // the typist may be holding Shift
         if !text.is_empty() {
             CGEventKeyboardSetUnicodeString(event, text.len(), text.as_ptr());
         }

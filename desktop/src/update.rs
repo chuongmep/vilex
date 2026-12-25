@@ -1,5 +1,5 @@
-//! Cập nhật khi người dùng bấm nút. Ngoài lúc này Vilex không bao giờ nối mạng.
-//! Dùng lại đúng bộ cài một dòng lệnh, nhúng sẵn trong tệp chạy. Bộ cài tự kiểm tra mã SHA-256 trước khi thay.
+//! Updates when the user clicks the button. At any other time Vilex never goes online.
+//! Uses the same one-command installer, embedded in the executable. It checks the SHA-256 hash before replacing anything.
 use std::{
     io::Write,
     process::{Command, Stdio},
@@ -13,8 +13,8 @@ const SCRIPT: &str = include_str!("../../cai.ps1");
 #[cfg(not(windows))]
 const SCRIPT: &str = include_str!("../../cai.sh");
 
-/// Đang ở bước nào: rỗng, xem, moi (đã mới nhất), cai, mang (không nối được),
-/// chua (chưa có bản nào), loi. Trang cài đặt đọc đúng các chữ này
+/// The current step: empty, xem (checking), moi (up to date), cai (installing), mang (offline),
+/// chua (no release yet), loi (failed). The settings page reads exactly these words
 static STEP: Mutex<&str> = Mutex::new("");
 
 pub fn step() -> &'static str {
@@ -27,7 +27,7 @@ fn set(new: &'static str) {
     }
 }
 
-/// Bấm nhiều lần cũng chỉ chạy một lượt
+/// Many clicks still run it only once
 pub fn start() {
     {
         let Ok(mut step) = STEP.lock() else { return };
@@ -52,7 +52,7 @@ pub fn start() {
 
 fn command(name: &str) -> Command {
     let mut command = Command::new(name);
-    // CREATE_NO_WINDOW: không hiện cửa sổ đen
+    // CREATE_NO_WINDOW: no black console window
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
     command
@@ -70,7 +70,7 @@ fn output(command: &mut Command) -> Option<String> {
         .then(|| String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
-/// Số của bản mới nhất. GitHub chuyển địa chỉ latest tới trang của đúng bản đó
+/// Number of the latest version. GitHub redirects the latest address to the page of that release
 fn latest() -> Result<String, &'static str> {
     let (curl, null) = if cfg!(windows) {
         ("curl.exe", "NUL")
@@ -85,7 +85,7 @@ fn latest() -> Result<String, &'static str> {
     if let Some(url) = final_url {
         return tag(&url).ok_or("chua");
     }
-    // repo còn riêng tư thì chỉ người có quyền, đã đăng nhập gh, mới xem được
+    // while the repo is private, only people with access who are signed in to gh can see it
     output(
         command("gh")
             .args(["release", "view", "-R", "chuongmep/vilex"])
@@ -100,17 +100,25 @@ fn tag(url: &str) -> Option<String> {
     Some(tag.trim_start_matches('v').to_string())
 }
 
-/// 0.2.0 mới hơn 0.1.9, và 0.1.0 mới hơn 0.1.0-alpha
+/// 0.2.0 is newer than 0.1.9, 0.1.0 than 0.1.0-alpha, and 0.1.0-beta.10 than 0.1.0-beta.9.
+/// After the hyphen compare as in SemVer: part by part, numeric parts by number and below parts with letters
 fn newer(a: &str, b: &str) -> bool {
     let parts = |version: &str| {
         let (numbers, pre) = version.split_once('-').unwrap_or((version, ""));
         let numbers: Vec<u32> = numbers.split('.').map(|x| x.parse().unwrap_or(0)).collect();
-        (numbers, pre.is_empty(), pre.to_string())
+        let pre_parts: Vec<(bool, u64, String)> = pre
+            .split('.')
+            .map(|x| {
+                x.parse()
+                    .map_or((true, 0, x.to_string()), |n| (false, n, String::new()))
+            })
+            .collect();
+        (numbers, pre.is_empty(), pre_parts)
     };
     parts(a) > parts(b)
 }
 
-/// Trên Windows và macOS bộ cài tắt luôn tiến trình này rồi mở bản mới, nên thường không trả về
+/// On Windows and macOS the installer stops this process and opens the new version, so this usually does not return
 fn install() -> bool {
     let mut shell = if cfg!(windows) {
         command("powershell")
@@ -133,7 +141,7 @@ fn install() -> bool {
     child.wait().is_ok_and(|status| status.success()) && sent
 }
 
-/// Linux: mở cửa sổ của bản vừa cài, cửa sổ này sẽ tự nhường
+/// Linux: opens the window of the version just installed, this window makes room by itself
 fn done() {
     set("");
     #[cfg(target_os = "linux")]
@@ -155,6 +163,11 @@ mod tests {
             ("0.1.0-alpha.2", "0.1.0-alpha"),
             ("0.1.0-beta", "0.1.0-alpha"),
             ("0.1.1-alpha", "0.1.0"),
+            ("0.1.0-beta.10", "0.1.0-beta.9"),
+            ("0.1.0", "0.1.0-beta.10"),
+            ("0.1.0-rc.1", "0.1.0-beta.10"),
+            ("0.1.0-beta.1.1", "0.1.0-beta.1"),
+            ("0.1.0-beta", "0.1.0-10"),
         ] {
             assert!(newer(a, b), "{a} {b}");
             assert!(!newer(b, a), "{b} {a}");

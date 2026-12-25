@@ -1,6 +1,6 @@
-// Xem lõi đoán từng từ của một câu, từ sau được phép sửa lùi một từ trước. Dùng khi chỉnh mô hình, không báo lỗi.
-// Chạy: bun tests/decode.mjs "hom nay troi mua"      không ghi câu nào thì chạy các câu mẫu
-// Thêm T="ngữ_cảnh|từ|từ" để in nguyên trả lời của lõi. MODEL trỏ tới một mô hình khác.
+// Shows how the core guesses each word of a sentence, where a later word may revise the one before. For tuning the model, reports no failures.
+// Run: bun tests/decode.mjs "hom nay troi mua"      without a sentence it runs the samples
+// Add T="context|word|word" to print the core's raw answer. MODEL points to another model.
 import { loadCore } from './helpers/core.mjs';
 
 const SAMPLES = [
@@ -36,9 +36,9 @@ const CONTEXT_WORDS = 2;
 
 const started = performance.now();
 const core = await loadCore();
-console.log('nạp', (performance.now() - started).toFixed(0), 'ms');
+console.log('loaded in', (performance.now() - started).toFixed(0), 'ms');
 
-// context: các từ đứng trước, mỗi từ là [chữ, thứ tiếng]. words: phím của các từ cần đoán
+// context: the words before, each one is [text, language]. words: the keys of the words to guess
 const decode = (context, words) => {
   const lines = [context.flat().join('\t'), ...words.map(word => `${word}\t`)];
   return JSON.parse(core.call(core.exports.gt_decode, lines.join('\n')));
@@ -55,7 +55,7 @@ function decodeSentence(sentence) {
     const tokens = decode(context, previous === null ? [word] : [previous, word]);
     slowest = Math.max(slowest, performance.now() - start);
     if (previous !== null) {
-      // từ trước đã có thêm một từ bên phải để dựa vào, giờ mới chốt
+      // the previous word now has one more word on its right to rely on, so make it final
       const [{ t: text, l: language }] = tokens;
       result[result.length - 1] = text;
       core.exports.gt_learn(0);

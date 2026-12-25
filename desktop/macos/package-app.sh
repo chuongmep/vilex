@@ -1,5 +1,5 @@
 #!/bin/sh
-# Đóng gói "Vilex.app" cho máy Mac chip Apple (M1 trở lên). Máy Mac chip Intel không được hỗ trợ
+# Packages "Vilex.app" for Macs with an Apple chip (M1 or later). Macs with an Intel chip are not supported
 set -e
 cd "$(dirname "$0")/.."
 rustup target add aarch64-apple-darwin
@@ -9,6 +9,6 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp macos/vilex.icns "$app/Contents/Resources/"
 cp target/aarch64-apple-darwin/release/vilex "$app/Contents/MacOS/vilex"
 cp macos/Info.plist "$app/Contents/Info.plist"
-# hardened runtime: macOS không nhận DYLD_INSERT_LIBRARIES hay thư viện lạ, để không ai chèn mã vào Vilex mà mượn quyền Trợ năng
+# hardened runtime: macOS refuses DYLD_INSERT_LIBRARIES and unknown libraries, so nobody can inject code into Vilex to borrow its Accessibility permission
 codesign --force --options runtime --sign - "$app"
 echo "$app"

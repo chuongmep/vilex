@@ -1,4 +1,4 @@
-//! Cửa sổ cài đặt trên macOS: một WKWebView của hệ thống, chạy trong tiến trình riêng.
+//! The settings window on macOS: a system WKWebView, running in its own process.
 
 use super::ffi::*;
 use crate::ui;
@@ -9,7 +9,7 @@ use std::{
     sync::atomic::{AtomicBool, Ordering::Relaxed},
 };
 
-/// Trang xin gì thì luồng trả lời trang ghi vào đây, luồng chính làm ở lần hẹn giờ kế tiếp
+/// What the page asks for is written here by the thread that answers it, the main thread does it at the next timer tick
 static CLOSE: AtomicBool = AtomicBool::new(false);
 static MINIMIZE: AtomicBool = AtomicBool::new(false);
 static RESIZE: AtomicBool = AtomicBool::new(false);
@@ -45,9 +45,9 @@ fn content_size(wide: bool) -> Size {
     }
 }
 
-/// Hiện trang trong cửa sổ và chạy tới khi người dùng đóng
+/// Shows the page in a window and runs until the user closes it
 pub fn window(url: &str) -> bool {
-    const ACCESSORY: isize = 1; // không hiện ở Dock
+    const ACCESSORY: isize = 1; // not shown in the Dock
     unsafe {
         let pool = objc_autoreleasePoolPush();
         msg!(application(), c"setActivationPolicy:", ACCESSORY => isize);
@@ -84,8 +84,8 @@ pub fn window(url: &str) -> bool {
     true
 }
 
-/// Vẫn khai có tiêu đề để nhận được phím và có bo góc, nhưng tiêu đề trong suốt và trang chiếm trọn
-/// cửa sổ. Không cho kéo giãn, vì chỉ có hai cỡ cố định
+/// Still declares a title bar to receive keys and get rounded corners, but it is transparent and the page fills the whole
+/// window. No resizing, because there are only two fixed sizes
 unsafe fn create_window(frame: Rect) -> Ptr {
     const TITLED: usize = 1;
     const CLOSABLE: usize = 1 << 1;
@@ -105,7 +105,7 @@ unsafe fn create_window(frame: Rect) -> Ptr {
     msg!(window, c"setReleasedWhenClosed:", 0 => i8);
     msg!(window, c"setTitlebarAppearsTransparent:", 1 => i8);
     msg!(window, c"setTitleVisibility:", TITLE_HIDDEN => isize);
-    // trang tự vẽ nút đóng và thu xuống
+    // the page draws its own close and minimize buttons
     for i in 0..3 {
         let button = msg!(window, c"standardWindowButton:", i => isize);
         msg!(button, c"setHidden:", 1 => i8);
@@ -113,7 +113,7 @@ unsafe fn create_window(frame: Rect) -> Ptr {
     window
 }
 
-/// delegate nhận tin keo của trang
+/// the delegate receives the page's keo message
 unsafe fn create_page(frame: Rect, delegate: Ptr, url: &str) -> Ptr {
     let settings = msg!(class(c"WKWebViewConfiguration"), c"new");
     msg!(
@@ -134,7 +134,7 @@ unsafe fn create_page(frame: Rect, delegate: Ptr, url: &str) -> Ptr {
     page
 }
 
-/// Trang báo vừa nhấn chuột vào phần đỏ: hệ thống kéo cửa sổ theo chuột
+/// The page reports a mouse press on the red area: the system drags the window with the mouse
 unsafe extern "C" fn on_drag(_: Ptr, _: Ptr, _: Ptr, _: Ptr) {
     let event = msg!(application(), c"currentEvent");
     if !event.is_null() {

@@ -1,7 +1,7 @@
-// Số liệu và chữ của trang. Số lấy từ results/test_thuan.txt, test_cu.txt.
-// Bản tiếng Anh của mọi câu ở đây nằm trong english.js, khoá là đúng câu tiếng Việt.
+// Figures and text of the page. The numbers come from results/test_thuan.txt and test_cu.txt.
+// The English version of every sentence here is in english.js, keyed by the exact Vietnamese sentence.
 
-// Mỗi ví dụ là [phím gõ, chữ ra]. Dấu ^ là một lần chạm Shift.
+// Each example is [keys, text]. ^ is one tap on Shift.
 export const EXAMPLES = [
   {
     title: 'Gõ như đang quen',
@@ -33,7 +33,7 @@ export const EXAMPLES = [
   },
 ];
 
-// ours là cột của Vilex, được tô màu. value để vẽ độ dài, label để hiện.
+// ours is the Vilex column, which is colored. value sets the length, label is shown.
 export const CHARTS = [
   {
     title: 'Từ tiếng Anh bị đổi, trong 100 từ',
@@ -57,8 +57,8 @@ export const CHARTS = [
   },
 ];
 
-// cells: tiêu chí, Telex có kiểm tra âm tiết, VNI, Vilex đủ dấu, Vilex bỏ dấu mũ
-// best: các cột tốt nhất trong hàng, để tô đậm
+// cells: measure, Telex with syllable check, VNI, Vilex with all marks, Vilex without vowel marks
+// best: the best columns in the row, shown in bold
 export const COMPARISON = [
   {
     cells: ['Đúng ở câu đời thường', '99,56%', '99,99%', '99,89%', '98,04%'],
@@ -90,7 +90,7 @@ export const COMPARISON = [
   },
 ];
 
-// cách gõ, câu đời thường, trộn Việt và Anh, tin nhắn mạng xã hội, số phím mỗi chữ
+// typing style, everyday sentences, mixed with English, social media messages, keys per syllable
 export const ACCURACY = [
   ['Đủ dấu, kiểu Telex', '99,9%', '99,5%', '99,8%', '4,46'],
   ['Đủ dấu, kiểu VNI', '99,9%', '99,8%', '99,9%', '4,46'],
@@ -99,7 +99,7 @@ export const ACCURACY = [
   ['Mỗi từ một kiểu, bốc ngẫu nhiên', '93,8%', '95,0%', '90,2%', '4,16'],
 ];
 
-// phương án, số phím mỗi chữ có dấu, từ Anh bị đổi, phải học, kết luận
+// option, keys per marked syllable, English words changed, to learn, verdict
 export const OPTIONS = [
   ['Telex có kiểm tra âm tiết', '5,67', '12,4%', 'không', 'Quen tay nhất, hỏng ở tiếng Anh'],
   ['VNI', '5,67', '0%', 'không', 'Giữ tiếng Anh tốt nhất, dồn phím lên hàng số'],
@@ -264,7 +264,7 @@ export const ISSUES = [
   },
 ];
 
-// Câu cho bài tự đo, mỗi lần đo bốc mười câu
+// Sentences for the self-test, ten are drawn each time
 export const SENTENCES = [
   'Hôm nay trời đẹp nên tôi đi bộ đến chỗ làm',
   'Bạn gửi giúp mình file báo cáo trước ba giờ nhé',

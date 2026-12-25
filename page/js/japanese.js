@@ -1,6 +1,6 @@
-// Tiếng Nhật, chỉ nạp khi bật. Dùng lại lõi và từ điển Mozc của prototype trước trong dự án.
+// Japanese, loaded only when turned on. Reuses the core and Mozc dictionary of the project's earlier prototype.
 
-const JAPANESE = 3; // mã tiếng Nhật trong kết quả của lõi
+const JAPANESE = 3; // code for Japanese in the core's results
 const MAX_WORDS = 5;
 const MAX_CACHED = 2000;
 
@@ -15,7 +15,7 @@ export function createJapanese(exports) {
     return pointer;
   };
 
-  // t chữ, l thứ tiếng, c các cách khác, mỗi cách là [thứ tiếng, chữ]
+  // t text, l language, c other readings, each one is [language, text]
   const lookUp = romaji => {
     const bytes = encoder.encode(romaji);
     const pointer = write(bytes);
@@ -38,7 +38,7 @@ export function createJapanese(exports) {
       exports.fz_free(pointer, dictionary.length);
       return ok;
     },
-    // các cách viết tiếng Nhật, hoặc null nếu không phải romaji trọn vẹn
+    // the Japanese spellings, or null if this is not complete romaji
     convert(romaji) {
       if (!/^[a-z][a-z'-]{2,}$/.test(romaji)) return null;
       if (!cache.has(romaji)) {

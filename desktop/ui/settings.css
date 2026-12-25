@@ -1,4 +1,4 @@
-/* Giao diện của cửa sổ cài đặt, nhúng vào settings.html khi mở. */
+/* Styles of the settings window, embedded in settings.html when it opens. */
 
 @font-face {
   font-family: BVP;
@@ -112,7 +112,7 @@ b {
   font-weight: 600;
 }
 
-/* công tắc chính là một phím */
+/* the main switch is a key */
 aside {
   background: var(--panel);
   color: #fff;
@@ -127,7 +127,7 @@ aside :focus-visible {
   display: flex;
 }
 
-/* cửa sổ không có thanh tiêu đề của hệ thống: nút ở đây, và kéo phần đỏ để di chuyển */
+/* the window has no system title bar: the buttons are here, and the red area drags the window */
 #window-buttons {
   display: none;
   gap: 2px;
@@ -240,7 +240,7 @@ aside :focus-visible {
   box-shadow: 0 2px 0 var(--key-edge);
 }
 
-/* tạm dừng: hai vạch thay cho chữ */
+/* paused: two bars instead of the letter */
 .pause #power {
   font-size: 0;
 }
@@ -287,7 +287,7 @@ aside footer #pause[aria-pressed='true'] {
   border-color: #fff;
 }
 
-/* thu nhỏ, 300 x 430: chỉ có công tắc. Cửa sổ lỡ to hơn, ví dụ mở trong một thẻ trình duyệt, thì khối này đứng giữa */
+/* collapsed, 300 x 430: only the switch. If the window is larger, for example in a browser tab, this block stays in the middle */
 .small main {
   display: none;
 }
@@ -338,7 +338,7 @@ aside footer #pause[aria-pressed='true'] {
   color: rgb(255 255 255 / 0.84);
 }
 
-/* mở rộng, 480 x 500: công tắc thành một dải ở trên, phần chỉnh nằm dưới, không phải cuộn */
+/* expanded, 480 x 500: the switch becomes a strip on top, the settings are below, no scrolling needed */
 html:not(.small) aside,
 html:not(.small) main {
   width: 100%;
@@ -402,7 +402,7 @@ html:not(.small) aside footer button {
   text-align: center;
 }
 
-/* phần mở rộng: hai thẻ Cách gõ và Từ đã đổi */
+/* the expanded part: the Typing and Changed words tabs */
 main {
   flex: 1;
   min-height: 0;
@@ -497,7 +497,7 @@ main section {
   margin-top: 4px;
 }
 
-/* mỗi hàng là một cài đặt */
+/* each row is one setting */
 .row {
   flex: none;
   display: grid;
@@ -590,7 +590,7 @@ main section {
   box-shadow: inset 0 -3px 0 var(--accent);
 }
 
-/* danh sách từ đã đổi */
+/* list of changed words */
 .words-header {
   display: flex;
   justify-content: space-between;

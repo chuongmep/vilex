@@ -1,4 +1,4 @@
-//! Biểu tượng ở khay, trình đơn, và cửa sổ ẩn nhận mọi tin nhắn của bộ gõ.
+//! The tray icon, the menu, and the hidden window that receives every message of the input method.
 
 use super::{ffi::*, keyboard, login, set_login, CLASS, WM_SYNC, WM_TAP};
 use crate::{
@@ -11,14 +11,14 @@ use std::{
     ptr::{null, null_mut},
 };
 
-/// Tin của biểu tượng ở khay
+/// Message of the tray icon
 const WM_TRAY: u32 = 0x8001;
 const WATCH_TIMER: usize = 1;
 const WATCH_EVERY_MS: u32 = 5000;
-/// Cạnh của biểu tượng, tính bằng điểm ảnh
+/// Side of the icon, in pixels
 const SIDE: usize = 32;
 
-/// Việc cần làm với biểu tượng ở khay. Giá trị là mã NIM_ của Windows
+/// What to do with the tray icon. The values are the NIM_ codes of Windows
 #[derive(Clone, Copy)]
 pub enum TrayAction {
     Add = 0,
@@ -29,16 +29,16 @@ pub enum TrayAction {
 thread_local! {
     static WINDOW: Cell<Ptr> = const { Cell::new(null_mut()) };
     static ICON: Cell<Ptr> = const { Cell::new(null_mut()) };
-    /// Mã của tin báo thanh tác vụ vừa được dựng lại, khi đó phải thêm biểu tượng lần nữa
+    /// Code of the message that the taskbar was rebuilt, when the icon must be added again
     static TASKBAR_CREATED: Cell<u32> = const { Cell::new(0) };
 }
 
-/// Cửa sổ ẩn của bộ gõ. Hook gửi tin vào đây để làm việc sau khi trả lời Windows
+/// The input method's hidden window. The hook posts here what to do after it has answered Windows
 pub fn window() -> Ptr {
     WINDOW.get()
 }
 
-/// Tạo cửa sổ ẩn và biểu tượng
+/// Creates the hidden window and the icon
 pub unsafe fn create() {
     let instance = GetModuleHandleW(null());
     let class = wide(CLASS);
@@ -72,14 +72,14 @@ pub unsafe fn create() {
     tray(TrayAction::Add);
 }
 
-/// Cứ vài giây xem hook có bị gỡ không
+/// Checks every few seconds whether the hook was removed
 pub unsafe fn start_watching() {
     SetTimer(WINDOW.get(), WATCH_TIMER, WATCH_EVERY_MS, null_mut());
 }
 
 unsafe extern "system" fn on_message(hwnd: Ptr, msg: u32, wparam: usize, lparam: isize) -> isize {
     match msg {
-        // Ctrl+Shift thì bật tắt, chạm Shift thì đổi từ
+        // Ctrl+Shift turns on or off, a tap on Shift changes the word
         WM_TAP if wparam == 1 => choose(Item::On),
         WM_TAP => {
             if let Some(edit) = with(App::switch) {
@@ -92,7 +92,7 @@ unsafe extern "system" fn on_message(hwnd: Ptr, msg: u32, wparam: usize, lparam:
             }
         }
         WM_TRAY => match lparam as u32 & 0xffff {
-            // bấm đúp thành hai lần bấm, nên trạng thái bật tắt giữ nguyên
+            // a double click counts as two clicks, so the on or off state stays the same
             WM_LBUTTONUP => choose(Item::On),
             WM_LBUTTONDBLCLK => ui::open(),
             WM_RBUTTONUP => show_menu(hwnd),
@@ -139,7 +139,7 @@ unsafe fn show_menu(hwnd: Ptr) {
     }
     let mut at = Point { x: 0, y: 0 };
     GetCursorPos(&mut at);
-    SetForegroundWindow(hwnd); // để bấm ra ngoài thì trình đơn đóng lại
+    SetForegroundWindow(hwnd); // so that a click outside closes the menu
     let flags = TPM_RETURNCMD | TPM_NONOTIFY;
     let id = TrackPopupMenu(menu, flags, at.x, at.y, 0, hwnd, null_mut());
     DestroyMenu(menu);
@@ -177,7 +177,7 @@ pub unsafe fn tray(action: TrayAction) {
     }
 }
 
-/// Chữ V trên nền đỏ khi bật, chữ E trên nền xám khi tắt, hai vạch khi tạm dừng
+/// Letter V on red when on, letter E on gray when off, two bars when paused
 pub unsafe fn create_icon(mode: Mode) -> Ptr {
     let mask = [0u8; SIDE * SIDE / 8];
     CreateIcon(
@@ -191,7 +191,7 @@ pub unsafe fn create_icon(mode: Mode) -> Ptr {
     )
 }
 
-/// Mỗi điểm ảnh bốn byte: xanh dương, xanh lá, đỏ, độ đục
+/// Four bytes per pixel: blue, green, red, alpha
 fn icon_pixels(mode: Mode) -> Vec<u8> {
     const CENTER: f32 = (SIDE as f32 - 1.0) / 2.0;
     let mut pixels = Vec::with_capacity(SIDE * SIDE * 4);

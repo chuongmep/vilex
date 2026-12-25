@@ -1,4 +1,4 @@
-// Mở Edge hoặc Chrome không giao diện qua DevTools Protocol, không cần cài thư viện nào.
+// Opens Edge or Chrome headless through the DevTools Protocol, no library needed.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -28,7 +28,7 @@ const PATHS = {
 function findBrowser() {
   if (env.BROWSER) return env.BROWSER;
   const found = PATHS[process.platform]?.find(file => fs.existsSync(file));
-  if (!found) throw new Error('Không tìm thấy Edge hay Chrome. Đặt BROWSER=...');
+  if (!found) throw new Error('Edge or Chrome not found. Set BROWSER=...');
   return found;
 }
 
@@ -38,10 +38,10 @@ async function waitForPort(profile) {
     await sleep(100);
     if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8').split('\n')[0];
   }
-  throw new Error('Trình duyệt không mở được cổng gỡ lỗi');
+  throw new Error('The browser could not open its debugging port');
 }
 
-// Nối tới tab đang mở. Trả về hàm gửi một lệnh và chờ trả lời.
+// Connects to the open tab. Returns a function that sends a command and waits for the answer.
 async function connect(port) {
   const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const socket = new WebSocket(tabs.find(tab => tab.type === 'page').webSocketDebuggerUrl);
@@ -61,7 +61,7 @@ async function connect(port) {
     });
 }
 
-// Mở một trang trống có sẵn script, rồi chạy expression trong đó và trả về kết quả.
+// Opens a blank page with the script in place, then runs expression in it and returns the result.
 export async function evaluateInBrowser(script, expression) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'vilex-ui-'));
   const profile = path.join(folder, 'profile');
@@ -98,12 +98,12 @@ export async function evaluateInBrowser(script, expression) {
     });
     if (!result?.result?.value) {
       const reason = JSON.stringify(result?.exceptionDetails ?? result, null, 1);
-      throw new Error(`Lỗi khi chạy trong trình duyệt: ${reason?.slice(0, 2000)}`);
+      throw new Error(`Error while running in the browser: ${reason?.slice(0, 2000)}`);
     }
     return result.result.value;
   } finally {
     browser.kill();
-    await sleep(300); // chờ trình duyệt nhả các tệp
+    await sleep(300); // wait for the browser to release its files
     fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
   }
 }

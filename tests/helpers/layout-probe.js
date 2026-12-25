@@ -1,13 +1,13 @@
-// Chạy trong trình duyệt: dựng cửa sổ cài đặt với một trạng thái giả rồi soi bố cục.
-// ui-layout.mjs đọc tệp này dạng chữ và đưa vào trang, nên ở đây không import được gì.
+// Runs in the browser: builds the settings window with a fake state, then inspects the layout.
+// ui-layout.mjs reads this file as text and puts it into the page, so nothing can be imported here.
 
 const SIZES = { small: [300, 430], wide: [480, 500] };
-const TOLERANCE = 0.5; // điểm ảnh, vì trình duyệt làm tròn
+const TOLERANCE = 0.5; // pixels, because browsers round
 const MIN_BUTTON = 24;
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-// Thay tiến trình Vilex: trả về luôn một trạng thái, và không cho trang đổi cửa sổ thật
+// Replaces the Vilex process: returns a state at once, and does not let the page change the real window
 function mockScript(state) {
   return `<script>
     const state = ${JSON.stringify(state)};
@@ -62,7 +62,7 @@ async function checkCase(page, testCase) {
     return visibility !== 'hidden' && Number(opacity) !== 0;
   };
 
-  // Phần nhìn thấy được của một khung: cắt theo mọi tổ tiên có overflow khác visible
+  // The visible part of a box: clipped by every ancestor whose overflow is not visible
   const clip = (element, { left, top, right, bottom }) => {
     const box = { left, top, right, bottom };
     for (
@@ -91,14 +91,14 @@ async function checkCase(page, testCase) {
         return [...range.getClientRects()].filter(rect => rect.width > TOLERANCE);
       });
 
-  // ---- từng ô chữ và nút
+  // ---- each text box and button
   const boxes = [];
   for (const element of doc.body.querySelectorAll('b,p,span,a,button,h1,textarea')) {
     if (!isShown(element)) continue;
     const name = describe(element);
     const isButton = element.tagName === 'BUTTON';
     const own = element.getBoundingClientRect();
-    if (element.hasAttribute('data-text') && !element.textContent.trim()) report('trống', name);
+    if (element.hasAttribute('data-text') && !element.textContent.trim()) report('empty', name);
 
     const isBlock = style(element).display !== 'inline';
     const rects = isButton || element.tagName === 'TEXTAREA' ? [own] : textRects(element);
@@ -108,7 +108,7 @@ async function checkCase(page, testCase) {
         rect.right > own.right + 1 ||
         rect.bottom > own.bottom + 1 ||
         rect.top < own.top - 1;
-      if (isBlock && !isButton && escapes) report('tràn', name, 'chữ ra khỏi khung của nó');
+      if (isBlock && !isButton && escapes) report('spill', name, 'text runs out of its box');
 
       const box = clip(element, rect);
       if (!box) continue;
@@ -117,42 +117,42 @@ async function checkCase(page, testCase) {
         box.top < -TOLERANCE ||
         box.right > width + TOLERANCE ||
         box.bottom > height + TOLERANCE;
-      if (outside) report('ngoài', name, `ra ngoài cửa sổ ${width}x${height}`);
+      if (outside) report('outside', name, `outside the ${width}x${height} window`);
       boxes.push({ element, box });
     }
 
     if (isButton) {
       const tooSmall = own.width < MIN_BUTTON || own.height < MIN_BUTTON;
       if (tooSmall && !element.closest('#words')) {
-        report('nhỏ', name, `${Math.round(own.width)}x${Math.round(own.height)}`);
+        report('small', name, `${Math.round(own.width)}x${Math.round(own.height)}`);
       }
       if (element.scrollWidth > element.clientWidth + 1) {
-        report('tràn', name, 'chữ bị cắt trong nút');
+        report('spill', name, 'text is cut off in the button');
       }
     }
   }
 
-  // ---- hai ô bất kỳ không được đè nhau
+  // ---- no two boxes may overlap
   boxes.forEach((a, i) => {
     for (const b of boxes.slice(i + 1)) {
       if (a.element.contains(b.element) || b.element.contains(a.element)) continue;
       const overlapX = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
       const overlapY = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
       if (overlapX > TOLERANCE && overlapY > TOLERANCE) {
-        report('đè', [describe(a.element), describe(b.element)].sort().join(' với '));
+        report('overlap', [describe(a.element), describe(b.element)].sort().join(' and '));
       }
     }
   });
 
-  // ---- khối nào cũng phải chứa hết nội dung của nó
-  // Trình duyệt được phép ép một dòng thấp hơn nội dung (flex-shrink), khi đó chữ tràn xuống và đè dòng dưới,
-  // có khi chỉ một hai điểm ảnh ở đây mà rõ hơn nhiều trên máy thật
+  // ---- every block must hold all of its content
+  // Browsers may squeeze a line lower than its content (flex-shrink), then the text spills down onto the next line,
+  // sometimes only a pixel or two here but much clearer on a real computer
   for (const element of doc.body.querySelectorAll('*')) {
     if (!isShown(element) || element.closest('#words li')) continue;
     const { display, overflowX, overflowY } = style(element);
     if (display === 'inline' || display === 'contents') continue;
 
-    // lề âm cố ý (nút đóng sát mép, thanh cuộn nằm trong phần đệm) thì để kiểm tra ngoài cửa sổ và đè lo
+    // intended negative margins (the close button at the edge, the scroll bar inside the padding) are left to the outside and overlap checks
     const hasNegativeMargin = (...sides) =>
       [...element.children].some(child =>
         sides.some(side => parseFloat(style(child)[`margin${side}`]) < 0),
@@ -162,21 +162,25 @@ async function checkCase(page, testCase) {
     const tooWide = overflowX === 'visible' && clientWidth > 0 && scrollWidth > clientWidth + 1;
     if (tooTall && !hasNegativeMargin('Top', 'Bottom')) {
       report(
-        'tràn',
+        'spill',
         describe(element),
-        `nội dung cao ${scrollHeight} mà khung chỉ ${clientHeight}`,
+        `content is ${scrollHeight} high but the box only ${clientHeight}`,
       );
     }
     if (tooWide && !hasNegativeMargin('Left', 'Right')) {
-      report('tràn', describe(element), `nội dung rộng ${scrollWidth} mà khung chỉ ${clientWidth}`);
+      report(
+        'spill',
+        describe(element),
+        `content is ${scrollWidth} wide but the box only ${clientWidth}`,
+      );
     }
   }
 
-  // ---- không phải cuộn mới thấy hết. Danh sách từ thì được cuộn
+  // ---- everything must be visible without scrolling. The word list may scroll
   const scroller = doc.querySelector(testCase.state.rong ? 'main' : 'aside');
   if (testCase.tab === 'typing' && scroller.scrollHeight > scroller.clientHeight + 1) {
-    const detail = `cần ${scroller.scrollHeight} mà chỉ có ${scroller.clientHeight}`;
-    report('cuộn', describe(scroller), detail);
+    const detail = `needs ${scroller.scrollHeight} but has only ${scroller.clientHeight}`;
+    report('scroll', describe(scroller), detail);
   }
   return [...problems.values()];
 }
