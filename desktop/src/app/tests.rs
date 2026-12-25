@@ -319,3 +319,26 @@ fn pause_steps_aside() {
         );
     }
 }
+
+/// A sentence reported with và left as vaf. Only a tap on Shift alone brings the raw keys back,
+/// and a second tap undoes it. Cmd+Shift and Alt+Shift must not
+#[test]
+fn only_a_shift_tap_turns_va_back_into_vaf() {
+    let mut a = App::at(None);
+    let mut out: Vec<char> = feed(&mut a, "kieerm tra trong dev vaf ").chars().collect();
+    let text = |out: &[char]| out.iter().collect::<String>();
+    assert_eq!(text(&out), "kiểm tra trong dev và ");
+
+    a.mod_key_in_shortcut(Mod::Shift, true);
+    a.mod_key_in_shortcut(Mod::Shift, false);
+    // Cmd or Alt let go first, so Shift comes up on its own
+    a.mod_key_in_shortcut(Mod::Shift, true);
+    assert_eq!(a.mod_key(Mod::Shift, false), None);
+
+    for want in ["kiểm tra trong dev vaf ", "kiểm tra trong dev và "] {
+        a.mod_key(Mod::Shift, true);
+        assert_eq!(a.mod_key(Mod::Shift, false), Some(Tap::Switch));
+        a.switch().expect("another reading").apply(&mut out);
+        assert_eq!(text(&out), want);
+    }
+}

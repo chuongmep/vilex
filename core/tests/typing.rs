@@ -919,3 +919,64 @@ fn numbers_after_words() {
         ("queues fomo", "queues fomo"),
     ]);
 }
+
+/// A sentence reported with và left as vaf after the English word dev
+const REPORTED_KEYS: &str =
+    "nhows ddoosi chieeus laji vowsi report cux , kieerm tra laji toafn booj \
+    laafn nuwxa trong dev vaf cho bieets vaasn ddeef cofn toofn ddojng ";
+const REPORTED_TEXT: &str = "nhớ đối chiếu lại với report cũ , kiểm tra lại toàn bộ lần nữa trong \
+    dev và cho biết vấn đề còn tồn đọng ";
+
+#[test]
+fn va_after_dev_in_the_reported_sentence() {
+    let mut e = plain();
+    for method in [Method::Mix, Method::Telex] {
+        for guess in [false, true] {
+            (e.method, e.guess) = (method, guess);
+            assert_eq!(
+                simulate(&mut e, Kind::Vilex, REPORTED_KEYS),
+                REPORTED_TEXT,
+                "{method:?}, guessing {guess}"
+            );
+        }
+    }
+}
+
+/// A wrong letter typed and deleted anywhere in the sentence changes nothing
+#[test]
+fn reported_sentence_with_a_fixed_slip() {
+    let mut e = plain();
+    for at in 0..=REPORTED_KEYS.len() {
+        let (before, after) = REPORTED_KEYS.split_at(at);
+        for slip in ["k<", "bn<<", " <"] {
+            let keys = format!("{before}{slip}{after}");
+            assert_eq!(
+                simulate(&mut e, Kind::Vilex, &keys),
+                REPORTED_TEXT,
+                "{keys}"
+            );
+        }
+    }
+}
+
+/// và after every kind of English word people mix in, not only dev
+#[test]
+fn va_after_english_words() {
+    let mut e = plain();
+    for word in "dev app code server test main report build deploy docs file backend staging prod"
+        .split(' ')
+    {
+        for (keys, want) in [
+            ("vaf", "và"),
+            ("va2", "và"),
+            ("vaof", "vào"),
+            ("vafo", "vào"),
+        ] {
+            assert_eq!(
+                simulate(&mut e, Kind::Vilex, &format!("trong {word} {keys} cho ")),
+                format!("trong {word} {want} cho "),
+                "{word} {keys}"
+            );
+        }
+    }
+}
