@@ -426,3 +426,42 @@ fn reports_about_shift_and_english_mode() {
     a.toggle(Item::On);
     assert_eq!(feed(&mut a, "tinhs "), "tinhs ", "xkey#206");
 }
+
+/// The diagnostic log: only when its file exists, only reasons, never what was typed
+#[test]
+fn diagnostics_hold_reasons_but_no_text() {
+    let d = std::env::temp_dir().join(format!("vilex-chan-doan-{}", std::process::id()));
+    fs::create_dir_all(&d).unwrap();
+    let log = d.join("chan-doan.txt");
+    let mut a = App::at(Some(d.clone()));
+    // forgetting between va and f is what leaves vaf on screen
+    let forget_inside_va = |a: &mut App| {
+        let before = feed(a, "dev va");
+        a.forgetting("mouse click");
+        a.press(Key::Other);
+        before + &feed(a, "f ")
+    };
+    assert_eq!(forget_inside_va(&mut a), "dev vaf ");
+    assert!(!log.exists(), "off until the user creates the file");
+
+    fs::write(&log, "").unwrap();
+    forget_inside_va(&mut a);
+    a.forgetting("mouse click"); // between words: nothing is lost, nothing is written
+    feed(&mut a, "vaf ");
+    assert!(a.switch().is_some());
+    a.yield_to_system(true);
+    let text = fs::read_to_string(&log).unwrap();
+    let _ = fs::remove_dir_all(d);
+    let lines: Vec<&str> = text
+        .lines()
+        .map(|line| line.split_once(" UTC ").unwrap().1)
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "forgot in the middle of a word: mouse click",
+            "word changed with the switch key",
+            "input source: another input method",
+        ]
+    );
+}

@@ -10,6 +10,11 @@ const WORDS: &str = "tu-da-doi.txt";
 /// Mark of the settings window that is open
 const WINDOW: &str = "cua-so.txt";
 
+/// Diagnostic log, written only if the user created this file
+const DIAGNOSTICS: &str = "chan-doan.txt";
+/// The log stops growing at this many bytes
+const DIAGNOSTICS_MAX: u64 = 64 * 1024;
+
 /// Modification time, size and file number of SETTINGS and WORDS
 pub(super) type Stamp = [Option<(SystemTime, u64, u64)>; 2];
 
@@ -169,6 +174,24 @@ impl Config {
             Method::Vni => "vni",
             _ => "mix",
         }
+    }
+
+    /// Adds a line with the UTC time to the diagnostic log. Does nothing unless the file is there
+    pub(super) fn diagnose(&self, line: &str) {
+        let Some(dir) = &self.dir else { return };
+        let Ok(mut file) = fs::OpenOptions::new()
+            .append(true)
+            .open(dir.join(DIAGNOSTICS))
+        else {
+            return;
+        };
+        if file.metadata().is_ok_and(|m| m.len() >= DIAGNOSTICS_MAX) {
+            return;
+        }
+        let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+        let now = now.map_or(0, |t| t.as_secs());
+        let (hour, minute, second) = (now / 3600 % 24, now / 60 % 60, now % 60);
+        let _ = writeln!(file, "{now} {hour:02}:{minute:02}:{second:02} UTC {line}");
     }
 
     /// The newest window writes its mark, an older window sees a different one and closes itself

@@ -163,6 +163,8 @@ text.txt has one sentence per line, without punctuation. vi_full.txt comes from 
 
 The window is a separate process of the same executable and only lives while it is open. The settings (cai-dat.txt) and the words you changed yourself (tu-da-doi.txt) are in the vilex folder under %APPDATA%, ~/Library/Application Support or ~/.config.
 
+To find out why a word was left with its raw keys on macOS, such as vaf for và, create an empty chan-doan.txt in that folder. Vilex then adds the UTC time and the reason each time it forgets a word that is being typed (mouse click, shortcut, other key, settings change), when the system pauses the event tap, when the input source changes and when the switch key changes a word. It never writes keys or text, stops at 64 KB, and writes nothing once the file is deleted.
+
 The window has no system title bar on Windows and macOS: the minimize button, the close button and the drag area are in ui/settings.html.
 
 | System | Window | File |
