@@ -10,7 +10,25 @@ use std::{
     time::{Duration, Instant},
 };
 
-const PAGE: &str = include_str!("../../ui/cai-dat.html");
+const PAGE: &str = include_str!("../../ui/settings.html");
+/// Các tệp nhúng thẳng vào trang: thẻ trong settings.html, thẻ bọc ngoài và nội dung
+const INLINED: [(&str, &str, &str); 3] = [
+    (
+        r#"<link rel="stylesheet" href="settings.css" />"#,
+        "style",
+        include_str!("../../ui/settings.css"),
+    ),
+    (
+        r#"<script src="settings-text.js"></script>"#,
+        "script",
+        include_str!("../../ui/settings-text.js"),
+    ),
+    (
+        r#"<script src="settings.js"></script>"#,
+        "script",
+        include_str!("../../ui/settings.js"),
+    ),
+];
 /// Tải lại trang thì cũng báo đóng, nhưng sẽ gọi tiếp ngay trong khoảng này
 const RELOAD: Duration = Duration::from_secs(4);
 /// Yêu cầu lớn hơn thì bỏ
@@ -182,8 +200,7 @@ impl Server {
         }
         *door = None;
         self.stay(IDLE);
-        let page = PAGE.replace("__KHOA__", &self.token);
-        Response::ok("text/html; charset=utf-8", page)
+        Response::ok("text/html; charset=utf-8", page(&self.token))
     }
 
     fn answer_command(&self, command: &str) -> Response {
@@ -194,6 +211,16 @@ impl Server {
         self.stay(IDLE);
         Response::ok("application/json", commands::run(command, &self.id))
     }
+}
+
+/// Trang cài đặt hoàn chỉnh trong một tệp, để lần mở trang nào cũng chỉ cần một khoá
+fn page(token: &str) -> String {
+    INLINED
+        .iter()
+        .fold(PAGE.to_string(), |page, (tag, wrapper, content)| {
+            page.replace(tag, &format!("<{wrapper}>\n{content}</{wrapper}>"))
+        })
+        .replace("__KHOA__", token)
 }
 
 fn header<'a>(head: &'a str, name: &str) -> Option<&'a str> {
@@ -329,6 +356,17 @@ mod tests {
         assert_eq!(post("khoa\ndong"), "200 OK");
         assert_ne!(secret(), secret());
         assert_eq!(secret().len(), 32);
+    }
+
+    #[test]
+    fn page_needs_no_other_file() {
+        let html = page("khoa");
+        assert!(html.contains("const TOKEN = 'khoa';"));
+        assert!(html.contains("const TEXT = {"));
+        assert!(html.contains(":root {"));
+        for outside in ["href=\"settings", "src=\"settings", "__KHOA__"] {
+            assert!(!html.contains(outside), "còn sót {outside}");
+        }
     }
 
     #[test]

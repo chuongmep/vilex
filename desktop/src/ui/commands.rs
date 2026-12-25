@@ -87,7 +87,7 @@ fn save_words(config: &Config) {
     os::changed();
 }
 
-/// Trạng thái dạng JSON. Tên các khoá phải khớp với ui/cai-dat.html
+/// Trạng thái dạng JSON. Tên các khoá phải khớp với readState ở ui/settings.js
 fn status(config: &Config, outdated: bool) -> String {
     let maybe = |value: Option<bool>| value.map_or("null".into(), |on| on.to_string());
     let words: Vec<String> = config

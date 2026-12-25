@@ -1,7 +1,7 @@
 //! Các mục trong trình đơn, dùng chung cho trình đơn của ba hệ máy và cửa sổ cài đặt.
 
 /// Các mục trong trình đơn. Số hiệu bắt đầu từ 1.
-/// ui/cai-dat.html gọi các mục này bằng số hiệu, nên mục mới phải thêm vào cuối
+/// ui/settings.js gọi các mục này bằng số hiệu, nên mục mới phải thêm vào cuối
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(usize)]
 #[allow(dead_code)] // mỗi hệ máy dùng một phần

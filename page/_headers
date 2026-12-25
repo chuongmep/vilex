@@ -15,5 +15,6 @@
 # mô hình và từ điển nặng: trình duyệt giữ một ngày, sau đó hỏi lại (máy chủ trả 304 nếu chưa đổi)
 /*.txt
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+# các module JS gọi lẫn nhau nên phải cùng một bản: trình duyệt luôn hỏi lại trước khi dùng bản đã lưu
 /*.js
-  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+  Cache-Control: public, max-age=0, must-revalidate
