@@ -160,3 +160,9 @@ pub(super) const GUESS_OFF: f32 = 12.0;
 pub(super) const SURE_CHANNEL: f32 = 2.0;
 /// Penalty for reading the digit as a mark in a4, co2, top1 when the typist uses letters for marks
 pub(super) const REAL_NUMBER: f32 = 20.0;
+/// The last letter held down after a whole marked syllable: vàooo
+pub(super) const HELD_LETTER: f32 = 2.0;
+/// Vietnamese initials: ĐL, SĐT, ƯCLN. High enough that DDL in an English sentence stays as typed
+pub(super) const INITIALS: f32 = 5.0;
+/// A marked name followed by initials: KiênTV
+pub(super) const NAME_INITIALS: f32 = 2.0;

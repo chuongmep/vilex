@@ -812,3 +812,50 @@ fn this_or_thi() {
         }
     }
 }
+
+/// Runs each (keys, expected text) in the default settings, a space finishes the word
+fn check_words(cases: &[(&str, &str)]) {
+    let mut e = plain();
+    for (keys, want) in cases {
+        let got = simulate(&mut e, Kind::Vilex, &format!("{keys} "));
+        assert_eq!(got, format!("{want} "), "keys {keys:?}");
+    }
+}
+
+/// The last letter held down for emphasis keeps the marks, and words that only look like that stay as typed
+#[test]
+fn held_letters() {
+    check_words(&[
+        ("khoonggg", "khônggg"),
+        ("VAOFOOO", "VÀOOOO"),
+        ("ddiii thooiii", "điii thôiii"),
+        ("roofiii nhes", "rồiii nhé"),
+        ("vaofooo<<<", "vào"),
+        ("quasan", "quấn"),
+        ("siri zara cheese verse casa", "siri zara cheese verse casa"),
+        ("detest wii", "detest wii"),
+        ("nhaaa hihiii", "nhaaa hihiii"),
+    ]);
+}
+
+/// Initials and names followed by initials keep their marks. English initials, dates and code stay as typed
+#[test]
+fn vietnamese_initials() {
+    check_words(&[
+        ("SDDT cuar em", "SĐT của em"),
+        ("HDDND xax", "HĐND xã"),
+        ("DDHQGHN BDDS GDD", "ĐHQGHN BĐS GĐ"),
+        ("UWBND xax", "ƯBND xã"),
+        ("Tooi laf PhuwowngTH", "Tôi là PhươngTH"),
+        ("Kie6nTV", "KiênTV"),
+        ("CHUWX NHUWNGX", "CHỮ NHỮNG"),
+        ("HDD DDR UWB ADD DDoS", "HDD DDR UWB ADD DDoS"),
+        ("the DDL statement", "the DDL statement"),
+        ("DD/MM/YYYY YYYY-MM-DD DD-MM", "DD/MM/YYYY YYYY-MM-DD DD-MM"),
+        (
+            "MacOS NextJS DocsVN GasTV SaaS",
+            "MacOS NextJS DocsVN GasTV SaaS",
+        ),
+        ("DDL^", "DDL"),
+    ]);
+}

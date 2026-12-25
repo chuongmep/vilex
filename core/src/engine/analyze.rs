@@ -10,22 +10,22 @@ use crate::model::{NONE, UNKNOWN};
 use crate::syl::{compose, is_vowel};
 
 /// A word as keys, with everything that can be seen at a glance
-struct Keys<'a> {
+pub(super) struct Keys<'a> {
     /// exactly as the user entered it
     shown: &'a str,
-    raw: String,
-    low: String,
-    chars: Vec<char>,
-    has_digit: bool,
+    pub raw: String,
+    pub low: String,
+    pub chars: Vec<char>,
+    pub has_digit: bool,
     /// letters only
-    all_caps: bool,
+    pub all_caps: bool,
     /// has a capital inside the word: MacBook, iPhone
     inner_caps: bool,
     first_cap: bool,
 }
 
 impl<'a> Keys<'a> {
-    fn new(shown: &'a str, vni: bool) -> Keys<'a> {
+    pub fn new(shown: &'a str, vni: bool) -> Keys<'a> {
         let raw = if shown.is_ascii() {
             shown.to_string()
         } else {
@@ -187,6 +187,7 @@ impl Engine {
             for c in found.iter_mut().filter(|c| c.lang == Lang::En) {
                 c.lang = Lang::Neutral;
             }
+            self.add_name_with_initials(&keys, &mut found);
             return found;
         }
 
@@ -197,6 +198,7 @@ impl Engine {
         let readings = readings(&self.params, self.method, &keys.chars);
         self.add_known_syllables(&keys, &readings, &mut found);
         self.add_rare_syllables(&keys, &readings, &mut found);
+        self.add_extended(&keys, &mut found);
         self.weigh_vni_against_codes(&keys, &mut found);
         self.weigh_against_foreign_words(&keys, &mut found);
         self.apply_user_choices(&keys, &mut found);
@@ -287,7 +289,12 @@ impl Engine {
     }
 
     /// Syllables in the model
-    fn add_known_syllables(&self, keys: &Keys, readings: &[Reading], found: &mut Vec<Candidate>) {
+    pub(super) fn add_known_syllables(
+        &self,
+        keys: &Keys,
+        readings: &[Reading],
+        found: &mut Vec<Candidate>,
+    ) {
         // (syllable, cost of the cheapest way to type it, position in found)
         let mut seen: Vec<(u16, f32, usize)> = vec![];
         for r in readings {
@@ -412,7 +419,12 @@ impl Engine {
     }
 
     /// Rare syllables, place names, slang: only accepted when every mark was typed
-    fn add_rare_syllables(&self, keys: &Keys, readings: &[Reading], found: &mut Vec<Candidate>) {
+    pub(super) fn add_rare_syllables(
+        &self,
+        keys: &Keys,
+        readings: &[Reading],
+        found: &mut Vec<Candidate>,
+    ) {
         for r in readings {
             let marks = &r.marks;
             // digit 0 only removes the tone of a syllable that is in the model: win10 with VNI stays win10

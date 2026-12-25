@@ -156,8 +156,11 @@ pub(super) fn looks_like_code(run: &[char]) -> bool {
         return false;
     };
     let long = run.len() > 1;
+    // YYYY-MM-DD, MM/DD: a date pattern
+    let date = run.ends_with(&['M', 'M', '-']) || run.ends_with(&['M', 'M', '/']);
     let path_ahead = run.iter().any(|c| matches!(c, '.' | ':' | '~' | '\\'));
     matches!(end, '@' | '_' | '\\' | '#')
+        || date
         || is_host_with_path(run)
         || run.windows(3).any(|w| w == [':', '/', '/'])
         || (long && run[0] == '/')
