@@ -1,5 +1,5 @@
 name: desktop
-# chỉ chạy khi bấm tay, để không tốn phút chạy của repo riêng tư
+# runs only when started by hand, to save the Actions minutes of a private repo
 on:
   workflow_dispatch:
 permissions:
@@ -25,12 +25,12 @@ jobs:
       - uses: actions/checkout@v4
       - if: matrix.name == 'linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libibus-1.0-dev
-      - name: Kiểm tra lõi
+      - name: Test the core
         run: cd core && cargo test
-      - name: Kiểm tra bản desktop
+      - name: Test the desktop app
         run: cd desktop && cargo test
-      - name: Đóng gói
-        # tên tệp phải khớp với cai.sh, cai.ps1 và nút Cập nhật
+      - name: Package
+        # file names must match cai.sh, cai.ps1 and the Update button
         run: |
           cd desktop && mkdir -p dist out
           case ${{ matrix.name }} in
@@ -48,7 +48,7 @@ jobs:
               ./macos/package-dmg.sh && mv vilex-macos.dmg out/ ;;
           esac
           ls -la out
-      - name: Chạy thử tệp đã đóng gói
+      - name: Try the packaged file
         run: |
           cd desktop/dist
           exe=$(find . -type f \( -name vilex -o -name vilex.exe \) | head -1)
@@ -59,7 +59,7 @@ jobs:
             "$exe" & pid=$!; sleep 4; kill -0 $pid; kill $pid
           fi
       - if: matrix.name == 'linux'
-        name: Cài thử gói .deb
+        name: Try installing the .deb package
         run: |
           sudo apt-get install -y -qq ./desktop/out/vilex-linux-x64.deb
           grep -q "/usr/local/bin/vilex --ibus" /usr/share/ibus/component/vilex.xml
@@ -71,7 +71,7 @@ jobs:
           name: vilex-${{ matrix.name }}
           path: desktop/out/*
   release:
-    # chạy workflow trên một tag (v0.1.0-beta.1) thì tạo luôn bản phát hành
+    # running the workflow on a tag (v0.1.0-beta.1) also creates the release
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-22.04
@@ -82,7 +82,7 @@ jobs:
         with:
           path: out
           merge-multiple: true
-      - name: Tạo bản phát hành
+      - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

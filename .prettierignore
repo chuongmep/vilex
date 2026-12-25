@@ -1,4 +1,4 @@
-# Mô hình, từ điển, văn bản đo và tài liệu không phải mã nguồn
+# The model, dictionaries, test text and documents are not source code
 *.md
 *.txt
 model/
