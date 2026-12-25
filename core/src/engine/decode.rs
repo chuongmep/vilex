@@ -1,5 +1,5 @@
-//! Chọn cách hiểu hợp nhất cho một cụm từ: tìm theo chùm, chấm từng cách theo hai từ đứng trước,
-//! thói quen gõ và khả năng đang viết tiếng Anh.
+//! Picks the best reading for a group of words: beam search, scoring each reading by the two words
+//! before it, the typing habit and the chance that this is English.
 use super::{
     keys::split_quotes,
     lexicon::{find_hint, listed, Hint},
@@ -10,70 +10,70 @@ use super::{
 use crate::model::{NONE, SENTENCE_START, UNKNOWN};
 use crate::syl::compose;
 
-/// Cụm ngắn thế này thì không gộp giả thuyết trùng nhau, và giữ chùm rộng gấp ba
+/// Groups this short do not merge equal hypotheses, and keep a beam three times as wide
 const SHORT_PHRASE: usize = 4;
-/// Số cách hiểu khác trả về cho mỗi từ
+/// Number of other readings returned for each word
 const MAX_ALTS: usize = 8;
-/// Khoảng cách khi không còn cách hiểu nào khác
+/// The gap when there is no other reading
 const NO_RIVAL: f32 = 30.0;
-/// Cách hiểu bị loại khỏi chùm thì coi như xa ít nhất chừng này
+/// Readings dropped from the beam count as at least this far away
 const OUT_OF_BEAM: f32 = 25.0;
 
-/// Mọi thứ cần biết về một từ trước khi tìm. Các danh sách đi song song với candidates
+/// Everything needed about a word before searching. The lists run in parallel with candidates
 struct Slot {
     candidates: Vec<Candidate>,
-    /// phím là một trong những từ Anh cơ bản: the, my, is
+    /// the keys are one of the basic English words: the, my, is
     basic: bool,
-    /// phím ra trọn một từ Việt rất hay gặp mà cũng là từ Anh
+    /// the keys give a very common Vietnamese word that is also an English word
     twin: f32,
-    /// phạt âm tiết hiếm hơn hẳn từ Anh trùng phím
+    /// penalty for syllables much rarer than the English word with the same keys
     rare: Vec<f32>,
-    /// từ Anh hay gặp mà cũng có trong kho tên nước ngoài: sau nó vẫn là câu tiếng Anh
+    /// common English word that is also in the list of foreign names: after it, still English
     is_name: Vec<bool>,
-    /// chữ để nguyên mà cả hai thứ tiếng đều dùng
+    /// text left as typed that both languages use
     is_shared: Vec<bool>,
     doubts: Vec<Doubt>,
-    /// điểm cộng cho từng cặp (từ trước, từ này), xếp theo từ trước. Rỗng: không có chữ nào trong
+    /// bonus for each pair (previous word, this word), ordered by previous word. Empty: no word in
     /// HINTS
     hints: Vec<f32>,
 }
 
-/// Mức phạt một cách đọc ra chữ Việt khi phím cũng là một từ Anh hay gặp
+/// Penalty for reading as Vietnamese when the keys are also a common English word
 #[derive(Clone, Copy, Default)]
 struct Doubt {
-    /// khi đứng cạnh từ lạ
+    /// when next to an unfamiliar word
     alone: f32,
-    /// khi gõ đè thanh
+    /// when a tone was typed over another
     retyped: f32,
 }
 
 #[derive(Clone, Copy)]
 struct Hypothesis {
     cost: f32,
-    /// phạt vì chữ trước đứng lẻ, trả lại nếu từ sau hay đi với nó; số âm là chưa tính
+    /// penalty because the previous word stands alone, returned if the next word often goes with it; negative: not counted yet
     alone: f32,
     context: Context,
-    /// giả thuyết ở bước trước, và cách hiểu đã chọn ở bước này
+    /// the hypothesis of the previous step, and the reading chosen at this step
     from: usize,
     candidate: usize,
 }
 
-/// Kết quả tìm, gộp mọi thói quen gõ
+/// Search result, all typing habits combined
 struct Search {
     best: f32,
-    /// cách hiểu được chọn cho từng từ
+    /// the reading chosen for each word
     path: Vec<usize>,
-    /// chi phí tốt nhất đi qua từng cách hiểu
+    /// the best cost that passes through each reading
     through: Vec<Vec<f32>>,
 }
 
 impl Engine {
-    /// Giải mã một cụm. locked: chữ đã chốt cho từng từ (rỗng là chưa)
+    /// Decodes a group. locked: the final text of each word (empty if not final)
     pub fn decode(&self, words: &[&str], locked: &[&str], before: Context) -> Vec<Token> {
         if words.is_empty() {
             return vec![];
         }
-        // dấu nháy ở hai đầu từ là dấu câu: đoán phần chữ, xong rồi gắn lại
+        // quotes around a word are punctuation: guess the letters, then put the quotes back
         let quoted: Vec<_> = words.iter().map(|word| split_quotes(word)).collect();
         let words: Vec<&str> = quoted.iter().map(|q| q.1).collect();
         let locked: Vec<&str> = locked.iter().map(|text| split_quotes(text).1).collect();
@@ -102,7 +102,7 @@ impl Engine {
             .collect()
     }
 
-    // ---- chuẩn bị từng từ
+    // ---- preparing each word
 
     fn slots(&self, words: &[&str], locked: &[&str], before: Context) -> Vec<Slot> {
         let mut candidates: Vec<Vec<Candidate>> = words
@@ -146,7 +146,7 @@ impl Engine {
             .collect()
     }
 
-    /// first: chưa có từ nào phía trước
+    /// first: there is no word before it yet
     fn candidates(&self, word: &str, lock: &str, first: bool) -> Vec<Candidate> {
         let mut found = self.analyze(word);
         if !lock.is_empty() {
@@ -155,9 +155,9 @@ impl Engine {
                 found.push(self.locked_candidate(lock));
             }
         }
-        // chữ đúng y như phím đã là một từ thì đừng vội thêm dấu mũ: tes ra té, chỉ kinh tes mới ra
+        // when the letters exactly as typed are already a word, do not rush to add a vowel mark: tes gives té, only kinh tes gives
         // tế.
-        // Trừ người quen gõ thanh mà bỏ mũ, và trừ gạch của đ: dax vẫn là đã
+        // Except for people who type tones and skip vowel marks, and except for the bar of đ: dax is still đã
         let complete =
             |c: &Candidate| c.id != UNKNOWN && c.marks.typed_tone > 0 && c.marks.missing_hats == 0;
         if !self.skips_hats() && found.iter().any(complete) {
@@ -176,14 +176,14 @@ impl Engine {
         found
     }
 
-    /// Người đang gõ dấu bằng chữ mà viết a4, co2, top1 thì số đó là số thật, không phải thanh.
-    /// Chỉ ở kiểu Mix. hoc5 thì vẫn là học, vì có người gõ mũ bằng chữ mà gõ thanh bằng số
+    /// When someone types marks as letters and writes a4, co2, top1, the digit is a real digit, not a tone.
+    /// Mix only. hoc5 is still học, because some people type vowel marks as letters and tones as digits
     fn keep_real_numbers(&self, words: &[&str], candidates: &mut [Vec<Candidate>]) {
         if self.method != Method::Mix {
             return;
         }
         let h = &self.habits;
-        // dương: quen gõ dấu bằng chữ, âm: quen gõ bằng số
+        // positive: usually types marks as letters, negative: usually as digits
         let habit = h[2].min(h[3]) - h[0].min(h[1]);
         let mut by_letters = habit > SURE_CHANNEL;
         for (i, word) in words.iter().enumerate() {
@@ -196,9 +196,9 @@ impl Engine {
         }
     }
 
-    /// Một chữ cái, từ mượn hoặc công thức, rồi tới số: a4, top1, co2.
-    /// Một chữ cái mà có cả số của mũ lẫn số của thanh thì vẫn là VNI: o73 là ở.
-    /// Từ người dùng đã tự đổi thì theo ý họ
+    /// One letter, a loanword or a formula, then a digit: a4, top1, co2.
+    /// One letter with both a vowel mark digit and a tone digit is still VNI: o73 is ở.
+    /// Words the user changed follow the user's choice
     fn is_numbered(&self, word: &str) -> bool {
         let low = word.to_ascii_lowercase();
         let letters = low.trim_end_matches(|c: char| c.is_ascii_digit());
@@ -211,7 +211,7 @@ impl Engine {
             && !self.fixed.iter().any(|f| f.0 == low)
     }
 
-    /// Phím ra trọn một chữ Việt có dấu gõ bằng chữ. Từ Anh như box, mix thì chưa nói lên gì
+    /// The keys give a whole Vietnamese word with marks typed as letters. English words such as box, mix say nothing yet
     fn marked_by_letters(&self, word: &str, candidates: &[Candidate]) -> bool {
         let marked = |c: &Candidate| {
             c.is_known_syllable()
@@ -225,7 +225,7 @@ impl Engine {
             && candidates.iter().any(marked)
     }
 
-    /// Chữ đã chốt mà không nằm trong các cách hiểu
+    /// Locked text that is not among the readings
     fn locked_candidate(&self, text: &str) -> Candidate {
         let id = self.model.word_id(text);
         Candidate {
@@ -237,10 +237,10 @@ impl Engine {
         }
     }
 
-    /// Dãy phím là một từ Anh hay gặp, còn âm tiết đọc ra thì hiếm hơn hẳn hoặc phải ghép dấu gượng
-    /// ép:
-    /// maps, guns, cars. Chỉ tính khi từ trước không phải tiếng Việt,
-    /// vì giữa câu tiếng Việt thì âm tiết vẫn dễ xảy ra hơn
+    /// The keys are a common English word, while the syllable they give is much rarer or needs marks that
+    /// do not fit well:
+    /// maps, guns, cars. Only counted when the previous word is not Vietnamese,
+    /// because inside a Vietnamese sentence the syllable is still more likely
     fn rare_penalties(&self, word: &str, candidates: &[Candidate]) -> Vec<f32> {
         let low = word.to_ascii_lowercase();
         let english = self.model.en.get(low.as_str()).copied();
@@ -262,8 +262,8 @@ impl Engine {
             .collect()
     }
 
-    /// Phím ra trọn một từ Việt rất hay gặp mà cũng là từ Anh: car là cả, been là bên.
-    /// Trừ khi đang ở giữa câu tiếng Anh, và trừ khi từ ngay sau là một từ Anh rất hay gặp: cow
+    /// The keys give a very common Vietnamese word that is also English: car is cả, been is bên.
+    /// Except inside an English sentence, and except when the next word is a very common English one: cow
     /// and, car or
     fn twin_penalty(&self, words: &[&str], candidates: &[Vec<Candidate>], i: usize) -> f32 {
         let english_next = words.get(i + 1).is_some_and(|next| {
@@ -318,7 +318,7 @@ impl Engine {
             .collect()
     }
 
-    /// Điểm cộng cho từng cặp (từ trước, từ này), chỉ tính khi có một chữ trong HINTS
+    /// Bonus for each pair (previous word, this word), only when one of them is in HINTS
     fn hint_scores(
         &self,
         words: &[&str],
@@ -343,10 +343,29 @@ impl Engine {
             _ => candidates[i - 1].iter().map(|c| c.text.as_str()).collect(),
         };
         let alone = i == 0 && matches!(before.last, NONE | SENTENCE_START);
+        // a word whose table entry lists no words before it (this), standing after an English word
+        // that is more common than the Vietnamese syllable spelled the same (check this, I love
+        // this), stays English. A word that lists some (max) already follows the table: queen max
+        // số is still quên mã số
+        let english = |left: &str| {
+            let low = left.to_ascii_lowercase();
+            let id = self.model.word_id(&low);
+            left.is_ascii()
+                && self.model.en.get(low.as_str()).is_some_and(|e| {
+                    *e < COMMON_ENGLISH && (id == UNKNOWN || *e < self.model.uni(id))
+                })
+        };
         let mut scores = Vec::with_capacity(neighbours.len() * candidates[i].len());
         for left in neighbours {
             for c in &candidates[i] {
-                let here = this.map_or(0.0, |h| h.score_after(left, &c.text, alone));
+                let kept =
+                    this.is_some_and(|h| h.before.is_empty() && c.text.eq_ignore_ascii_case(h.raw));
+                let here = this.map_or(0.0, |h| h.score_after(left, &c.text, alone))
+                    + if kept && !alone && english(left) {
+                        HINT + 2.0
+                    } else {
+                        0.0
+                    };
                 let there = previous.map_or(0.0, |h| h.score_before(left, &c.text));
                 scores.push(here + there);
             }
@@ -354,9 +373,9 @@ impl Engine {
         scores
     }
 
-    // ---- tìm theo chùm
+    // ---- beam search
 
-    /// Chi phí của các dấu đã gõ và còn thiếu, nếu người này có thói quen gõ thứ style
+    /// Cost of the marks that were typed and that are missing, if this person has typing habit style
     pub(super) fn style_cost(&self, style: usize, marks: &Evidence) -> f32 {
         let p = &self.params;
         let times = |n: u8, probability: f32| n as f32 * -probability.ln();
@@ -396,7 +415,7 @@ impl Engine {
         search.collect(&beams);
     }
 
-    /// Nối thêm một từ vào mọi giả thuyết, rồi giữ lại những giả thuyết tốt nhất
+    /// Adds one word to every hypothesis, then keeps the best ones
     fn extend(
         &self,
         style: usize,
@@ -433,7 +452,7 @@ impl Engine {
                 };
                 match twin {
                     Some(old) if new.cost < old.cost => {
-                        // english_run giữ theo giả thuyết gặp trước
+                        // english_run follows the hypothesis met first
                         let english_run = old.context.english_run;
                         *old = new;
                         old.context.english_run = english_run;
@@ -452,7 +471,7 @@ impl Engine {
         next
     }
 
-    /// Chi phí ngôn ngữ khi thêm cách hiểu thứ k, và ngữ cảnh sau đó
+    /// Language cost of adding reading k, and the context after it
     fn language_cost(&self, slot: &Slot, k: usize, before: &Context) -> (f32, Context) {
         let p = &self.params;
         let c = &slot.candidates[k];
@@ -503,7 +522,7 @@ impl Engine {
         (cost, context)
     }
 
-    /// Chữ Việt này có hay đi sau hai từ trước không
+    /// Whether this Vietnamese word often follows the two words before it
     fn sequence_cost(&self, c: &Candidate, before: &Context) -> f32 {
         let p = &self.params;
         let backoff = (p.backoff_bigram, p.backoff_trigram);
@@ -523,9 +542,9 @@ impl Engine {
         }
     }
 
-    /// Từ này đứng cạnh từ lạ thì phạt, từ sau hay đi với nó thì trả lại. Đầu câu thì chờ từ sau
-    /// mới tính.
-    /// Trả về (chi phí thêm, khoản phạt mang sang từ sau)
+    /// This word gets a penalty next to an unfamiliar word, returned if the next word often goes with it. At the start, wait for
+    /// the next word before counting.
+    /// Returns (added cost, penalty carried over to the next word)
     fn doubt_cost(&self, doubt: Doubt, c: &Candidate, h: &Hypothesis, hinted: bool) -> (f32, f32) {
         let (mut cost, mut carried) = (doubt.retyped, 0.0);
         if c.lang == Lang::Neutral || (h.alone == 0.0 && doubt.alone == 0.0) {
@@ -547,7 +566,7 @@ impl Engine {
         (cost, carried)
     }
 
-    // ---- kết quả
+    // ---- results
 
     fn token(&self, raw: &str, candidates: &[Candidate], i: usize, search: &Search) -> Token {
         let mut alts: Vec<(String, Lang, f32)> = vec![];
@@ -595,7 +614,7 @@ impl Hypothesis {
 }
 
 impl Search {
-    /// Lần ngược từng giả thuyết cuối để biết nó đi qua những cách hiểu nào
+    /// Walks back from each final hypothesis to see which readings it went through
     fn collect(&mut self, beams: &[Vec<Hypothesis>]) {
         let count = beams.len() - 1;
         for (end, h) in beams[count].iter().enumerate() {
@@ -622,7 +641,7 @@ fn is_number(text: &str) -> bool {
 }
 
 impl Hint {
-    /// Từ trong bảng đứng sau left, và được hiểu là text. alone: không biết từ trước là gì
+    /// A word in the table comes after left and is read as text. alone: the previous word is unknown
     fn score_after(&self, left: &str, text: &str, alone: bool) -> f32 {
         if !text.eq_ignore_ascii_case(self.raw) {
             return if listed(self.vi_before, left) {
@@ -641,7 +660,7 @@ impl Hint {
         }
     }
 
-    /// Từ trong bảng được hiểu là left, và đứng trước text
+    /// A word in the table is read as left and comes before text
     fn score_before(&self, left: &str, text: &str) -> f32 {
         let number = is_number(text);
         if left.eq_ignore_ascii_case(self.raw) {

@@ -1,6 +1,6 @@
-//! Gắn biểu tượng vào vilex.exe: windres với toolchain GNU, rc.exe của Windows SDK với MSVC.
-//! Thiếu biểu tượng thì thanh tác vụ Windows 11 hiện hình cửa sổ mặc định, kể cả khi cửa sổ đã có biểu tượng riêng.
-//! Máy không có công cụ nào thì vẫn build được, chỉ thiếu biểu tượng, và có cảnh báo.
+//! Attaches the icon to vilex.exe: windres with the GNU toolchain, rc.exe from the Windows SDK with MSVC.
+//! Without an icon the Windows 11 taskbar shows the default window image, even when the window has its own icon.
+//! A computer without either tool can still build, only the icon is missing, with a warning.
 use std::{env::var, path::PathBuf, process::Command};
 fn main() {
     println!("cargo:rerun-if-changed=ui/vilex.ico");
@@ -32,7 +32,7 @@ fn main() {
     println!("cargo:warning=không tìm thấy windres hay rc.exe, vilex.exe sẽ không có biểu tượng");
 }
 
-/// rc.exe trong PATH, rồi bản mới nhất của Windows SDK cho đúng kiến trúc máy build
+/// rc.exe in PATH, then the newest one in the Windows SDK for the architecture of this computer
 fn rc() -> Vec<PathBuf> {
     let mut v = vec![PathBuf::from("rc.exe")];
     let arch = match var("HOST").unwrap_or_default().split('-').next() {

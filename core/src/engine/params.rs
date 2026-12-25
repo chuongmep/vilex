@@ -1,63 +1,63 @@
-//! Tham số của bộ đoán chữ. Mọi số đều là chi phí, tức -ln(xác suất): càng lớn càng khó xảy ra.
+//! Parameters of the word guesser. Every number is a cost, -ln(probability): higher is less likely.
 use super::STYLES;
 
-/// Tham số chỉnh được bằng bin/tune.rs trên tập dev
+/// Parameters that bin/tune.rs can tune on the dev set
 #[derive(Clone, Debug)]
 pub struct Params {
-    /// trọng số của mô hình ngôn ngữ
+    /// weight of the language model
     pub lm_weight: f32,
-    /// cộng thêm khi không có cặp từ trong mô hình
+    /// added when the model does not have the pair
     pub backoff_bigram: f32,
-    /// cộng thêm khi không có bộ ba từ trong mô hình
+    /// added when the model does not have the trigram
     pub backoff_trigram: f32,
-    /// từ này cùng thứ tiếng với từ trước
+    /// this word is in the same language as the previous one
     pub stay_language: f32,
-    /// chuyển từ tiếng Việt sang tiếng Anh
+    /// switch from Vietnamese to English
     pub switch_to_english: f32,
-    /// chuyển từ tiếng Anh sang tiếng Việt
+    /// switch from English to Vietnamese
     pub switch_to_vietnamese: f32,
-    /// mở câu bằng tiếng Anh
+    /// start a sentence in English
     pub start_english: f32,
-    /// từ tiếng Anh không có trong từ điển
+    /// English word that is not in the dictionary
     pub unknown_english: f32,
     pub en_bias: f32,
-    /// xác suất người quen gõ thanh lại bỏ thanh
+    /// probability that someone who types tones skips one
     pub skip_tone: f32,
-    /// phím thanh nằm giữa từ
+    /// tone key in the middle of the word
     pub tone_mid_word: f32,
-    /// trần chi phí ngôn ngữ của một chữ đã gõ đủ dấu
+    /// cap on the language cost of a word typed with all marks
     pub lm_cap: f32,
-    /// gõ đè một dấu đã có
+    /// typing over a mark that is already there
     pub retype_mark: f32,
-    /// có dấu mũ mà thiếu thanh, ở người quen gõ không dấu
+    /// has a vowel mark but no tone, for people who usually type no marks
     pub hat_without_tone: f32,
-    /// từ mượn trùng phím với một âm tiết
+    /// loanword that shares keys with a syllable
     pub loan_word: f32,
-    /// âm tiết hiếm, địa danh, tiếng lóng
+    /// rare syllables, place names, slang
     pub rare_syllable: f32,
-    /// xác suất bỏ dấu mũ của người chỉ gõ thanh
+    /// probability that a tones-only typist skips a vowel mark
     pub skip_hat: f32,
-    /// xác suất vẫn gõ dấu của người quen gõ không dấu
+    /// probability that someone who usually types no marks still types one
     pub bare_with_mark: f32,
-    /// gõ dấu bằng chữ khi quen dùng số, hoặc ngược lại
+    /// marks as letters when digits are the habit, or the other way round
     pub other_channel: f32,
-    /// phím dấu mũ nằm xa chữ của nó
+    /// vowel mark key far from its letter
     pub distant_mark: f32,
-    /// phím thanh đứng trước nguyên âm
+    /// tone key before the vowel
     pub tone_before_vowel: f32,
-    /// gõ đôi phím dấu để huỷ dấu
+    /// mark key doubled to cancel the mark
     pub cancelled_mark: f32,
-    /// thói quen gõ cũ phai dần theo từng từ
+    /// old typing habits fade with every word
     pub habit_decay: f32,
-    /// chi phí ban đầu của từng thói quen gõ, theo thứ tự của STYLES
+    /// initial cost of each typing habit, in the order of STYLES
     pub style_prior: [f32; STYLES],
-    /// thưởng cho cách viết mà người dùng đã tự chọn
+    /// bonus for a spelling the user chose
     pub fixed_bonus: f32,
-    /// phạt khi tự bù dấu mũ cho một từ đã gõ thanh và đã đủ nghĩa
+    /// penalty for filling in a vowel mark in a word that has its tone and already makes sense
     pub add_hat: f32,
-    /// như trên, khi chưa có từ nào phía trước
+    /// as above, when there is no word before it
     pub add_hat_first: f32,
-    /// số giả thuyết giữ lại sau mỗi từ
+    /// number of hypotheses kept after each word
     pub beam: usize,
 }
 
@@ -96,67 +96,83 @@ impl Default for Params {
     }
 }
 
-// ---- Ngưỡng độ hay gặp của một từ. Nhỏ hơn ngưỡng là hay gặp hơn
+// ---- Thresholds for how common a word is. Below the threshold means more common
 
-/// Từ Anh rất hay gặp: the, my, is
+/// Very common English words: the, my, is
 pub(super) const BASIC_ENGLISH: f32 = 6.3;
-/// Từ không dấu mà cả hai thứ tiếng đều hay dùng (an, in, me, than, do):
-/// đứng giữa câu tiếng Anh thì không ngắt câu tiếng Anh
+/// Words without marks that both languages use often (an, in, me, than, do):
+/// inside an English sentence they do not break it
 pub(super) const SHARED_WORD: f32 = 8.0;
-/// Từ Anh hay gặp. Từ điển còn lẫn nhiều chuỗi lạ ở phần hiếm hơn
+/// Common English words. The rarer part of the dictionary still has many odd strings
 pub(super) const COMMON_ENGLISH: f32 = 12.0;
-/// Từ Anh ít gặp hơn COMMON_ENGLISH vẫn được tính, miễn là hay gặp hơn âm tiết kia: ops, bots, json
+/// English words rarer than COMMON_ENGLISH still count if more common than the syllable: ops, bots, json
 pub(super) const KNOWN_ENGLISH: f32 = 13.0;
-/// Âm tiết Việt hiếm tới mức phải đứng cạnh từ quen mới được chọn, như pút (puts)
+/// Vietnamese syllables so rare that they need a familiar neighbour to be chosen, such as pút (puts)
 pub(super) const SCARCE_SYLLABLE: f32 = 12.4;
-/// Âm tiết hiếm hơn mức này thì không dùng cặp với từ lạ:
-/// são hay đi với từ lạ chỉ vì São Paulo, làm sao review thành são review
+/// Syllables rarer than this do not use pairs with unknown words:
+/// são often goes with unknown words only because of São Paulo, which would turn review into são review
 pub(super) const ODD_SYLLABLE: f32 = 10.0;
 
-// ---- Mức phạt và mức thưởng
+// ---- Penalties and bonuses
 
-/// Hai chữ o là ô, nên đọc thành oo như xoong thì bị phạt
+/// Two o's make ô, so reading them as oo as in xoong gets a penalty
 pub(super) const LITERAL_OO: f32 = 3.0;
-/// Đã gõ dấu mũ mà không gõ gạch của đ
+/// A vowel mark was typed but not the bar of đ
 pub(super) const MISSING_BAR: f32 = 3.0;
-/// Đã gõ thanh mà không gõ gạch của đ
+/// A tone was typed but not the bar of đ
 pub(super) const MISSING_BAR_WITH_TONE: f32 = 3.0;
-/// Đã gõ thanh mà không gõ mũ: ddojc là đọc, ít khi là độc
+/// A tone was typed but no vowel mark: ddojc is đọc, rarely độc
 pub(super) const MISSING_HAT_WITH_TONE: f32 = 3.0;
-/// p đứng một mình gần như không mở đầu âm tiết Việt nào, trừ vài từ mượn như pin:
-/// paanj là phận gõ sót h
+/// p alone starts almost no Vietnamese syllable, apart from a few loanwords such as pin:
+/// paanj is phận with a missing h
 pub(super) const MISSING_H: f32 = 4.0;
-/// Âm tiết hiếm hơn hẳn từ Anh trùng phím
+/// Syllable much rarer than the English word with the same keys
 pub(super) const RARER_THAN_ENGLISH: f32 = 3.0;
-/// Âm tiết không có trong mô hình nhưng đúng luật chính tả
+/// Syllable that is not in the model but follows the spelling rules
 pub(super) const VALID_SYLLABLE: f32 = 9.0;
-/// Âm tiết không có trong mô hình nhưng gõ đủ cả mũ lẫn thanh: loắt choắt
+/// Syllable not in the model but typed with two kinds of marks: loắt choắt, Đrăk
 pub(super) const FULLY_MARKED_RARE: f32 = 9.0;
-/// Phạt chữ để nguyên khi phím cũng ra trọn một từ Việt rất hay gặp: từ Anh (car, cả)
+/// Penalty for text left as typed when the keys give a very common Vietnamese word: English (car, cả)
 pub(super) const TWIN_WORD: f32 = 4.0;
-/// Như TWIN_WORD, cho tên nước ngoài (maxi, mãi)
+/// Like TWIN_WORD, for foreign names (maxi, mãi)
 pub(super) const TWIN_NAME: f32 = 5.0;
-/// Từ Anh như these, there, where: chỉ ra chữ Việt nếu gõ thanh trước rồi mới gõ mũ, ít ai gõ vậy
+/// English such as these, there, where: only Vietnamese if the tone comes before the vowel mark, which is rare
 pub(super) const HAT_AFTER_TONE: f32 = 4.0;
-/// Đã viết từ hai từ Anh liền nhau thì mỗi từ thêm chừng này khó quay về tiếng Việt
+/// After two English words in a row, each further word makes going back to Vietnamese this much harder
 pub(super) const LONG_ENGLISH: f32 = 1.0;
 pub(super) const LONG_ENGLISH_MAX: u8 = 3;
-/// Trần của bộ đếm đang viết tiếng Anh, xem Engine::english_streak
+/// Cap of the English counter, see Engine::english_streak
 pub(super) const ENGLISH_STREAK_MAX: u8 = 6;
-/// Thưởng khi từ bên cạnh cho biết phải hiểu theo cách nào, xem HINTS
+/// Bonus when a neighbouring word tells which reading is right, see HINTS
 pub(super) const HINT: f32 = 6.0;
-/// Chưa có từ nào bên cạnh thì nghiêng về đúng những phím đã gõ, từ kế tiếp vẫn đổi lại được
+/// With no neighbour yet, lean towards exactly the keys typed, the next word can still change it
 pub(super) const HINT_ALONE: f32 = 2.0;
-/// Phạt âm tiết Việt đứng cạnh một từ không quen, khi phím cũng là từ Anh hay gặp.
-/// Tính cho nhóm bound trong HINTS và cho âm tiết hiếm như pút (puts)
+/// Penalty for a Vietnamese syllable next to an unfamiliar word when the keys are also common English.
+/// Applies to the bound group in HINTS and to rare syllables such as pút (puts)
 pub(super) const ALONE: f32 = 10.0;
-/// Gõ đè thanh mà cả dãy phím là từ Anh hay gặp: cars, parts, charts.
-/// Gõ sai thanh rồi sửa hiếm hơn viết từ Anh
+/// A tone typed over another where the keys are a common English word: cars, parts, charts.
+/// Correcting a wrong tone is rarer than writing English
 pub(super) const RETYPED_TONE: f32 = 6.0;
-/// Phạt mỗi dấu máy tự thêm khi người dùng tắt Đoán dấu còn thiếu
+/// Penalty for each mark added by the machine when Guess missing marks is off
 pub(super) const GUESS_OFF: f32 = 12.0;
-/// Hai kênh gõ dấu (bằng chữ, bằng số) chênh nhau hơn mức này thì coi như đã biết người này quen
-/// kênh nào. Một dấu đã gõ là đủ, xem other_channel
+/// When the two ways of typing marks (letters, digits) differ by more than this, we know which one
+/// this person uses. One typed mark is enough, see other_channel
 pub(super) const SURE_CHANNEL: f32 = 2.0;
-/// Phạt cách hiểu số là dấu trong a4, co2, top1 khi người gõ quen gõ dấu bằng chữ
+/// Penalty for reading the digit as a mark in a4, co2, top1 when the typist uses letters for marks
 pub(super) const REAL_NUMBER: f32 = 20.0;
+/// The last letter held down after a whole marked syllable: vàooo
+pub(super) const HELD_LETTER: f32 = 2.0;
+/// Vietnamese initials: ĐL, SĐT, ƯCLN. High enough that DDL in an English sentence stays as typed
+pub(super) const INITIALS: f32 = 5.0;
+/// A marked name followed by initials: KiênTV
+pub(super) const NAME_INITIALS: f32 = 2.0;
+/// Last vowel pressed twice to cancel a mark: totoo
+pub(super) const CANCELLED_FAR_MARK: f32 = 1.0;
+/// Bonus for reading ww as a cancelled w
+pub(super) const DOUBLED_W: f32 = 3.0;
+/// One extra letter after a whole syllable with three marks or more: dduowjcd
+pub(super) const STRAY_LETTER: f32 = 4.0;
+/// Loanwords in JOINED_WORDS
+pub(super) const JOINED_WORD: f32 = 0.0;
+/// A number written right after a word with VNI marks: đot87
+pub(super) const NUMBER_TAIL: f32 = 2.0;

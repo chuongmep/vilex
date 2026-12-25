@@ -1,27 +1,27 @@
-//! Mô hình ngôn ngữ nhỏ: bộ ba âm tiết đã tỉa, từ điển tần suất tiếng Anh. Chi phí = -ln(xác suất).
+//! A small language model: pruned syllable trigrams and an English frequency dictionary. Cost = -ln(probability).
 use crate::syl::{parse, plain};
 use std::collections::HashMap;
 
-/// Từ không có trong từ vựng
+/// A word outside the vocabulary
 pub const UNKNOWN: u16 = 0;
-/// Dấu mở câu
+/// Sentence start marker
 pub const SENTENCE_START: u16 = 1;
-/// Không biết từ này là gì, hoặc không có từ nào
+/// The word is unknown, or there is no word
 pub const NONE: u16 = u16::MAX;
-/// UNKNOWN và SENTENCE_START chiếm hai số hiệu đầu
+/// UNKNOWN and SENTENCE_START take the first two numbers
 const RESERVED_IDS: usize = 2;
 
-/// Số phần trong tệp mô hình
+/// Number of parts in the model file
 const SECTIONS: usize = 10;
-/// Chi phí trong tệp là một byte, chia cho số này ra chi phí thật
+/// A cost in the file is one byte, divide it by this to get the real cost
 const COST_SCALE: f32 = 12.0;
 const LETTER_COST_SCALE: f32 = 24.0;
-/// Chi phí của dấu mở câu, không có trong bảng đơn
+/// Cost of the sentence start marker, which is not in the single word table
 const START: f32 = 2.7;
-/// Chừa chỗ cho sai số, vì bảng đơn trộn thêm phụ đề và wordfreq
+/// Leaves room for error, because the single word table also blends subtitles and wordfreq
 const SLACK: f32 = 2.0;
 
-/// Trộn đều các bit của khoá (splitmix64)
+/// Spreads the bits of the key evenly (splitmix64)
 pub fn hash(key: u64) -> u64 {
     let mut x = key ^ 0x9E37_79B9_7F4A_7C15;
     x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -37,7 +37,7 @@ pub fn triple_key(a: u16, b: u16, c: u16) -> u64 {
     2 << 60 | (a as u64) << 32 | (b as u64) << 16 | c as u64
 }
 
-/// Bảng băm dò tuyến tính: size dấu vân tay 16 bit, rồi tới size chi phí một byte
+/// Hash table with linear probing: size 16-bit fingerprints, then size one-byte costs
 struct Table {
     size: usize,
     data: &'static [u8],
@@ -72,21 +72,21 @@ pub struct Syllable {
 
 pub struct Model {
     pub words: Vec<Syllable>,
-    /// chữ không dấu sang các âm tiết viết ra từ nó
+    /// text without marks to the syllables written from it
     pub by_plain: HashMap<String, Vec<u16>>,
-    /// từ nước ngoài hay gặp trong văn bản tiếng Việt
+    /// foreign words common in Vietnamese text
     pub foreign: HashMap<&'static str, u16>,
     pub ids: HashMap<(String, u8), u16>,
-    /// từ điển tiếng Anh kèm chi phí
+    /// English dictionary with costs
     pub en: HashMap<&'static str, f32>,
     singles: &'static [u8],
     pairs: Table,
     triples: Table,
-    /// chi phí của từng bộ ba chữ cái, để chấm từ Anh lạ
+    /// cost of each letter trigram, for scoring unknown English words
     letters: &'static [u8],
 }
 
-/// Tách tệp thành các phần, mỗi phần có 4 byte độ dài đứng trước
+/// Splits the file into parts, each with its 4-byte length in front
 fn sections(mut data: &'static [u8]) -> Option<Vec<&'static [u8]>> {
     let mut found = vec![];
     while data.len() >= 4 {
@@ -98,12 +98,12 @@ fn sections(mut data: &'static [u8]) -> Option<Vec<&'static [u8]>> {
 }
 
 impl Model {
-    /// Chép dữ liệu ra một chỗ giữ tới hết chương trình
+    /// Copies the data to a place that lasts until the program ends
     pub fn load(data: &[u8]) -> Option<Model> {
         Model::load_static(data.to_vec().leak())
     }
 
-    /// Đọc thẳng từ dữ liệu nằm sẵn trong tệp chạy, không chép
+    /// Reads directly from data embedded in the executable, without copying
     pub fn load_static(data: &'static [u8]) -> Option<Model> {
         let s: [&'static [u8]; SECTIONS] = sections(data)?.try_into().ok()?;
         let [names, syllables, singles, pair_size, pairs, triple_size, triples, en_words, en_costs, letters] =
@@ -144,7 +144,7 @@ impl Model {
         Some(model)
     }
 
-    /// name: chữ có mũ nhưng chưa có thanh, rồi tới số thanh, như đươc5
+    /// name: letters with vowel marks but no tone, then the tone number, such as đươc5
     fn add_syllable(&mut self, id: u16, name: &str) {
         let (base, tone) = name.split_at(name.len() - 1);
         let tone = tone.as_bytes()[0] - b'0';
@@ -157,7 +157,7 @@ impl Model {
         });
     }
 
-    /// Chi phí của một từ đứng một mình
+    /// Cost of a word on its own
     pub fn uni(&self, word: u16) -> f32 {
         self.singles[word as usize] as f32 / COST_SCALE
     }
@@ -170,9 +170,9 @@ impl Model {
         }
     }
 
-    /// Bảng chỉ giữ 16 bit của khoá nên cứ khoảng 1.000 lần tra có một lần trùng giả.
-    /// Một cụm không thể gặp nhiều hơn chính từ sau, tức p(sau|trước) <= p(sau)/p(trước).
-    /// Điểm nào tốt hơn mức đó là trùng giả, bỏ qua
+    /// The table keeps only 16 bits of the key, so about one lookup in 1,000 is a false match.
+    /// A group cannot be more common than its last word, so p(next|previous) <= p(next)/p(previous).
+    /// Any better score is a false match and is ignored
     fn pair(&self, before: u16, word: u16) -> Option<f32> {
         let floor = self.uni(word) - self.uni_or_start(before) - SLACK;
         self.pairs
@@ -180,13 +180,13 @@ impl Model {
             .filter(|cost| *cost > floor)
     }
 
-    /// Hai từ này có hay đứng cạnh nhau trong văn bản tiếng Việt không
+    /// Whether these two words often stand together in Vietnamese text
     pub fn linked(&self, before: u16, word: u16) -> bool {
         before != NONE && self.pair(before, word).is_some()
     }
 
-    /// Chi phí của word khi đứng sau first và second.
-    /// backoff: cộng thêm khi không có cặp, và khi không có bộ ba
+    /// Cost of word after first and second.
+    /// backoff: added when the pair is missing, and when the trigram is missing
     pub fn lm(&self, first: u16, second: u16, word: u16, backoff: (f32, f32)) -> f32 {
         if second == NONE {
             return self.uni(word);
@@ -196,7 +196,7 @@ impl Model {
         let mut extra = 0.0;
         if first != NONE {
             if let Some(cost) = self.triples.get(triple_key(first, second, word)) {
-                // cũng như ở pair: cụm ba từ không thể gặp nhiều hơn cụm hai từ nằm trong nó
+                // as in pair: a trigram cannot be more common than the pair inside it
                 let first_pair = self.pairs.get(pair_key(first, second));
                 let first_pair = first_pair.unwrap_or(self.uni(second) + no_pair);
                 let last_pair =
@@ -214,7 +214,7 @@ impl Model {
         }
     }
 
-    /// Chi phí của một từ viết bằng chữ cái Latin, và có trong từ điển Anh hay không
+    /// Cost of a word in Latin letters, and whether it is in the English dictionary
     pub fn en_cost(&self, word: &str) -> (f32, bool) {
         if let Some(cost) = self.en.get(word) {
             return (*cost, true);

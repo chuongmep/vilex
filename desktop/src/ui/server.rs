@@ -1,4 +1,4 @@
-//! Máy chủ HTTP nhỏ chỉ phục vụ trang cài đặt, chỉ cho máy này và chỉ cho trang đã mở bằng khoá.
+//! A small HTTP server only for the settings page, only for this computer and only for a page opened with the key.
 
 use super::commands;
 use std::{
@@ -11,7 +11,7 @@ use std::{
 };
 
 const PAGE: &str = include_str!("../../ui/settings.html");
-/// Các tệp nhúng thẳng vào trang: thẻ trong settings.html, thẻ bọc ngoài và nội dung
+/// Files embedded in the page: the tag in settings.html, the tag around the content, and the content
 const INLINED: [(&str, &str, &str); 3] = [
     (
         r#"<link rel="stylesheet" href="settings.css" />"#,
@@ -29,12 +29,12 @@ const INLINED: [(&str, &str, &str); 3] = [
         include_str!("../../ui/settings.js"),
     ),
 ];
-/// Tải lại trang thì cũng báo đóng, nhưng sẽ gọi tiếp ngay trong khoảng này
+/// Reloading the page also reports closing, but it calls again within this time
 const RELOAD: Duration = Duration::from_secs(4);
-/// Yêu cầu lớn hơn thì bỏ
+/// Larger requests are dropped
 const MAX_REQUEST: usize = 64 * 1024;
 const TEXT: &str = "text/plain; charset=utf-8";
-/// Không cho trang nào khác nhúng, và trang này không gọi được ra ngoài
+/// No other page may embed this one, and this page cannot call outside
 const SECURITY_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; \
     script-src 'unsafe-inline'; img-src data:; font-src 'self'; connect-src 'self'; \
     frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
@@ -56,19 +56,19 @@ const FONTS: [(&str, &[u8]); 4] = [
         include_bytes!("../../ui/vietnamese-600.woff2"),
     ),
 ];
-/// Trang gọi về mỗi giây. Lâu hơn mức này là cửa sổ đã đóng.
-/// Trình duyệt chỉ cho trang nằm dưới nền gọi mỗi phút một lần
+/// The page calls every second. Longer than this means the window was closed.
+/// Browsers only let background pages call once a minute
 const IDLE: Duration = Duration::from_secs(150);
 
 pub struct Server {
     port: u16,
-    /// khoá mở trang, dùng một lần vì nó hiện trong danh sách tiến trình của máy
+    /// the key that opens the page, used once because it shows in the computer's process list
     door: Mutex<Option<String>>,
-    /// khoá cho các lần gọi sau, chỉ trang đã mở mới biết
+    /// the key for later calls, only the opened page knows it
     token: String,
-    /// dấu của cửa sổ này
+    /// the mark of this window
     pub id: String,
-    /// lúc phải tắt nếu không ai gọi nữa
+    /// when to stop if nobody calls any more
     deadline: Mutex<Instant>,
 }
 
@@ -120,7 +120,7 @@ impl Response {
 }
 
 impl Server {
-    /// Mở một cổng trên máy và trả lời ở các luồng riêng. None: không mở được cổng nào
+    /// Opens a port on this computer and answers on separate threads. None: no port could be opened
     pub fn start() -> Option<&'static Server> {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).ok()?;
         let server: &'static Server = Box::leak(Box::new(Server {
@@ -138,7 +138,7 @@ impl Server {
         Some(server)
     }
 
-    /// Địa chỉ mở trang, có khoá mới. Khoá cũ chưa dùng thì hết hiệu lực
+    /// The address that opens the page, with a new key. An unused old key stops working
     pub fn new_url(&self) -> String {
         let key = secret();
         let url = format!("http://127.0.0.1:{}/?k={key}", self.port);
@@ -147,7 +147,7 @@ impl Server {
         url
     }
 
-    /// Chờ tới khi trang thôi gọi về
+    /// Waits until the page stops calling
     pub fn wait_until_idle(&self) {
         while Instant::now() < *self.deadline.lock().unwrap() {
             std::thread::sleep(Duration::from_millis(500));
@@ -171,7 +171,7 @@ impl Server {
     fn answer(&self, head: &str, body: &str) -> Response {
         let mut first = head.lines().next().unwrap_or("").split(' ');
         let (method, path) = (first.next().unwrap_or(""), first.next().unwrap_or(""));
-        // trang web lạ có thể trỏ tên miền của họ về 127.0.0.1, nên phải đúng tên này
+        // an unknown website may point its domain at 127.0.0.1, so the name must be exactly this one
         if header(head, "host") != Some(&format!("127.0.0.1:{}", self.port)) {
             return Response::forbidden("Sai địa chỉ.");
         }
@@ -181,7 +181,7 @@ impl Server {
         if method == "GET" {
             return self.answer_page(path);
         }
-        // sendBeacon không gắn được tiêu đề nên khoá nằm ở dòng đầu của thân
+        // sendBeacon cannot set headers, so the key is on the first line of the body
         match body.split_once('\n') {
             Some((key, command)) if method == "POST" && path == "/lenh" && key == self.token => {
                 self.answer_command(command)
@@ -213,7 +213,7 @@ impl Server {
     }
 }
 
-/// Trang cài đặt hoàn chỉnh trong một tệp, để lần mở trang nào cũng chỉ cần một khoá
+/// The complete settings page in one file, so opening it only ever needs one key
 fn page(token: &str) -> String {
     INLINED
         .iter()
@@ -231,7 +231,7 @@ fn header<'a>(head: &'a str, name: &str) -> Option<&'a str> {
         .map(|(_, value)| value.trim())
 }
 
-/// Đọc một yêu cầu HTTP: phần đầu và thân. None: dở dang, sai dạng hoặc quá lớn
+/// Reads an HTTP request: header and body. None: incomplete, malformed or too large
 fn read_request(stream: &mut impl Read) -> Option<(String, String)> {
     const HEAD_END: &[u8] = b"\r\n\r\n";
     let mut data = vec![];
@@ -260,7 +260,7 @@ fn read_request(stream: &mut impl Read) -> Option<(String, String)> {
     Some((head, body))
 }
 
-/// None: hết dữ liệu hoặc lỗi
+/// None: no more data, or an error
 fn read_more(stream: &mut impl Read, data: &mut Vec<u8>) -> Option<()> {
     let mut buffer = [0u8; 4096];
     let n = stream.read(&mut buffer).ok().filter(|n| *n > 0)?;
@@ -268,7 +268,7 @@ fn read_more(stream: &mut impl Read, data: &mut Vec<u8>) -> Option<()> {
     Some(())
 }
 
-/// 128 bit ngẫu nhiên. RandomState lấy mầm từ hệ điều hành
+/// 128 random bits. RandomState takes its seed from the operating system
 fn secret() -> String {
     (0..2)
         .map(|i| {
@@ -279,10 +279,10 @@ fn secret() -> String {
         .collect()
 }
 
-/// Linux: cổng ở 127.0.0.1 dùng chung cho mọi người dùng trên máy, và ai cũng đọc được dòng lệnh
-/// của trình duyệt, trong đó có khoá mở trang. Nên chỉ nhận kết nối do chính người dùng đang chạy
-/// Vilex mở ra. Hệ điều hành ghi người mở mỗi kết nối trong /proc/net/tcp: tìm đầu kết nối của
-/// trình duyệt, đi từ cổng của nó tới cổng của Vilex
+/// Linux: the port at 127.0.0.1 is shared by all users of the computer, and anyone can read the browser's
+/// command line, which holds the page key. So only accept connections opened by the same user who runs
+/// Vilex. The system records who opened each connection in /proc/net/tcp: find the browser's end of
+/// the connection, going from its port to the port of Vilex
 #[cfg(target_os = "linux")]
 fn same_user(stream: &TcpStream) -> bool {
     extern "C" {
@@ -299,19 +299,19 @@ fn same_user(stream: &TcpStream) -> bool {
             continue;
         };
         for line in table.lines().skip(1) {
-            // cột 1: địa chỉ của kết nối này, cột 2: đầu bên kia, cột 7: người mở
+            // column 1: address of this connection, column 2: the other end, column 7: who opened it
             let columns: Vec<&str> = line.split_whitespace().collect();
             if columns.len() > 7 && columns[1].ends_with(&from) && columns[2].ends_with(&to) {
                 return columns[7].parse() == Ok(me);
             }
         }
     }
-    // không biết ai mở thì không nhận
+    // if it is unknown who opened it, refuse
     false
 }
 
-/// Windows và macOS mở cửa sổ qua WebView2 hay WKWebView, khoá không nằm trong dòng lệnh,
-/// và người dùng khác không đọc được dòng lệnh của mình
+/// Windows and macOS open the window through WebView2 or WKWebView, the key is not on the command line,
+/// and other users cannot read our command line
 #[cfg(not(target_os = "linux"))]
 fn same_user(_: &TcpStream) -> bool {
     true

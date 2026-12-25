@@ -1,7 +1,7 @@
-//! Vilex: lõi gõ tiếng Việt không cần chọn kiểu gõ.
-//! Mỗi dấu người dùng đã gõ là sự thật. Máy chỉ đoán phần còn thiếu, theo ngữ cảnh.
+//! Vilex: the core for typing Vietnamese without choosing a method.
+//! Every mark the user typed is a fact. The machine only guesses what is missing, from context.
 //!
-//! Thứ tự phụ thuộc, từ dưới lên: syl, model, engine, sim, typer, api.
+//! Dependency order, from the bottom up: syl, model, engine, sim, typer, api.
 pub mod api;
 pub mod engine;
 pub mod model;

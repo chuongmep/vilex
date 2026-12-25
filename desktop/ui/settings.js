@@ -1,15 +1,15 @@
-// Cửa sổ cài đặt. Trang chỉ vẽ trạng thái và gửi lệnh, mọi việc do tiến trình Vilex làm (desktop/src/ui/commands.rs).
-// Tệp này, settings.css và settings-text.js được nhúng vào settings.html lúc mở cửa sổ (desktop/src/ui/server.rs).
+// The settings window. The page only draws the state and sends commands, the Vilex process does all the work (desktop/src/ui/commands.rs).
+// This file, settings.css and settings-text.js are embedded in settings.html when the window opens (desktop/src/ui/server.rs).
 
-const TOKEN = '__KHOA__'; // máy chủ điền khoá của phiên vào đây
+const TOKEN = '__KHOA__'; // the server fills in the session key here
 const POLL_MS = 1000;
-const MAX_MISSES = 2; // lỡ nhiều lần gọi hơn thế này là mất kết nối
+const MAX_MISSES = 2; // more missed calls than this means the connection is lost
 const CONFIRM_MS = 4000;
 
-// Số hiệu các mục, khớp với Item ở desktop/src/app/item.rs
+// Item numbers, matching Item in desktop/src/app/item.rs
 const ITEMS = { on: 1, guess: 2, newStyle: 3, ctrlSwitch: 4, login: 5, pause: 8 };
 const METHOD_ITEMS = { mix: 9, telex: 10, vni: 11, english: 12 };
-// Các bước của nút Cập nhật, khớp với desktop/src/update.rs
+// Steps of the Update button, matching desktop/src/update.rs
 const UPDATE_STEPS = {
   '': 'idle',
   xem: 'checking',
@@ -23,41 +23,41 @@ const UPDATE_STEPS = {
 const byId = id => document.getElementById(id);
 const root = document.documentElement;
 
-// chỉ ghi khi chữ đổi, để trình đọc màn hình không đọc lại mỗi giây
+// only write when the text changes, so that screen readers do not read it again every second
 function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
-// ---- nói chuyện với tiến trình Vilex
+// ---- talking to the Vilex process
 
-// Trạng thái do tiến trình gửi về, đặt lại tên cho dễ đọc
+// The state sent by the process, with names that are easier to read
 const readState = json => ({
-  os: json.he, // windows, macos hoặc linux
+  os: json.he, // windows, macos or linux
   version: json.ban,
   on: json.bat,
   method: json.kieu,
   guess: json.them,
   newStyle: json.moi,
   ctrlSwitch: json.ctrl,
-  login: json.cung, // null: máy này không chỉnh được
+  login: json.cung, // null: this system cannot change it
   paused: json.nghi,
   wide: json.rong,
   language: json.en ? 'en' : 'vi',
-  allowed: json.quyen, // null: máy này không cần xin quyền
-  replaced: json.cu, // đã có cửa sổ mới hơn
-  frameless: json.khung, // cửa sổ do Vilex dựng, không có thanh tiêu đề
+  allowed: json.quyen, // null: this system needs no permission
+  replaced: json.cu, // there is a newer window
+  frameless: json.khung, // a window made by Vilex, without a title bar
   updateStep: UPDATE_STEPS[json.cap] ?? 'idle',
-  words: json.tu, // mỗi từ là [phím, chữ], mới nhất đứng đầu
+  words: json.tu, // each word is [keys, text], newest first
 });
 
 let misses = 0;
 let lastRequest = 0;
 
 const post = command => fetch('/lenh', { method: 'POST', body: `${TOKEN}\n${command}` });
-// vẫn gửi được khi trang đang đóng
+// can still be sent while the page is closing
 const sendClosing = () => navigator.sendBeacon('/lenh', `${TOKEN}\ndong`);
 
-// Gửi một lệnh rồi vẽ trạng thái mới. Trả lời của lệnh cũ tới muộn thì bỏ.
+// Sends a command, then draws the new state. A late answer to an older command is dropped.
 async function run(command) {
   const request = ++lastRequest;
   try {
@@ -80,10 +80,10 @@ function showLost(message) {
   byId('lost').hidden = false;
 }
 
-// ---- vẽ
+// ---- drawing
 
 let text = TEXT.vi;
-let wide = null; // null: chưa vẽ lần nào
+let wide = null; // null: never drawn yet
 
 function draw(state) {
   if (state.replaced) {
@@ -127,7 +127,7 @@ function drawWindowButton(button, label) {
   button.setAttribute('aria-label', label);
 }
 
-// công tắc chính và các nút quanh nó
+// the main switch and the buttons around it
 function drawPower({ on, paused, allowed, wide }) {
   const typing = on && !paused;
   const needsPermission = allowed === false;
@@ -147,7 +147,7 @@ function drawPower({ on, paused, allowed, wide }) {
   setText(byId('state'), state);
   setText(byId('state-hint'), hint);
 
-  // chưa có quyền thì chưa có gì để tạm dừng
+  // without the permission there is nothing to pause yet
   const showAllow = needsPermission && !paused;
   byId('allow').hidden = !showAllow;
   byId('pause').hidden = showAllow;
@@ -181,11 +181,11 @@ function drawChoice(button, chosen) {
   button.tabIndex = chosen ? 0 : -1;
 }
 
-// các nhóm hai nút: nút đầu là tắt, nút sau là bật
+// groups of two buttons: the first is off, the second is on
 const twoWayChoices = () =>
   [...document.querySelectorAll('.choice[data-item]')].map(group => [group, ...group.children]);
 
-let shownWords = ''; // danh sách đang hiện, để không vẽ lại mỗi giây
+let shownWords = ''; // the list being shown, to avoid drawing it again every second
 
 function drawWords({ words, language, ctrlSwitch }) {
   byId('forget-all').hidden = words.length === 0;
@@ -214,7 +214,7 @@ function createWordRow([keys, word]) {
   const button = add('button', 'text-button', text.forget);
   button.setAttribute('aria-label', text.forgetWord(word));
   button.onclick = async () => {
-    // hàng này sắp mất, nên đưa tiêu điểm sang hàng bên cạnh
+    // this row is about to go, so move the focus to the one next to it
     const neighbour = (row.nextElementSibling || row.previousElementSibling)?.dataset.keys;
     await run(`quen ${keys}`);
     const target = [...byId('words').children].find(({ dataset }) => dataset.keys === neighbour);
@@ -223,14 +223,14 @@ function createWordRow([keys, word]) {
   return row;
 }
 
-// ---- cỡ cửa sổ
+// ---- window size
 
-// Hai cỡ cố định của phần nội dung, khớp với size() ở desktop/src/ui/mod.rs
+// Two fixed content sizes, matching size() in desktop/src/ui/mod.rs
 const SIZES = { small: [300, 430], wide: [480, 500] };
 const MAX_RESIZES = 5;
 const GROW_MS = 400;
 
-// macOS và WebView2 thì tiến trình lo cỡ cửa sổ, và cửa sổ ở đó không kéo giãn được
+// on macOS and WebView2 the process handles the window size, and the window there cannot be resized
 let sizedByProcess = true;
 let resizes = 0;
 let growingUntil = 0;
@@ -250,13 +250,13 @@ function drawLayout(state) {
   applyLayout();
 }
 
-// Lúc mở rộng, chờ cửa sổ to ra rồi mới hiện phần cài đặt để không chớp bố cục hẹp
+// When expanding, wait for the window to grow before showing the settings, to avoid a flash of the narrow layout
 function applyLayout() {
   const stillGrowing = innerWidth < 440 && Date.now() < growingUntil;
   root.classList.toggle('small', !wide || stillGrowing);
 }
 
-// Edge và Chrome bỏ qua cỡ lúc mở nếu trình duyệt đang chạy sẵn, và luôn cho kéo giãn, nên trang tự đưa cửa sổ về đúng cỡ
+// Edge and Chrome ignore the opening size if the browser is already running, and always allow resizing, so the page restores the size itself
 function fitWindow() {
   if (sizedByProcess) return;
   const [contentWidth, contentHeight] = wide ? SIZES.wide : SIZES.small;
@@ -264,7 +264,7 @@ function fitWindow() {
   const height = Math.min(contentHeight + outerHeight - innerHeight, screen.availHeight);
   const fits = Math.abs(width - outerWidth) < 2 && Math.abs(height - outerHeight) < 2;
   if (fits) keepOnScreen();
-  else if (resizes++ < MAX_RESIZES) resizeTo(width, height); // thẻ trình duyệt thường không cho đổi cỡ, nên chỉ thử vài lần
+  else if (resizes++ < MAX_RESIZES) resizeTo(width, height); // a normal browser tab does not allow resizing, so only try a few times
 }
 
 function keepOnScreen() {
@@ -286,7 +286,7 @@ addEventListener('resize', () => {
   }, 150);
 });
 
-// ---- nút bấm
+// ---- buttons
 
 const onClick = (id, action) => {
   byId(id).onclick = action;
@@ -305,20 +305,20 @@ for (const button of byId('language').children) {
 for (const button of document.querySelectorAll('.switch')) {
   button.onclick = () => toggle(ITEMS[button.dataset.item]);
 }
-// cửa sổ trên macOS không tự mở liên kết ra ngoài, nên nhờ tiến trình mở bằng ứng dụng mặc định
+// the macOS window does not open outside links by itself, so ask the process to use the default app
 for (const link of document.querySelectorAll('[data-open]')) {
   link.onclick = event => {
     event.preventDefault();
     run(`mo ${link.dataset.open}`);
   };
 }
-// WKWebView không có app-region, nên báo cho tiến trình kéo giúp
+// WKWebView has no app-region, so ask the process to help with dragging
 document.querySelector('aside').onmousedown = event => {
   if (event.button || event.target.closest('button')) return;
   window.webkit?.messageHandlers?.keo?.postMessage('');
 };
 
-// Nhóm nút chọn một: bấm, hoặc dùng phím mũi tên để đi vòng qua các nút
+// A group with one selected button: click, or use the arrow keys to go around
 function connectChoices(group, choose) {
   const buttons = [...group.children];
   const pick = button => {
@@ -340,12 +340,12 @@ function connectChoices(group, choose) {
 connectChoices(byId('method'), button => toggle(METHOD_ITEMS[button.dataset.method]));
 for (const [group] of twoWayChoices()) {
   connectChoices(group, button => {
-    // tiến trình chỉ biết đảo, nên bấm vào nút đang chọn thì không gửi gì
+    // the process can only toggle, so clicking the selected button sends nothing
     if (button.getAttribute('aria-checked') !== 'true') toggle(ITEMS[group.dataset.item]);
   });
 }
 
-// ---- hai thẻ Cách gõ và Từ đã đổi
+// ---- the Typing and Changed words tabs
 
 const tabs = [byId('tab-typing'), byId('tab-words')];
 
@@ -367,16 +367,16 @@ for (const tab of tabs) {
   };
 }
 
-// ô một dòng, Enter để gõ câu khác
+// a one-line box, Enter starts another sentence
 byId('try-box').onkeydown = event => {
   if (event.key !== 'Enter' || event.isComposing) return;
   event.preventDefault();
   event.target.value = '';
 };
 
-// ---- quên hết: bấm hai lần mới xoá
+// ---- forget all: deletes only on the second click
 
-let confirmTimer = 0; // khác 0: đang chờ bấm lần hai
+let confirmTimer = 0; // not 0: waiting for the second click
 
 function stopConfirming() {
   clearTimeout(confirmTimer);
@@ -393,9 +393,9 @@ onClick('forget-all', () => {
   confirmTimer = setTimeout(stopConfirming, CONFIRM_MS);
 });
 
-// ---- bắt đầu
+// ---- start
 
-// địa chỉ mở trang chỉ dùng được một lần, đổi sang khoá của phiên để tải lại vẫn chạy
+// the opening address works only once, switch to the session key so that reloading still works
 history.replaceState(null, '', `/?k=${TOKEN}`);
 showTab(tabs[0]);
 

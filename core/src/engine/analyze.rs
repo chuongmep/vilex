@@ -1,7 +1,7 @@
-//! Lập mọi cách hiểu của một từ: chữ Việt, từ Anh, từ mượn, mã. Chưa nhìn tới từ bên cạnh.
+//! Lists every reading of a word: Vietnamese, English, loanword, code. Does not look at neighbours yet.
 use super::{
     keys::{is_tone_letter, to_keys},
-    lexicon::{find_hint, listed, CAPITAL_VNI, CODES},
+    lexicon::{find_hint, listed, CAPITAL_VNI, CODES, DIGIT_TERMS},
     params::*,
     readings::{readings, Reading, TypedMarks},
     Candidate, Engine, Evidence, Lang, Method,
@@ -9,23 +9,23 @@ use super::{
 use crate::model::{NONE, UNKNOWN};
 use crate::syl::{compose, is_vowel};
 
-/// Một từ dưới dạng phím, cùng những gì nhìn qua là biết
-struct Keys<'a> {
-    /// đúng như người dùng đưa vào
+/// A word as keys, with everything that can be seen at a glance
+pub(super) struct Keys<'a> {
+    /// exactly as the user entered it
     shown: &'a str,
-    raw: String,
-    low: String,
-    chars: Vec<char>,
-    has_digit: bool,
-    /// chỉ tính chữ cái
-    all_caps: bool,
-    /// có chữ hoa ở giữa từ: MacBook, iPhone
+    pub raw: String,
+    pub low: String,
+    pub chars: Vec<char>,
+    pub has_digit: bool,
+    /// letters only
+    pub all_caps: bool,
+    /// has a capital inside the word: MacBook, iPhone
     inner_caps: bool,
     first_cap: bool,
 }
 
 impl<'a> Keys<'a> {
-    fn new(shown: &'a str, vni: bool) -> Keys<'a> {
+    pub fn new(shown: &'a str, vni: bool) -> Keys<'a> {
         let raw = if shown.is_ascii() {
             shown.to_string()
         } else {
@@ -57,7 +57,7 @@ impl<'a> Keys<'a> {
             .count()
     }
 
-    /// Chữ để nguyên như đã gõ
+    /// The text left as typed
     fn literal(&self, lang: Lang, id: u16, cost: f32) -> Candidate {
         Candidate {
             lang,
@@ -69,7 +69,7 @@ impl<'a> Keys<'a> {
     }
 }
 
-/// DDi, AAm, OWr: giữ Shift qua cả phím dấu của chữ đầu
+/// DDi, AAm, OWr: Shift was held through the mark key of the first letter
 fn held_shift(chars: &[char], caps: &[bool]) -> bool {
     if caps.len() < 2 || chars.len() != caps.len() {
         return false;
@@ -80,14 +80,14 @@ fn held_shift(chars: &[char], caps: &[bool]) -> bool {
     only_first_two && (doubled || hooked)
 }
 
-/// ip15, ip11 là đời iPhone. Không ai gõ ịp bằng cách sửa thanh như vậy
+/// ip15, ip11 are iPhone generations. Nobody types ịp by correcting a tone like that
 fn is_iphone(low: &str) -> bool {
     low.strip_prefix("ip")
         .is_some_and(|n| n.len() == 2 && n.bytes().all(|c| c.is_ascii_digit()))
 }
 
-/// Viết hoa chữ ra theo cách người dùng đã gõ
-fn match_case(raw: &str, text: String) -> String {
+/// Capitalizes the output the way the user typed it
+pub(super) fn match_case(raw: &str, text: String) -> String {
     let letters: Vec<char> = raw.chars().filter(|c| c.is_alphabetic()).collect();
     let all_caps = letters.len() > 1 && letters.iter().all(|c| c.is_uppercase());
     if all_caps && text.chars().count() > 1 {
@@ -105,8 +105,8 @@ pub(crate) fn capitalize(text: &str) -> String {
     first.collect::<String>() + rest.as_str()
 }
 
-/// Đặt các dấu đã gõ vào chữ cái, khi mô hình không có âm tiết này.
-/// None: có dấu không đặt được vào đâu
+/// Puts the typed marks on the letters when the model does not have this syllable.
+/// None: some mark has nowhere to go
 fn place_marks(r: &Reading) -> Option<String> {
     let mut b = r.letters.clone();
     let marks = &r.marks;
@@ -144,8 +144,8 @@ fn place_marks(r: &Reading) -> Option<String> {
     Some(b.into_iter().collect())
 }
 
-/// Đặt móc hoặc trăng: uo thành ươ (cuối từ thì uơ), oa thành oă, còn lại là chữ o, u đầu tiên rồi
-/// tới a
+/// Places a horn or breve: uo becomes ươ (uơ at the end of a word), oa becomes oă, otherwise the
+/// first o or u, then a
 fn place_horn(b: &mut [char], vowel: usize) -> Option<()> {
     let round: Vec<usize> = (vowel..b.len())
         .filter(|&i| matches!(b[i], 'o' | 'u'))
@@ -180,30 +180,36 @@ impl Engine {
 
         let mut found = self.literals(&keys);
         self.add_cancelled_marks(&keys, &mut found);
-        // tên viết hoa giữa từ như MacBook, iPhone, ChatGPT đứng được trong câu của cả hai thứ
-        // tiếng:
-        // không đổi thứ tiếng của câu, để bang2 MacBook vẫn là bàng MacBook
+        // names with capitals inside, such as MacBook, iPhone, ChatGPT, fit into sentences of both
+        // languages:
+        // they do not change the language of the sentence, so bang2 MacBook is still bàng MacBook
         if keys.inner_caps && !keys.all_caps {
             for c in found.iter_mut().filter(|c| c.lang == Lang::En) {
                 c.lang = Lang::Neutral;
             }
+            self.add_name_with_initials(&keys, &mut found);
             return found;
         }
 
-        if is_iphone(&keys.low) {
+        if is_iphone(&keys.low) || listed(DIGIT_TERMS, &keys.low) {
             return found;
         }
 
-        let readings = readings(&self.params, self.method, &keys.chars);
+        let mut readings = readings(&self.params, self.method, &keys.chars);
+        // anwar, swoon: changing a vowel mark is rarer than writing English
+        if self.model.en.contains_key(keys.low.as_str()) {
+            readings.retain(|r| !r.marks.swapped);
+        }
         self.add_known_syllables(&keys, &readings, &mut found);
         self.add_rare_syllables(&keys, &readings, &mut found);
+        self.add_extended(&keys, &mut found);
         self.weigh_vni_against_codes(&keys, &mut found);
         self.weigh_against_foreign_words(&keys, &mut found);
         self.apply_user_choices(&keys, &mut found);
         found
     }
 
-    /// Để nguyên phím. Phần tử đầu tiên luôn là cách hiểu tiếng Anh, tên riêng hoặc mã
+    /// Leaves the keys alone. The first item is always the reading as English, a name or code
     fn literals(&self, keys: &Keys) -> Vec<Candidate> {
         let foreign = self.model.foreign.get(keys.low.as_str()).copied();
         let english = keys.literal(
@@ -252,7 +258,7 @@ impl Engine {
         }
     }
 
-    /// Gõ đôi phím dấu để huỷ dấu: hass ra has
+    /// Doubling a mark key cancels the mark: hass gives has
     fn add_cancelled_marks(&self, keys: &Keys, found: &mut Vec<Candidate>) {
         if keys.has_digit || self.method == Method::Vni {
             return;
@@ -276,19 +282,31 @@ impl Engine {
             } else {
                 self.params.unknown_english
             };
+            // almost no word has ww, so the second w is there to cancel the first. aww is a word
+            let word = self.model.en.contains_key(keys.low.as_str()) || keys.low.contains("www");
+            let cancel = if k[i] == 'w' && !word {
+                -DOUBLED_W
+            } else {
+                self.params.cancelled_mark
+            };
             found.push(Candidate {
                 lang: Lang::En,
                 id: UNKNOWN,
                 text,
-                cost: cost + unknown + self.params.cancelled_mark,
+                cost: cost + unknown + cancel,
                 marks: Evidence::default(),
             });
         }
     }
 
-    /// Âm tiết có trong mô hình
-    fn add_known_syllables(&self, keys: &Keys, readings: &[Reading], found: &mut Vec<Candidate>) {
-        // (âm tiết, chi phí của cách gõ rẻ nhất, vị trí trong found)
+    /// Syllables in the model
+    pub(super) fn add_known_syllables(
+        &self,
+        keys: &Keys,
+        readings: &[Reading],
+        found: &mut Vec<Candidate>,
+    ) {
+        // (syllable, cost of the cheapest way to type it, position in found)
         let mut seen: Vec<(u16, f32, usize)> = vec![];
         for r in readings {
             let marks = &r.marks;
@@ -298,8 +316,9 @@ impl Engine {
                 .by_plain
                 .get(&plain)
                 .map_or(&[][..], |v| v.as_slice());
-            // p đứng một mình mà đã gõ dấu, và không có âm tiết p nào khớp (pố, pía có thật thì
-            // giữ): đọc thêm như ph gõ sót h. Chưa gõ dấu thì pan, pin, pass vẫn là chữ Anh
+            // a lone p with marks typed, where no syllable starting with p fits (pố and pía are real, so they
+            // stay): also read it as ph with a missing h. Without marks pan, pin, pass are still English,
+            // and common English words such as poor (pổ) are not read as phổ either
             let real_p = direct.iter().any(|&id| {
                 let s = &self.model.words[id as usize];
                 marks.tone.is_none_or(|t| t == s.tone) && marks.fit(&s.base).is_some()
@@ -307,8 +326,9 @@ impl Engine {
             let ph = (plain.starts_with('p')
                 && !plain.starts_with("ph")
                 && marks.letters + marks.digits > 0
-                && !real_p)
-                .then(|| format!("ph{}", &plain[1..]));
+                && !real_p
+                && !self.is_english(&keys.low, COMMON_ENGLISH))
+            .then(|| format!("ph{}", &plain[1..]));
             let ph_ids = ph
                 .as_ref()
                 .and_then(|p| self.model.by_plain.get(p))
@@ -359,11 +379,11 @@ impl Engine {
         }
     }
 
-    /// Chi phí của cách gõ, cộng phần phạt khi thiếu một dấu mà người gõ đủ dấu ít khi bỏ
+    /// Cost of the way it was typed, plus a penalty for missing marks that full typists rarely skip
     fn spelling_cost(&self, marks: &TypedMarks, id: u16, base: &str) -> f32 {
         let mut cost = marks.cost;
-        // hai chữ o là ô. Muốn oo như xoong, soóc thì vẫn được, nhưng phải là từ hợp hơn hẳn, hoặc
-        // gõ ba chữ o
+        // two o's make ô. oo as in xoong, soóc is still possible, but it must fit much better, or be
+        // typed with three o's
         if base.contains("oo")
             && marks.doubled[2] == 0
             && marks.hat == 0
@@ -371,8 +391,8 @@ impl Engine {
         {
             cost += LITERAL_OO;
         }
-        // đã gõ thanh mà không gõ mũ (ddojc, quen) thì bớt đoán thêm mũ, khi chữ không mũ cũng hay
-        // gặp
+        // a tone was typed but no vowel mark (ddojc, quen): guess vowel marks less when the word without
+        // one is also common
         if marks.tone.is_some() && marks.hat == 0 && !self.skips_hats() {
             let tone = self.model.words[id as usize].tone;
             for (i, (hat, plain)) in [('â', 'a'), ('ê', 'e'), ('ô', 'o')].into_iter().enumerate()
@@ -393,12 +413,12 @@ impl Engine {
         let Some(rest) = base.strip_prefix('đ').filter(|_| marks.bar == 0) else {
             return cost;
         };
-        // đã gõ dấu mũ mà không gõ gạch của đ: gần như chắc là d
+        // a vowel mark was typed but not the bar of đ: almost certainly d
         if marks.has_doubled() || marks.hat + marks.w + marks.horn + marks.breve > 0 {
             cost += MISSING_BAR;
         }
-        // gõ thanh cho d mà từ có d không hiếm hơn nhiều (dạo, đạo) thì bớt đoán là đ. dax vẫn là
-        // đã
+        // a tone was typed on d and the word with d is not much rarer (dạo, đạo): guess đ less. dax is
+        // still đã
         else if marks.tone.is_some() && !self.skips_hats() {
             let tone = self.model.words[id as usize].tone;
             let with_d = self.model.ids.get(&(format!("d{rest}"), tone));
@@ -409,20 +429,29 @@ impl Engine {
         cost
     }
 
-    /// Âm tiết hiếm, địa danh, tiếng lóng: chỉ nhận khi người gõ đã ghi đủ dấu
-    fn add_rare_syllables(&self, keys: &Keys, readings: &[Reading], found: &mut Vec<Candidate>) {
+    /// Rare syllables, place names, slang: only accepted when every mark was typed
+    pub(super) fn add_rare_syllables(
+        &self,
+        keys: &Keys,
+        readings: &[Reading],
+        found: &mut Vec<Candidate>,
+    ) {
         for r in readings {
             let marks = &r.marks;
-            // số 0 chỉ bỏ thanh của âm tiết có thật trong mô hình: win10 ở kiểu VNI vẫn là win10
+            // digit 0 only removes the tone of a syllable that is in the model: win10 with VNI stays win10
             if marks.count() == 0 || marks.tone == Some(0) {
                 continue;
             }
             let Some(base) = place_marks(r) else { continue };
+            // w typed twice fills both letters of ươ, anywhere else it cancels the mark
+            if marks.w > 1 && !base.contains("ươ") {
+                continue;
+            }
             let tone = marks.tone.unwrap_or(0);
             if self.model.ids.contains_key(&(base.clone(), tone)) {
                 continue;
             }
-            // pận không có thật mà phận thì có: đó là phận gõ sót h, đã có trong
+            // pận is not real but phận is: that is phận with a missing h, already included
             // add_known_syllables
             let ph = base.strip_prefix('p').filter(|rest| !rest.starts_with('h'));
             if ph.is_some_and(|rest| self.model.ids.contains_key(&(format!("ph{rest}"), tone))) {
@@ -441,7 +470,7 @@ impl Engine {
             let oo_cost = if literal_oo { 2.0 * LITERAL_OO } else { 0.0 };
             let rare_cost = if level == 2 {
                 VALID_SYLLABLE
-            } else if marks.tone.is_some() && marks.count() > 1 {
+            } else if (marks.tone.is_some() || marks.bar > 0) && marks.count() > 1 {
                 FULLY_MARKED_RARE
             } else {
                 self.params.rare_syllable
@@ -464,22 +493,22 @@ impl Engine {
         }
     }
 
-    /// Chữ kèm số là VNI hay là mã
+    /// Whether letters with digits are VNI or a code
     fn weigh_vni_against_codes(&self, keys: &Keys, found: &mut [Candidate]) {
         if !keys.has_digit {
             return;
         }
         let vni = self.method == Method::Vni;
         let letters = keys.letter_count();
-        // khớp trọn một âm tiết, có ít nhất chừng này dấu gõ bằng số
+        // matches a whole syllable, with at least this many marks typed as digits
         let whole = |c: &Candidate, digits: u8| {
             c.is_known_syllable() && c.marks.digits >= digits && c.marks.is_full() && c.cost < 1.0
         };
         let capital_word = letters > 2 || (letters == 2 && !listed(CODES, &keys.low));
         let capital_vowel = letters == 1 && keys.chars.len() == 3 && listed(CAPITAL_VNI, &keys.low);
 
-        // từ hai chữ số trở lên mà khớp trọn một âm tiết thì là VNI: d9u7a1, VIE65T.
-        // Mã như A4, H264, U23 không khớp hoặc chỉ có một số
+        // two or more digits that match a whole syllable are VNI: d9u7a1, VIE65T.
+        // Codes such as A4, H264, U23 do not match or have only one digit
         if letters > 1 && found.iter().any(|c| whole(c, 2)) {
             found[0].cost = 24.0;
         } else if keys.all_caps
@@ -487,8 +516,8 @@ impl Engine {
         {
             found[0].cost = 13.0;
         }
-        // một chữ số mà ra đúng một từ Việt hay gặp thì cũng là VNI, kể cả khi đứng giữa hai từ
-        // Anh: le6n, giup1, nay2
+        // one digit that gives a common Vietnamese word is also VNI, even between two English
+        // words: le6n, giup1, nay2
         else if !keys.all_caps
             && (letters > 1 || vni)
             && found
@@ -499,14 +528,14 @@ impl Engine {
         }
     }
 
-    /// Phím ra trọn một chữ Việt mà cũng là tên nước ngoài hoặc từ Anh
+    /// The keys give a whole Vietnamese word that is also a foreign name or an English word
     fn weigh_against_foreign_words(&self, keys: &Keys, found: &mut [Candidate]) {
         let k = &keys.chars;
         let len = k.len();
         if len <= 3 {
             return;
         }
-        // maxi là mãi
+        // maxi is mãi
         let toned = found.iter().any(|c| {
             c.is_known_syllable()
                 && c.text != keys.raw
@@ -535,7 +564,7 @@ impl Engine {
         }
     }
 
-    /// Cài đặt đoán dấu, và những từ người dùng đã tự đổi
+    /// The guessing setting, and the words the user changed
     fn apply_user_choices(&self, keys: &Keys, found: &mut [Candidate]) {
         if !self.guess {
             for c in found.iter_mut() {

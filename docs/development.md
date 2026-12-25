@@ -13,7 +13,7 @@ For anyone who wants to change the code, build it or repeat the measurements. Ho
 | docs | Comparison, model, 30 problems and images |
 | paper | The paper (vilex.tex, vilex.pdf) and the experiment code |
 | page | The demo page. The code is in page/js, with no build step. The .txt files are base64 copies of the model and the wasm |
-| tests | Checks for the web page and the layout of the settings window, run with Node. Shared code is in tests/helpers. Tests for the typing layer are in core/tests |
+| tests | Checks for the web page and the layout of the settings window, run with Bun. Shared code is in tests/helpers. Tests for the typing layer are in core/tests |
 | results | Measurements on held-out text |
 
 ## Which file to open
@@ -42,8 +42,8 @@ Rust uses rustfmt, configured in rustfmt.toml. JavaScript, HTML, CSS and JSON us
 (cd core && cargo fmt)
 (cd desktop && cargo fmt)
 (cd paper/experiments && cargo fmt)
-npm install                # first time only, for Prettier and jsdom
-npm run format
+bun install                # first time only, for Prettier and jsdom. Get Bun at https://bun.sh
+bun run format
 ```
 
 ## Building the desktop app
@@ -70,7 +70,7 @@ python3 -m http.server 8000 --directory page
 Deploy the demo page to Cloudflare, configured in wrangler.jsonc:
 
 ```
-npx wrangler deploy
+bunx wrangler deploy
 ```
 
 The commands that build the wasm and update the web page are in [docs/model.md](model.md#vilex_corewasm).
@@ -81,12 +81,12 @@ The commands that build the wasm and update the web page are in [docs/model.md](
 (cd core && cargo test)
 (cd desktop && cargo test)
 echo 'hoom nay trowif muwa ' | desktop/target/release/vilex --thu
-npm install                     # first time only, for jsdom
-node tests/web-bridge.mjs       # the bridge between the web page and the core
-node tests/web-page.mjs         # runs the whole demo page in jsdom
-node tests/ui-layout.mjs        # layout of the settings window, needs Edge or Chrome
-npm test                        # all three Node tests above
-GO_TEST=/path/to/test-text/ node tests/typing.mjs
+bun install                     # first time only, for jsdom
+bun tests/web-bridge.mjs       # the bridge between the web page and the core
+bun tests/web-page.mjs         # runs the whole demo page in jsdom
+bun tests/ui-layout.mjs        # layout of the settings window, needs Edge or Chrome
+bun run test                    # all three tests above
+GO_TEST=/path/to/test-text/ bun tests/typing.mjs
 ```
 
 tests/ui-layout.mjs opens Edge or Chrome headless and renders ui/settings.html with fake data at the two fixed sizes, 300x430 and 480x500. It covers two languages, three systems, four input methods, every update step, and empty, short and long word lists. Each state runs twice, the second time with the text stretched by 4%, because fonts on a real computer may render wider. The test fails when text overlaps, text spills out of its box, something lies outside the window, scrolling is needed to see everything, a box is missing text, or a button is smaller than 24x24. There are 728 states and none fail. Add CHI_TIET=1 to print every failing state, and BROWSER=... to choose the browser.
@@ -110,6 +110,16 @@ core/tests/phu.rs has 47,046 cases for areas the sets above do not cover: backsp
 - Names with capitals inside the word. A VNI word with a single digit next to a name such as MacBook or ChatGPT used to fall back to its raw keys: bang2 MacBook gave bang2. Now names like these do not change the language of the sentence, so it gives bàng MacBook.
 
 desktop/src/app/tests.rs adds 3,000 cases at the desktop layer: Ctrl+Shift in the middle of a sentence, Pause and resume, Enter finishing a word, and changing the input method in the middle of a sentence. tests/web-bridge.mjs has 6,000 cases for the web page bridge, with emoji, Chinese characters and characters outside the BMP between Vietnamese words, and also checks the cursor position in UTF-16. Neither set has any failures. Vietnamese attached directly to letters of another language, such as ban5日本, is counted separately because it has two readings.
+
+core/tests/community.rs replays 205 cases taken from bug reports of 11 other input methods, listed with their reports in core/tests/community.txt. Each case runs in an input box and through the system layer. Of the 198 cases with one right answer, 190 are right and 8 are marked as failing. The other 7 have two sensible answers and are only printed. The test fails when another case breaks, and also when a marked case starts working, so the marks stay true. To see the table: cargo test --test community -- --nocapture
+
+The 8 failing cases are left as they are, because a fix would cost more than it gives:
+
+- torr and sess: dropping the last letter would also break names such as Kerr and Voss. Press Shift to get tor and ses.
+- ww and cd ~/ww/: other input methods need ww to type w. In Vilex a single w already stays w.
+- duowo and duowow: these are unfinished words. Full words such as luồng and lường are right.
+- nhuwgx: nhữg is a slip for những and not a syllable, so the keys stay as typed.
+- d9ot87: đot is not a syllable. Words that are, such as phôi87 and tôi2024, are right.
 
 core/tests/typing.rs has 81 hard cases, 76 of them right today. The five that still fail are listed by name in the test, not hidden. Use plain cargo test, because cargo test --release fails to link when LTO is combined with cdylib.
 

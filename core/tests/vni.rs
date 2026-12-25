@@ -1,7 +1,7 @@
-//! Hơn 50.000 ca cho kiểu gõ VNI, sinh tự động. Đáp án lấy từ luật chính tả và danh sách âm tiết,
-//! không lấy từ Vilex.
-//! Trọng tâm là sửa dấu: gõ vi2 rồi bấm 1 phải ra ví, như mọi bộ gõ VNI.
-//! Xem từng ca sai: VILEX_LOI=loi.txt cargo test --test vni -- --nocapture
+//! More than 50,000 generated cases for the VNI method. The answers come from the spelling rules and the syllable list,
+//! not from Vilex.
+//! The focus is changing marks: vi2 then 1 must give ví, as in every VNI input method.
+//! To see every wrong case: VILEX_LOI=loi.txt cargo test --test vni -- --nocapture
 use std::collections::BTreeMap;
 use vilex_core::{
     engine::{Engine, Method},
@@ -18,10 +18,10 @@ fn engine(m: Method) -> Engine {
 }
 
 const BACK: char = '\u{8}';
-/// Ca sai nhiều nhất được phép. Chỉ được giảm
+/// Most wrong cases allowed. May only go down
 const MOST_BAD: usize = 0;
 
-/// Gõ trong một ô nhập, như trang web
+/// Types in an input box, like the web page
 fn typed(e: &mut Engine, keys: &str) -> String {
     e.reset();
     let mut t = Typer::new(Kind::Vilex);
@@ -34,7 +34,7 @@ fn typed(e: &mut Engine, keys: &str) -> String {
     }
     t.text.iter().collect()
 }
-/// Gõ qua lớp bộ gõ hệ thống như Windows và macOS: chỉ có xoá lùi và chèn
+/// Types through the system input layer like Windows and macOS: only backspace and insert
 fn through_edits(e: &mut Engine, keys: &str) -> String {
     e.reset();
     let (mut t, mut app) = (Typer::tail(), Vec::<char>::new());
@@ -58,14 +58,14 @@ fn through_edits(e: &mut Engine, keys: &str) -> String {
     app.iter().collect()
 }
 
-/// Cách đặt phím dấu
+/// Where the mark keys go
 #[derive(Clone, Copy, PartialEq)]
 enum How {
     End,
     Inline,
     HatLast,
 }
-/// Phím VNI của một âm tiết. Thanh đặt theo how, mũ, móc và gạch của đ đặt ngay sau chữ, trừ
+/// VNI keys of a syllable. The tone goes where how says, the circumflex, horn and bar of đ right after the letter, except
 /// HatLast
 fn vni(base: &str, tone: u8, how: How) -> String {
     let v: Vec<char> = base.chars().collect();
@@ -74,7 +74,7 @@ fn vni(base: &str, tone: u8, how: How) -> String {
     let (mut o, mut late) = (String::new(), String::new());
     for (i, &c) in v.iter().enumerate() {
         o.push(plain(c));
-        let pair = c == 'ư' && v.get(i + 1) == Some(&'ơ'); // uo7 cho cả hai chữ
+        let pair = c == 'ư' && v.get(i + 1) == Some(&'ơ'); // uo7 for both letters
         let hat = match c {
             _ if pair => None,
             'â' | 'ê' | 'ô' => Some('6'),
@@ -144,7 +144,7 @@ fn cases(e: &Engine) -> Vec<Case> {
             want,
         })
     };
-    // âm tiết trong mô hình, hay gặp trước. Bỏ oo (xoong, soóc): VNI không phân biệt được với ô
+    // syllables in the model, common ones first. Leaves out oo (xoong, soóc): VNI cannot tell it from ô
     let mut s: Vec<(f32, String, u8)> = e
         .model
         .ids
@@ -158,7 +158,7 @@ fn cases(e: &Engine) -> Vec<Case> {
     });
     let syl: Vec<(String, u8)> = s.into_iter().map(|x| (x.1, x.2)).collect();
     let w = |b: &str, t: u8| compose(b, t, false);
-    // các thanh có thật của từng phần âm tiết không thanh
+    // the real tones of each syllable without its tone
     let mut tones: BTreeMap<&str, Vec<u8>> = BTreeMap::new();
     for (b, t) in &syl {
         tones.entry(b.as_str()).or_default().push(*t);
@@ -167,11 +167,11 @@ fn cases(e: &Engine) -> Vec<Case> {
         v.sort();
     }
 
-    // 1. mọi âm tiết, đủ dấu, ba cách đặt phím
+    // 1. every syllable, all marks, three key orders
     for (how, g) in [
-        (How::End, "Đủ dấu, thanh cuối từ"),
-        (How::Inline, "Đủ dấu, thanh ngay sau nguyên âm"),
-        (How::HatLast, "Đủ dấu, mũ cuối từ rồi thanh"),
+        (How::End, "All marks, tone at the end of the word"),
+        (How::Inline, "All marks, tone right after the vowel"),
+        (How::HatLast, "All marks, vowel mark at the end, then tone"),
     ] {
         for (b, t) in &syl {
             let k = vni(b, *t, how);
@@ -181,7 +181,7 @@ fn cases(e: &Engine) -> Vec<Case> {
             push(&mut o, g, k + " ", w(b, *t) + " ");
         }
     }
-    // 2. đổi thanh một lần: vi2 rồi 1 ra ví. Mọi cặp thanh mà cả hai đều có thật
+    // 2. change the tone once: vi2 then 1 gives ví. Every pair of tones where both are real
     let pairs: Vec<(&str, u8, u8)> = tones
         .iter()
         .flat_map(|(b, ts)| {
@@ -196,22 +196,22 @@ fn cases(e: &Engine) -> Vec<Case> {
     for &(b, a, z) in &pairs {
         push(
             &mut o,
-            "Đổi thanh ngay sau thanh",
+            "Tone changed right after a tone",
             format!("{}{} ", vni(b, a, How::End), digit(z)),
             w(b, z) + " ",
         );
     }
-    // đang gõ dở, chưa cách: chữ trên màn hình phải đổi ngay
+    // still typing, no space yet: the text on screen must change at once
     for &(b, a, z) in pairs.iter().step_by(3) {
         push(
             &mut o,
-            "Đổi thanh, chưa gõ dấu cách",
+            "Tone changed, no space typed yet",
             format!("{}{}", vni(b, a, How::End), digit(z)),
             w(b, z),
         );
     }
-    // thanh gõ ngay sau nguyên âm rồi đổi luôn tại đó, sau đó mới gõ phần còn lại: ho2 rồi 1 rồi a
-    // ra hóa
+    // tone typed right after the vowel and changed right there, then the rest of the word: ho2 then 1 then a
+    // gives hóa
     for &(b, a, z) in pairs.iter().step_by(4) {
         let k = vni(b, a, How::Inline);
         let Some(i) = k.find(digit(a)) else { continue };
@@ -220,12 +220,12 @@ fn cases(e: &Engine) -> Vec<Case> {
         }
         push(
             &mut o,
-            "Đổi thanh giữa từ",
+            "Tone changed inside the word",
             format!("{}{}{} ", &k[..=i], digit(z), &k[i + 1..]),
             w(b, z) + " ",
         );
     }
-    // 3. đổi hai lần
+    // 3. change twice
     for _ in 0..4000 {
         let &(b, a, z) = r.pick(&pairs);
         let ts = &tones[b];
@@ -235,12 +235,12 @@ fn cases(e: &Engine) -> Vec<Case> {
         }
         push(
             &mut o,
-            "Đổi thanh hai lần",
+            "Tone changed twice",
             format!("{}{}{} ", vni(b, a, How::End), digit(z), digit(y)),
             w(b, y) + " ",
         );
     }
-    // 4. bỏ thanh bằng số 0
+    // 4. remove the tone with digit 0
     for (b, ts) in &tones {
         if !ts.contains(&0) || b.is_ascii() && b.len() < 2 {
             continue;
@@ -248,51 +248,56 @@ fn cases(e: &Engine) -> Vec<Case> {
         for &a in ts.iter().filter(|t| **t > 0) {
             push(
                 &mut o,
-                "Bỏ thanh bằng số 0",
+                "Tone removed with digit 0",
                 format!("{}0 ", vni(b, a, How::End)),
                 w(b, 0) + " ",
             );
         }
     }
-    // 5. xoá chữ cuối, gõ lại chữ đó rồi gõ số thanh mới. Trên màn hình không có số để xoá: ví chỉ
-    // có chữ í
+    // 5. delete the last letter, type it again, then a new tone digit. There is no digit on screen to delete: ví only
+    // has the letter í
     for &(b, a, z) in pairs.iter().step_by(2) {
         let Some(l) = b.chars().last().filter(|c| c.is_ascii()) else {
             continue;
         };
         push(
             &mut o,
-            "Xoá chữ cuối, gõ lại rồi đổi thanh",
+            "Last letter deleted and retyped, then tone changed",
             format!("{}{BACK}{l}{} ", vni(b, a, How::End), digit(z)),
             w(b, z) + " ",
         );
     }
-    // 6. gõ xong, cách, xoá dấu cách rồi đổi thanh
+    // 6. finish, space, delete the space, then change the tone
     for &(b, a, z) in pairs.iter().step_by(3) {
         push(
             &mut o,
-            "Quay lại sau dấu cách rồi đổi thanh",
+            "Back after a space, then tone changed",
             format!("{} {BACK}{} ", vni(b, a, How::End), digit(z)),
             w(b, z) + " ",
         );
     }
-    // 7. chữ hoa. Âm tiết một chữ viết hoa trông như mã (A12, B12), nên chỉ lấy từ hai chữ trở lên
+    // 7. capitals. A one-letter syllable in capitals looks like a code (A12, B12), so use two letters or more
     for &(b, a, z) in pairs.iter().step_by(2) {
         let (k, x) = (
             format!("{}{} ", vni(b, a, How::End), digit(z)),
             w(b, z) + " ",
         );
         if b.chars().count() > 1 {
-            push(&mut o, "Đổi thanh, hoa chữ đầu", title(&k), title(&x));
             push(
                 &mut o,
-                "Đổi thanh, hoa cả từ",
+                "Tone changed, leading capital",
+                title(&k),
+                title(&x),
+            );
+            push(
+                &mut o,
+                "Tone changed, whole word in capitals",
                 k.to_uppercase(),
                 x.to_uppercase(),
             );
         }
     }
-    // 8. trong câu: ba đến sáu từ hay gặp, một từ được đổi thanh
+    // 8. in a sentence: three to six common words, one has its tone changed
     let common: Vec<&(String, u8)> = syl.iter().take(2500).collect();
     let fix: Vec<&(&str, u8, u8)> = pairs
         .iter()
@@ -315,21 +320,21 @@ fn cases(e: &Engine) -> Vec<Case> {
             k.push(' ');
             x.push(' ');
         }
-        push(&mut o, "Đổi thanh trong câu", k, x);
+        push(&mut o, "Tone changed in a sentence", k, x);
     }
-    // 9. kiểu Mix, mặc định của Vilex, cũng phải đổi được thanh bằng số. Bỏ âm tiết một chữ: ở kiểu
-    // này u23, a12 là mã
+    // 9. Mix, the default of Vilex, must also change tones with digits. Leaves out one-letter syllables: in this
+    // method u23, a12 are codes
     for &(b, a, z) in pairs.iter().step_by(2).filter(|x| x.0.chars().count() > 1) {
         o.push(Case {
-            group: "Kiểu Mix, đổi thanh bằng số",
+            group: "Mix, tone changed with digits",
             method: Method::Mix,
             system: false,
             keys: format!("{}{} ", vni(b, a, How::End), digit(z)),
             want: w(b, z) + " ",
         });
     }
-    // 11. kiểu Mix: chữ rồi số 10 tới 50 là số thật, không phải thanh rồi bỏ thanh: win10, ba10.
-    // Chỉ lấy chữ không có mũ
+    // 11. Mix: a word followed by 10 to 50 is a real number, not a tone and its removal: win10, ba10.
+    // Only words without vowel marks
     for (b, ts) in &tones {
         if !b.is_ascii() || b.len() < 2 {
             continue;
@@ -337,7 +342,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         for &a in ts.iter().filter(|t| **t > 0) {
             let k = format!("{}0 ", vni(b, a, How::End));
             o.push(Case {
-                group: "Kiểu Mix, chữ rồi số 10 tới 50",
+                group: "Mix, word followed by 10 to 50",
                 method: Method::Mix,
                 system: false,
                 keys: k.clone(),
@@ -345,10 +350,10 @@ fn cases(e: &Engine) -> Vec<Case> {
             });
         }
     }
-    // 10. qua lớp bộ gõ hệ thống, như Windows và macOS
+    // 10. through the system input layer, like Windows and macOS
     for &(b, a, z) in pairs.iter().step_by(3) {
         o.push(Case {
-            group: "Bộ gõ hệ thống, đổi thanh",
+            group: "System input, tone changed",
             method: Method::Vni,
             system: true,
             keys: format!("{}{} ", vni(b, a, How::End), digit(z)),
@@ -411,24 +416,27 @@ fn vni_cases() {
         let s = shown.entry(c.group).or_default();
         if *s < 8 {
             *s += 1;
-            println!("  {}: {:?} ra {:?}, cần {:?}", c.group, c.keys, g, c.want);
+            println!(
+                "  {}: {:?} gives {:?}, expected {:?}",
+                c.group, c.keys, g, c.want
+            );
         }
     }
     if let Ok(f) = std::env::var("VILEX_LOI") {
         std::fs::write(f, log).unwrap();
     }
     for (g, (b, n)) in &sum {
-        println!("{g}: sai {b} trên {n}");
+        println!("{g}: {b} of {n} wrong");
     }
-    println!("tổng VNI: sai {} trên {}", bad.len(), all.len());
+    println!("VNI total: {} of {} wrong", bad.len(), all.len());
     assert!(
         all.len() >= 50_000,
-        "phải có ít nhất 50.000 ca, đang có {}",
+        "there must be at least 50,000 cases, found {}",
         all.len()
     );
     assert!(
         bad.len() == MOST_BAD,
-        "VNI sai {} ca, nhiều hơn mức cho phép {MOST_BAD}",
+        "VNI has {} failures, the allowed number is {MOST_BAD}",
         bad.len()
     );
 }

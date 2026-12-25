@@ -1,30 +1,30 @@
-// 6.000 ca cho cầu nối trang web (page/js/core.js) với lõi wasm: chữ ngoài tiếng Việt như emoji, chữ Hán, ký tự ngoài BMP
-// đứng trước, sau hoặc giữa các từ. Trình duyệt đếm vị trí theo UTF-16, lõi Rust đếm theo ký tự, nên dễ lệch.
-// Đáp án là chính chữ tiếng Việt lấy từ core/tests/thuan.txt. Chạy: node tests/web-bridge.mjs
+// 6,000 cases for the bridge between the web page (page/js/core.js) and the wasm core: non-Vietnamese text such as emoji, Chinese, characters outside the BMP
+// before, after or between words. Browsers count positions in UTF-16, the Rust core counts characters, so they can easily drift.
+// The answers are Vietnamese text from core/tests/thuan.txt. Run: bun tests/web-bridge.mjs
 import fs from 'node:fs';
 import { loadCore, root, typeKeys } from './helpers/core.mjs';
 
 const CASES = 6000;
 const MAX_SHOWN = 6;
-const VNI = 2; // số hiệu kiểu gõ trong gt_opts
-const VAGUE = '(Nhập nhằng, không tính)';
+const VNI = 2; // method numbers in gt_opts
+const VAGUE = '(Ambiguous, not counted)';
 
-// chữ ngoài tiếng Việt, có chữ cần hai đơn vị UTF-16
+// non-Vietnamese text, some of it needs two UTF-16 units
 const FOREIGN = '😀 👍🏽 👨‍👩‍👧 中文 日本 𝓧 𝄞 → © € ñ Ω 한국 🇻🇳'.split(' ');
-// chữ cái của thứ tiếng khác dính liền thì thành một từ với chữ Việt: ban5日本 có hai cách hiểu, đếm riêng
+// letters of another language attached to Vietnamese form one word with it: ban5日本 has two readings, counted separately
 const isLetter = text => /\p{L}/u.test(text);
-// max hay mã, own hay ơn: chỉ từ bên cạnh mới phân biệt được, mà ở đây từ bên cạnh lấy ngẫu nhiên nên "đã ơn" cũng có thể là "đã own"
-// (xem HINTS ở core/src/engine/lexicon.rs và english_words_inside_vietnamese ở core/tests/typing.rs)
+// max or mã, own or ơn: only the neighbouring words can tell, and here they are random, so "đã ơn" may also be "đã own"
+// (see HINTS in core/src/engine/lexicon.rs and english_words_inside_vietnamese in core/tests/typing.rs)
 const TWINS = new Set('max air best bots docs last low mix ops own row see six trust'.split(' '));
 
 const core = await loadCore();
 
-// ---- phím của một âm tiết
+// ---- keys of a syllable
 
 const VNI_TONES = { '\u0301': '1', '\u0300': '2', '\u0309': '3', '\u0303': '4', '\u0323': '5' };
 const VNI_LETTERS = { ă: 'a8', â: 'a6', ê: 'e6', ô: 'o6', ơ: 'o7', ư: 'u7', đ: 'd9' };
 
-// theo đúng cách to_keys của lõi làm với Telex: dấu mũ ngay sau chữ, thanh ở cuối
+// exactly as to_keys in the core does for Telex: vowel marks right after the letter, the tone at the end
 function toVni(word) {
   let tone = '';
   const letters = [...word.normalize('NFD')].filter(char => {
@@ -35,7 +35,7 @@ function toVni(word) {
   return (keys.join('') + tone).replace('u7o7', 'uo7');
 }
 
-// ---- âm tiết có dấu, lấy từ phần tiếng Việt của đề
+// ---- syllables with marks, taken from the Vietnamese part of the text
 
 const SYLLABLE = /^[a-zàáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]+$/;
 const words = [
@@ -50,16 +50,16 @@ const words = [
   ),
 ].sort();
 
-// ---- chấm điểm
+// ---- scoring
 
-// bốc ngẫu nhiên nhưng lần nào chạy cũng ra cùng một bộ ca
+// random, but every run gives the same set of cases
 let seed = 6000;
 const pick = list => {
   seed = (seed * 1103515245 + 12345) % 2147483648;
   return list[seed % list.length];
 };
 
-const totals = new Map(); // nhóm -> { wrong, count, shown }
+const totals = new Map(); // group -> { wrong, count, shown }
 function check(group, ok, describe, vague = false) {
   const name = vague ? VAGUE : group;
   if (!totals.has(name)) totals.set(name, { wrong: 0, count: 0, shown: [] });
@@ -72,7 +72,7 @@ function check(group, ok, describe, vague = false) {
 
 const show = JSON.stringify;
 
-// ---- bốn nhóm ca
+// ---- the four groups of cases
 
 function surroundedByForeign({ first, second, foreign, toKeys }, i) {
   const place = [
@@ -84,9 +84,9 @@ function surroundedByForeign({ first, second, foreign, toKeys }, i) {
   const expected = place(first, second);
   const { text, pos } = typeKeys(core, keys);
   check(
-    'F1. Chữ lạ trước, giữa, sau',
+    'F1. Foreign text before, between, after',
     text === expected && pos === expected.length,
-    () => `${show(keys)} ra ${show(text)} pos ${pos}, cần ${show(expected)}`,
+    () => `${show(keys)} gives ${show(text)} pos ${pos}, expected ${show(expected)}`,
     TWINS.has(toKeys(first)) || TWINS.has(toKeys(second)),
   );
 }
@@ -96,14 +96,14 @@ function gluedToForeign({ first, second, foreign, toKeys }) {
   const expected = `${first}${foreign} ${second}${foreign} `;
   const { text, pos } = typeKeys(core, keys);
   check(
-    'F2. Chữ lạ dính liền sau từ',
+    'F2. Foreign text attached after a word',
     text === expected && pos === expected.length,
     () => `${show(keys)} ra ${show(text)} pos ${pos}`,
     isLetter(foreign) || TWINS.has(toKeys(first)) || TWINS.has(toKeys(second)),
   );
 }
 
-// đặt con trỏ về cuối từ đầu, sau chữ lạ, rồi xoá lùi một chữ
+// put the cursor at the end of the first word, after the foreign text, then delete one letter
 function backspaceAfterForeign({ first, second, foreign, toKeys }) {
   const keys = `${foreign} ${toKeys(first)} ${toKeys(second)} `;
   const typer = typeKeys(core, keys);
@@ -113,14 +113,14 @@ function backspaceAfterForeign({ first, second, foreign, toKeys }) {
   typer.backspace();
   const expected = before.slice(0, at - 1) + before.slice(at);
   check(
-    'F3. Dời con trỏ sau chữ lạ rồi xoá',
+    'F3. Cursor moved past foreign text, then delete',
     typer.text === expected && typer.pos === at - 1,
     () =>
-      `${show(keys)} xoá ở ${at}: ra ${show(typer.text)} pos ${typer.pos}, cần ${show(expected)}`,
+      `${show(keys)} deleted at ${at}: gives ${show(typer.text)} pos ${typer.pos}, expected ${show(expected)}`,
   );
 }
 
-// chạm Đổi đủ một vòng sau chữ lạ thì về chữ cũ
+// a full cycle of Change after foreign text returns to the old text
 function switchFullCircle({ first, foreign, toKeys }) {
   const keys = `${foreign} ${toKeys(first)} `;
   const typer = typeKeys(core, keys);
@@ -128,9 +128,9 @@ function switchFullCircle({ first, foreign, toKeys }) {
   const count = typer.choices()?.words.length ?? 0;
   if (count >= 2) for (let i = 0; i < count; i++) typer.switchWord();
   check(
-    'F4. Chạm Đổi đủ một vòng sau chữ lạ',
+    'F4. A full cycle of Change after foreign text',
     typer.text === before && before.startsWith(foreign) && typer.pos <= typer.text.length,
-    () => `${show(keys)} vòng ${count}: ra ${show(typer.text)}, cần ${show(before)}`,
+    () => `${show(keys)} cycle ${count}: gives ${show(typer.text)}, expected ${show(before)}`,
   );
 }
 
@@ -147,11 +147,11 @@ for (let i = 0; i < CASES; i++) {
   groups[i % groups.length](sample, i);
 }
 
-// ---- báo cáo
+// ---- report
 
 const sorted = [...totals].sort(([a], [b]) => a.localeCompare(b));
-for (const [name, { wrong, count }] of sorted) console.log(`${name}: sai ${wrong} trên ${count}`);
+for (const [name, { wrong, count }] of sorted) console.log(`${name}: ${wrong} of ${count} wrong`);
 for (const [, { shown }] of sorted) shown.forEach(line => console.log(line));
 const wrong = sorted.reduce((sum, [name, total]) => sum + (name === VAGUE ? 0 : total.wrong), 0);
-console.log(`tổng trang web: ${CASES} ca, ${words.length} từ, sai ${wrong}`);
+console.log(`web page total: ${CASES} cases, ${words.length} words, ${wrong} wrong`);
 process.exit(wrong ? 1 : 0);

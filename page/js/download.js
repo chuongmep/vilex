@@ -1,7 +1,7 @@
-// Tải các tệp nặng. Mô hình và wasm được để ở dạng base64 trong tệp .txt.
+// Downloads the large files. The model and the wasm are stored as base64 in .txt files.
 import { formatDecimal } from './i18n.js';
 
-// onProgress nhận số byte đã tải
+// onProgress receives the number of bytes loaded
 export async function fetchText(url, onProgress) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(url);
@@ -27,7 +27,7 @@ export function decodeBase64(text) {
   return bytes;
 }
 
-// Tải một lõi wasm cùng dữ liệu của nó. wrap nhận các hàm wasm và trả về đối tượng có load(bytes).
+// Loads a wasm core with its data. wrap takes the wasm functions and returns an object with load(bytes).
 export async function loadModule({ wasmUrl, dataUrl, wrap, onProgress }) {
   const [wasm, data] = await Promise.all([fetchText(wasmUrl), fetchText(dataUrl, onProgress)]);
   const { instance } = await WebAssembly.instantiate(decodeBase64(wasm), {});

@@ -1,7 +1,7 @@
-// Hai thứ tiếng của trang. Tiếng Việt nằm ngay trong mã và HTML, bản tiếng Anh tra theo câu tiếng Việt ở english.js.
+// The two languages of the page. Vietnamese is in the code and HTML, English is looked up by the Vietnamese sentence in english.js.
 import { ENGLISH } from './english.js';
 
-// Những chỗ này do mã tự vẽ, hoặc là chữ mẫu phải giữ nguyên
+// These parts are drawn by code, or are sample text that must stay
 const NOT_TRANSLATED = [
   'script',
   '#language',
@@ -15,20 +15,20 @@ const NOT_TRANSLATED = [
 ].join(',');
 
 let english = false;
-const originals = new WeakMap(); // nút chữ -> câu tiếng Việt lúc đầu
+const originals = new WeakMap(); // text node -> its original Vietnamese sentence
 
 export function setEnglish(value) {
   english = value;
   document.documentElement.lang = value ? 'en' : 'vi';
 }
 
-// Dịch một câu do mã viết ra. {0}, {1} được thay bằng các giá trị đi kèm.
+// Translates a sentence written by code. {0}, {1} are replaced with the values given.
 export function t(text, ...values) {
   const translated = (english && ENGLISH[text]) || text;
   return translated.replace(/\{(\d)\}/g, (_, i) => values[i]);
 }
 
-// Tiếng Việt viết 1,5 còn tiếng Anh viết 1.5
+// Vietnamese writes 1,5 and English writes 1.5
 export const formatDecimal = text => (english ? text : text.replace('.', ','));
 
 function translateText(text) {
@@ -38,7 +38,7 @@ function translateText(text) {
   return before + translated + after;
 }
 
-// Dịch chữ có sẵn trên trang, và nhãn của các ô trong bảng (hiện ở màn hình hẹp)
+// Translates the text already on the page, and the labels of table cells (shown on narrow screens)
 export function translatePage() {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, node =>
     node.parentElement.closest(NOT_TRANSLATED) || !node.data.trim()

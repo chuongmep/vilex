@@ -1,11 +1,11 @@
 #!/bin/sh
-# Đóng gói vilex-linux-x64.deb. Trên Ubuntu, Debian, Mint: bấm đúp tệp này là trình quản lý ứng dụng mở ra, bấm Cài đặt.
-# Lần đầu mở Vilex, hoặc lần đăng nhập đầu sau khi cài, Vilex tự thêm mình vào danh sách bàn phím GNOME.
-# Đường dẫn giống setup.sh, để nút Cập nhật và lệnh gỡ của setup.sh vẫn dùng được
+# Packages vilex-linux-x64.deb. On Ubuntu, Debian, Mint: double-click the file, the software manager opens, click Install.
+# On the first launch of Vilex, or the first login after installing, Vilex adds itself to the GNOME keyboard list.
+# Same paths as setup.sh, so that the Update button and the uninstall command of setup.sh still work
 set -e
 cd "$(dirname "$0")/.."
 [ -x target/release/vilex ] || cargo build --release
-ver=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1 | sed 's/-/~/') # 0.1.0-beta.1 thành 0.1.0~beta.1, để bản chính thức 0.1.0 được coi là mới hơn
+ver=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1 | sed 's/-/~/') # 0.1.0-beta.1 becomes 0.1.0~beta.1, so that the final 0.1.0 counts as newer
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
@@ -47,7 +47,7 @@ Description: Bộ gõ tiếng Việt Telex, VNI và tiếng Anh cùng lúc
  Vilex là một engine IBus. Gõ đủ dấu thì ra tiếng Việt, câu tiếng Anh thì giữ nguyên.
  Đoán sai thì chạm Shift để đổi từ đó. Mọi thứ chạy trên máy, không gửi gì ra ngoài.
 EOF
-# tệp khai báo cho IBus ghi đường dẫn của tệp chạy, nên tạo sau khi tệp chạy đã nằm đúng chỗ
+# the IBus component file holds the path of the executable, so create it once the executable is in place
 cat > "$root/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e

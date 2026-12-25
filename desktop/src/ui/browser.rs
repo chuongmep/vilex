@@ -1,4 +1,4 @@
-//! Mở trang bằng trình duyệt có sẵn trên máy, và mở liên kết ra ngoài.
+//! Opens the page in a browser already on the computer, and opens outside links.
 
 use std::{
     env,
@@ -18,7 +18,7 @@ const LINUX_BROWSERS: [&str; 5] = [
     "brave-browser",
 ];
 
-/// Mở trang thành cửa sổ riêng nếu máy có Edge hoặc Chrome, không thì mở bằng trình duyệt mặc định
+/// Opens the page as its own window if the computer has Edge or Chrome, otherwise in the default browser
 pub fn open_window(url: &str, size: (u32, u32)) -> bool {
     let opened = if cfg!(windows) {
         ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"]
@@ -34,7 +34,7 @@ pub fn open_window(url: &str, size: (u32, u32)) -> bool {
     opened || open_link(url)
 }
 
-/// Mở liên kết bằng ứng dụng mặc định của máy
+/// Opens a link with the default app
 pub fn open_link(url: &str) -> bool {
     if cfg!(windows) {
         spawn("rundll32", &["url.dll,FileProtocolHandler", url])
@@ -45,7 +45,7 @@ pub fn open_link(url: &str) -> bool {
     }
 }
 
-/// Hồ sơ riêng và không tiện ích, để biểu tượng của tiện ích trình duyệt không chen vào cửa sổ Vilex
+/// A separate profile without extensions, so that browser extension icons do not get into the Vilex window
 fn app_window(command: &str, name: &str, url: &str, (width, height): (u32, u32)) -> bool {
     let app = format!("--app={url}");
     let size = format!("--window-size={width},{height}");
@@ -62,7 +62,7 @@ fn app_window(command: &str, name: &str, url: &str, (width, height): (u32, u32))
     spawn(command, &args)
 }
 
-/// Chạy một lệnh mà không chờ nó. false: không có lệnh đó
+/// Runs a command without waiting for it. false: there is no such command
 fn spawn(command: &str, args: &[&str]) -> bool {
     let child = Command::new(command)
         .args(args)
@@ -77,8 +77,8 @@ fn spawn(command: &str, args: &[&str]) -> bool {
     true
 }
 
-/// Chỗ để hồ sơ riêng của cửa sổ, tách khỏi hồ sơ người dùng đang lướt web.
-/// Chromium bản snap chỉ ghi được trong thư mục của nó
+/// Where the window's own profile goes, apart from the profile the user browses with.
+/// The snap version of Chromium can only write in its own folder
 fn profile(browser: &str) -> Option<PathBuf> {
     let dir = |name| {
         env::var_os(name)
