@@ -66,7 +66,8 @@ impl Default for Ctx { fn default() -> Self { Ctx { u: NO, v: S, lang: Lang::Neu
 pub const STYLES: usize = 5;
 pub struct Engine { pub m: Model, pub p: P, pub rules: Rules, pub new_style: bool, pub guess: bool, pub method: Method, pub hist: [f32; STYLES], pub fixed: Vec<(String, String, f32)> }
 
-struct Rem { keep: Vec<char>, tone: Option<u8>, circ: [u8; 3], any: u8, w: u8, horn: u8, breve: u8, d: u8, let_: u8, dig: u8, cost: f32 }
+/// undo: thanh vừa bị số 0 bỏ ở kiểu VNI. Chỉ là sửa dấu khi chữ có thanh đó là một âm tiết có thật, nếu không thì là số: win10
+struct Rem { keep: Vec<char>, tone: Option<u8>, circ: [u8; 3], any: u8, w: u8, horn: u8, breve: u8, d: u8, let_: u8, dig: u8, undo: u8, cost: f32 }
 /// Số từ Anh liền nhau sau khi thêm một từ. Dấu câu và số không tính
 /// basic: từ như the, my, is thì gần như chắc là câu tiếng Anh, tính bằng ba từ
 fn run(n: u8, now: Lang, word: Lang, basic: bool) -> u8 { if word == Lang::Neutral { n } else if now == Lang::En { n.saturating_add(1 + 2 * basic as u8) } else { 0 } }
@@ -97,7 +98,7 @@ impl Engine {
             if i == l.len() { out.push(Rem { keep: r.keep.clone(), ..*r }); return; }
             let c = l[i]; let vow = r.keep.iter().any(|c| is_vowel(*c));
             if c.is_ascii_alphabetic() { r.keep.push(c); go(p, m, l, i + 1, r, None, out); r.keep.pop(); }
-            let save = (r.tone, r.circ, r.any, r.w, r.horn, r.breve, r.d, r.let_, r.dig, r.cost);
+            let save = (r.tone, r.circ, r.any, r.w, r.horn, r.breve, r.d, r.let_, r.dig, r.undo, r.cost);
             let adj = |r: &Rem, x: char| last.is_some() || r.keep.last() == Some(&x);
             let mut hit = false;
             // Telex thì số chỉ là số, VNI thì chữ chỉ là chữ
@@ -112,17 +113,19 @@ impl Engine {
                 'a' | 'e' | 'o' => { let k = match c { 'a' => 0, 'e' => 1, _ => 2 }; if r.circ[k] == 0 && r.keep.contains(&c) { hit = true; r.circ[k] = 1; r.let_ += 1; if !adj(r, c) { r.cost += p.free; } } }
                 'w' => if r.w < 2 && r.keep.iter().any(|c| matches!(c, 'a' | 'o' | 'u')) { hit = true; r.w += 1; if r.w == 1 { r.let_ += 1; } },
                 'd' => if r.keep.first() == Some(&'d') && (r.d == 0 || i == 2) { hit = true; if r.d == 0 { r.let_ += 1; if i > 1 { r.cost += 0.4; } } else { r.cost += p.over; } r.d = 1; },
-                '0'..='5' => if vow && r.tone != Some(c as u8 - b'0') { hit = true; if r.tone.is_some() { r.cost += p.over; } r.tone = Some(c as u8 - b'0'); r.dig += 1; },
+                // gõ số thanh ngay sau một số thanh khác là cách đổi dấu của VNI: vi2 rồi 1 ra ví, ma2 rồi 3 ra mả, ma2 rồi 0 ra ma.
+                // Ở kiểu Mix, số 0 sau số thanh là số thật (win10, ba10), còn chữ chỉ có một nguyên âm thì vẫn bị phạt vì hay là mã: u23
+                '0'..='5' => if vow && r.tone != Some(c as u8 - b'0') && !(c == '0' && m != Method::Vni && r.tone.is_some_and(|t| t > 0)) { hit = true; let fix = matches!(last, Some('1'..='5')) && (m == Method::Vni || c != '0' && r.keep.len() > 1); if r.tone.is_some() && !fix { r.cost += p.over; } if fix && c == '0' { r.undo = r.tone.unwrap_or(0); } r.tone = Some(c as u8 - b'0'); r.dig += 1; },
                 '6' => if r.any == 0 && vow { hit = true; r.any = 1; r.dig += 1; },
                 '7' => if r.horn < 2 && vow { hit = true; r.horn += 1; r.dig += 1; },
                 '8' => if r.breve == 0 && vow { hit = true; r.breve = 1; r.dig += 1; },
                 '9' => if r.d == 0 && r.keep.first() == Some(&'d') { hit = true; r.d = 1; r.dig += 1; },
                 _ => {}
             } }
-            if hit { go(p, m, l, i + 1, r, Some(c), out); (r.tone, r.circ, r.any, r.w, r.horn, r.breve, r.d, r.let_, r.dig, r.cost) = save; }
+            if hit { go(p, m, l, i + 1, r, Some(c), out); (r.tone, r.circ, r.any, r.w, r.horn, r.breve, r.d, r.let_, r.dig, r.undo, r.cost) = save; }
         }
         let mut out = vec![]; if l.len() > 14 || l.is_empty() { return out; }
-        let z = || Rem { keep: vec![], tone: None, circ: [0; 3], any: 0, w: 0, horn: 0, breve: 0, d: 0, let_: 0, dig: 0, cost: 0.0 };
+        let z = || Rem { keep: vec![], tone: None, circ: [0; 3], any: 0, w: 0, horn: 0, breve: 0, d: 0, let_: 0, dig: 0, undo: 0, cost: 0.0 };
         go(&self.p, self.method, l, 0, &mut z(), None, &mut out);
         // w đứng một mình là ư: dw, tw, nhwng
         if let Some(i) = l.iter().position(|c| *c == 'w').filter(|_| self.method != Method::Vni) { // bỏ qua phím thanh ở giữa: huxw là hữ, w ở đây là móc của u
@@ -178,6 +181,7 @@ impl Engine {
                 let gt = (r.tone.unwrap_or(0) > 0) as u8; let ev = Ev { gh, sh, gt, st: (s.tone > 0) as u8 - gt, letters: r.let_, digits: r.dig };
                 if let Some(x) = seen.iter_mut().find(|x| x.0 == id) { if r.cost < x.1 { x.1 = r.cost; o[x.2].cost = r.cost; o[x.2].ev = ev; } continue; }
                 let b: String = s.base.iter().collect(); let mut cost = r.cost;
+                if r.undo > 0 && !self.m.ids.contains_key(&(b.clone(), r.undo)) { continue; }
                 // hai chữ o là ô. Muốn oo như xoong, soóc thì vẫn được, nhưng phải là từ hợp hơn hẳn, hoặc gõ ba chữ o
                 if b.contains("oo") && r.circ[2] == 0 && r.any == 0 && self.method != Method::Vni { cost += OO; }
                 // đã gõ dấu mũ mà không gõ gạch của đ: gần như chắc là d
@@ -190,7 +194,8 @@ impl Engine {
         }
         // âm tiết hiếm, địa danh, tiếng lóng: chỉ nhận khi người gõ đã ghi đủ dấu
         for r in &rs {
-            if r.let_ + r.dig == 0 { continue; }
+            // số 0 chỉ bỏ thanh của âm tiết có thật trong mô hình: win10 ở kiểu VNI vẫn là win10
+            if r.let_ + r.dig == 0 || r.tone == Some(0) { continue; }
             let mut b: Vec<char> = r.keep.clone(); let Some(vi) = (0..b.len()).find(|&i| is_vowel(b[i]) && !(i == 1 && b[0] == 'q')) else { continue };
             if r.d > 0 { b[0] = 'đ'; }
             let mut ok = true; for (k, c, m) in [(0, 'a', 'â'), (1, 'e', 'ê'), (2, 'o', 'ô')] { if r.circ[k] > 0 { match (vi..b.len()).find(|&i| b[i] == c) { Some(i) => b[i] = m, None => ok = false } } }

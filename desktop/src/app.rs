@@ -311,6 +311,13 @@ mod tests {
         a.toggle(Item::Pause); assert_eq!(marked(&a), [Item::Pause]); a.toggle(Item::Mix); assert_eq!(marked(&a), [Item::Mix]);
         let _ = fs::remove_dir_all(d);
     }
+    /// VNI sửa dấu: gõ số thanh khác ngay sau số thanh cũ thì đổi dấu, cả khi chữ hiếm hay viết hoa
+    #[test]
+    fn vni_changes_the_tone() {
+        for vni in [false, true] { let mut a = App::at(None); if vni { a.toggle(Item::Vni); }
+            for (k, want) in [("vi21 ", "ví "), ("ma23 ", "mả "), ("la23 ", "lả "), ("VI21 ", "VÍ "), ("Vi21 ", "Ví "), ("ba2 ba21 ba23 ba24 ba25 ", "bà bá bả bã bạ ")] { a.typer.forget(); assert_eq!(feed(&mut a, k), want, "{k} khi vni={vni}"); }
+        }
+    }
     #[test]
     fn pause_steps_aside() {
         let mut a = App::at(None);

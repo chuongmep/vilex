@@ -65,6 +65,8 @@ Cùng tệp đó còn ba bộ câu. Đề nằm ở core/tests/anh_viet.txt, cap
 
 Các bộ này chạy ở chế độ mặc định, tức là tắt đoán dấu và kiểu Mix, trừ bộ cuối.
 
+core/tests/vni.rs có 70.536 ca cho kiểu VNI, chạy khoảng hai giây. Bộ này kiểm tra mọi âm tiết gõ đủ dấu, và nhất là việc sửa dấu. Gõ vi2 rồi bấm 1 phải ra ví, ma2 rồi 3 ra mả, ma2 rồi 0 ra ma. Các ca được kiểm tra khi đổi một lần hay hai lần, khi chưa gõ dấu cách, giữa từ, giữa câu, viết hoa, sau khi xoá rồi gõ lại, ở kiểu Mix và qua lớp bộ gõ hệ thống. Trước khi sửa, bộ này sai 27.448 ca, giờ không sai ca nào và chỉ được giữ như vậy. Ở kiểu Mix, chữ chỉ có một nguyên âm như u23, a12 vẫn được hiểu là mã. Chữ kèm số 10 tới 50 như win10, top10, ba10 là số thật, có 2.460 ca riêng cho việc này. Ở kiểu VNI, số 0 chỉ bỏ thanh khi chữ có thanh trước đó là âm tiết có thật, nên ba10 ra ba mà win10 vẫn là win10.
+
 core/tests/typing.rs có 81 ca khó, hiện đúng 76. Năm ca còn sai được ghi tên trong bài kiểm tra, không che. Dùng cargo test thường, vì cargo test --release lỗi liên kết khi bật LTO cùng cdylib.
 
 Văn bản để đo và để huấn luyện không nằm trong repo vì giấy phép riêng của từng nguồn.
