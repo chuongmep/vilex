@@ -2,7 +2,7 @@
 
 use super::{ffi::*, keyboard, login, set_login, CLASS, WM_SYNC, WM_TAP};
 use crate::{
-    app::{icon_at, with, App, Item, Mode},
+    app::{icon_at, icon_color, with, App, Item, Mode},
     ui,
 };
 use std::{
@@ -177,7 +177,7 @@ pub unsafe fn tray(action: TrayAction) {
     }
 }
 
-/// Chữ V trên nền đỏ khi bật, chữ E trên nền xám khi tắt, hai vạch khi tạm dừng
+/// Chữ V trên nền đỏ khi bật, chữ E trên nền xanh khi tắt, hai vạch trên nền xám khi tạm dừng
 pub unsafe fn create_icon(mode: Mode) -> Ptr {
     let mask = [0u8; SIDE * SIDE / 8];
     CreateIcon(
@@ -194,14 +194,14 @@ pub unsafe fn create_icon(mode: Mode) -> Ptr {
 /// Mỗi điểm ảnh bốn byte: xanh dương, xanh lá, đỏ, độ đục
 fn icon_pixels(mode: Mode) -> Vec<u8> {
     const CENTER: f32 = (SIDE as f32 - 1.0) / 2.0;
+    let [red, green, blue] = icon_color(mode);
     let mut pixels = Vec::with_capacity(SIDE * SIDE * 4);
     for y in 0..SIDE {
         for x in 0..SIDE {
             pixels.extend(match icon_at(mode, x as f32 - CENTER, y as f32 - CENTER) {
                 Some(true) => [255; 4],
                 None => [0; 4],
-                _ if mode == Mode::Viet => [0x1e, 0x28, 0xb8, 255],
-                _ => [0x70, 0x70, 0x70, 255],
+                Some(false) => [blue, green, red, 255],
             });
         }
     }

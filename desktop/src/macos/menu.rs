@@ -2,7 +2,7 @@
 
 use super::{ffi::*, keyboard, login, set_login};
 use crate::{
-    app::{icon_at, with, App, Item, Mode},
+    app::{icon_at, icon_color, with, App, Item, Mode},
     ui,
 };
 use std::{cell::Cell, ffi::c_void, ptr::null_mut};
@@ -148,7 +148,7 @@ unsafe fn image(mode: Mode) -> Ptr {
     image
 }
 
-/// Chữ trắng trên nền đỏ khi bật, nền xám khi tắt hay tạm dừng, như ở khay Windows.
+/// Chữ trắng trên nền đỏ khi bật, nền xanh khi tắt, nền xám khi tạm dừng, như ở khay Windows.
 /// Mỗi điểm ảnh bốn byte: đỏ, xanh lá, xanh dương, độ đục. Màu đã nhân với độ đục
 fn icon_pixels(mode: Mode) -> Vec<u8> {
     // 4 x 4 điểm con mỗi điểm ảnh, cho cạnh chéo và góc bo được mịn
@@ -156,6 +156,7 @@ fn icon_pixels(mode: Mode) -> Vec<u8> {
     let at = |pixel: usize, part: usize| {
         pixel as f32 + (part as f32 + 0.5) / SPLIT as f32 - SIDE as f32 / 2.0
     };
+    let [red, green, blue] = icon_color(mode).map(u32::from);
     let mut pixels = Vec::with_capacity(SIDE * SIDE * 4);
     for i in 0..SIDE * SIDE {
         let mut sum = [0u32; 4];
@@ -164,8 +165,7 @@ fn icon_pixels(mode: Mode) -> Vec<u8> {
             let color = match icon_at(mode, x, y) {
                 Some(true) => [255; 4],
                 None => [0; 4],
-                _ if mode == Mode::Viet => [0xb8, 0x28, 0x1e, 255],
-                _ => [0x70, 0x70, 0x70, 255],
+                Some(false) => [red, green, blue, 255],
             };
             for (total, value) in sum.iter_mut().zip(color) {
                 *total += value;

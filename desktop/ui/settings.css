@@ -16,43 +16,55 @@
     U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
 }
 
-/* Đầu cửa sổ và nội dung chung một nền. Màu đỏ chỉ còn ở phím V và công tắc đang bật.
-   Đổi --background thì đổi cả theme-color ở settings.html và LIGHT, DARK ở src/windows/window.rs */
+/* Bảng màu theo thói quen của người dùng UniKey: đỏ là đang gõ tiếng Việt, xanh dương là tiếng Anh
+   và các nút đang chọn, nền xám nhạt với ô trắng. Đầu cửa sổ và nội dung chung một nền.
+   Đổi --background thì đổi cả theme-color ở settings.html và LIGHT, DARK ở src/windows/window.rs.
+   Đổi --red, --blue thì đổi cả icon_color ở src/app/icon.rs */
 :root {
   color-scheme: light dark;
-  --background: #fff;
-  --text: #1c1c1f;
-  --muted: #62626a;
-  --border: #e6e6e9;
-  --soft: #f3f3f5;
-  --soft-hover: #e9e9ec;
+  --background: #f3f4f6;
+  --text: #1b1d21;
+  --muted: #5b606a;
+  --border: #dcdfe4;
+  --surface: #fff;
+  --surface-hover: #e9ecf0;
+  --track: #e4e7eb;
   --raised: #fff;
-  --brand: #b8281e;
-  --brand-hover: #a3221a;
-  --switch-off: #8e8e96;
-  --key: var(--brand);
-  --key-hover: var(--brand-hover);
+  --accent: #006fab;
+  --switch-on: #006fab;
+  --switch-off: #878d97;
+  --red: #c14338;
+  --blue: #006fab;
+  --key: var(--red);
+  --key-hover: #ad3a30;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #1c1c1f;
-    --text: #f2f2f4;
-    --muted: #a8a8b0;
-    --border: #343439;
-    --soft: #29292d;
-    --soft-hover: #35353a;
-    --raised: #45454c;
-    --brand: #c4453b;
-    --brand-hover: #d05449;
-    --switch-off: #6c6c75;
+    --background: #1c1d20;
+    --text: #f1f2f4;
+    --muted: #a7abb4;
+    --border: #35373c;
+    --surface: #292b2f;
+    --surface-hover: #34363b;
+    --track: #292b2f;
+    --raised: #44474e;
+    --accent: #6cbbe8;
+    --switch-on: #1f83bd;
+    --switch-off: #6a6e77;
   }
 }
 
-/* đang gõ tiếng Anh hoặc tạm dừng */
+/* đang gõ tiếng Anh */
 :root.off {
-  --key: #62626a;
-  --key-hover: #54545b;
+  --key: var(--blue);
+  --key-hover: #005f93;
+}
+
+/* tạm dừng */
+:root.pause {
+  --key: #666b75;
+  --key-hover: #595e67;
 }
 
 * {
@@ -85,7 +97,7 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--text);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -136,7 +148,7 @@ b {
 }
 
 #window-buttons button:hover {
-  background: var(--soft);
+  background: var(--surface-hover);
   color: var(--text);
 }
 
@@ -167,7 +179,7 @@ b {
 }
 
 #language button[aria-pressed='true'] {
-  background: var(--soft);
+  background: var(--track);
   color: var(--text);
 }
 
@@ -226,23 +238,24 @@ b {
 aside footer button {
   min-height: 38px;
   padding: 6px 12px;
-  border: 0;
+  border: 1px solid var(--border);
   border-radius: 9px;
-  background: var(--soft);
+  background: var(--surface);
   font-weight: 500;
   text-align: left;
   transition: background 0.12s;
 }
 
 aside footer button:hover {
-  background: var(--soft-hover);
+  background: var(--surface-hover);
 }
 
 /* việc nên làm tiếp: cho phép, hoặc gõ lại sau khi tạm dừng */
 aside footer #allow,
 aside footer #pause[aria-pressed='true'] {
-  background: var(--text);
-  color: var(--background);
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
 }
 
 aside footer :is(#allow, #pause[aria-pressed='true']):hover {
@@ -396,20 +409,23 @@ main {
 .tabs #update {
   margin-left: auto;
   font-size: 13px;
+  color: var(--accent);
 }
 
 .tabs #update:hover {
-  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .tabs #update:disabled {
   color: var(--muted);
   cursor: default;
+  text-decoration: none;
 }
 
 .tabs button[aria-selected='true'] {
-  color: var(--text);
-  border-color: var(--text);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 main section {
@@ -434,16 +450,15 @@ main section {
   resize: none;
   font-size: 16px;
   line-height: 1.5;
-  background: var(--soft);
-  border: 1px solid transparent;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 9px;
   outline: 0;
   overflow: hidden;
 }
 
 #try-box:focus {
-  background: var(--background);
-  border-color: var(--muted);
+  border-color: var(--accent);
 }
 
 #try-box::placeholder {
@@ -511,7 +526,7 @@ main section {
 }
 
 .switch[aria-checked='true'] {
-  background: var(--brand);
+  background: var(--switch-on);
 }
 
 .switch[aria-checked='true']::after {
@@ -524,7 +539,7 @@ main section {
   gap: 2px;
   padding: 2px;
   border-radius: 9px;
-  background: var(--soft);
+  background: var(--track);
 }
 
 .choice button {
@@ -546,7 +561,7 @@ main section {
 .choice button[aria-checked='true'] {
   background: var(--raised);
   border-color: var(--border);
-  color: var(--text);
+  color: var(--accent);
 }
 
 /* danh sách từ đã đổi */
@@ -562,7 +577,7 @@ main section {
   flex: none;
   border: 0;
   background: none;
-  color: var(--muted);
+  color: var(--accent);
   font-weight: 500;
   padding: 3px 0;
   min-height: 28px;
@@ -570,7 +585,6 @@ main section {
 }
 
 .text-button:hover {
-  color: var(--text);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -629,8 +643,7 @@ main section {
 }
 
 #about a {
-  color: var(--text);
-  text-decoration-color: var(--switch-off);
+  color: var(--accent);
   text-underline-offset: 3px;
 }
 

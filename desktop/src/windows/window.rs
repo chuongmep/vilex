@@ -32,12 +32,12 @@ struct Background {
 }
 /// Hai màu này bằng --background của nền sáng và nền tối trong ui/settings.css
 const LIGHT: Background = Background {
-    bgr: 0xffffff,
-    argb: "FFFFFFFF",
+    bgr: 0xf6f4f3,
+    argb: "FFF3F4F6",
 };
 const DARK: Background = Background {
-    bgr: 0x1f1c1c,
-    argb: "FF1C1C1F",
+    bgr: 0x201d1c,
+    argb: "FF1C1D20",
 };
 /// Mã của WebView2 trong Edge Update
 const RUNTIME: &str =
