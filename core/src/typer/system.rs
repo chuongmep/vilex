@@ -88,9 +88,9 @@ impl Typer {
     pub fn split(&mut self) -> (String, String) {
         let end = self.text.len();
         let from = match (&self.last, &self.cur) {
-            (Some(last), Some(_)) => last.start,
-            (Some(last), None) if end <= last.end() + 2 => last.start,
-            (_, Some(cur)) => cur.start,
+            (Some(last), Some(_)) => last.first(),
+            (Some(last), None) if end <= last.end() + 2 => last.first(),
+            (_, Some(cur)) => cur.first(),
             _ => end,
         };
         let from = from.max(self.sent);
@@ -117,7 +117,7 @@ impl Typer {
             return;
         }
         let words = self.last.iter().chain(&self.cur);
-        let first = words.map(|w| w.start).min().unwrap_or(self.text.len());
+        let first = words.map(|w| w.first()).min().unwrap_or(self.text.len());
         let cut = (self.text.len() - KEEP).min(first);
         self.text.drain(..cut);
         self.pos -= cut;

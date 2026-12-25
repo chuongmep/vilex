@@ -295,6 +295,8 @@ fn edits_rebuild_the_same_text() {
         "chaof^ banj ^^ nha ",
         "tooi.com ddi<<<<<<<<<<<<",
         "thaays <<aayf ",
+        "TP.Hoof ddi hocj.rooif veef, Q.Bifnh^ xong",
+        "nguyeenx.vawn@gmail.com hocj.rooif<<<vn nhes ",
     ] {
         let want = simulate(&mut e, Kind::Vilex, keys);
         e.reset();
@@ -541,6 +543,64 @@ fn found_by_many_cases() {
         ("NASA ", "NASA "),
     ] {
         assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "gõ {keys:?}");
+    }
+}
+
+/// Sau dấu chấm vẫn có thể là chữ Việt: tên sau chữ viết tắt, mục đánh số, câu quên dấu cách
+#[test]
+fn vietnamese_after_a_dot() {
+    for guess in [false, true] {
+        for (keys, want) in [
+            ("TP.Hoof Chis Minh ", "TP.Hồ Chí Minh "),
+            ("Tp.DDaf Nawngx ", "Tp.Đà Nẵng "),
+            ("TP.HOOF ", "TP.HỒ "),
+            ("(TP.Hoof) ", "(TP.Hồ) "),
+            ("Q.Bifnh Thanhj ", "Q.Bình Thạnh "),
+            ("TS.Nguyeenx ", "TS.Nguyễn "),
+            ("ThS.Traanf ", "ThS.Trần "),
+            ("PGS.TS.Phamj ", "PGS.TS.Phạm "),
+            ("1.Mucj ", "1.Mục "),
+            ("2.1.Phamj ", "2.1.Phạm "),
+            ("a.Nooij dung ", "a.Nội dung "),
+            ("xong.rooif ddi ", "xong.rồi đi "),
+            ("ddi hocj.rooif veef ", "đi học.rồi về "),
+            ("TP.Ho62 ", "TP.Hồ "),
+            ("TS.Nguye64n ", "TS.Nguyễn "),
+            // xoá lùi, đổi từ rồi gõ tiếp
+            ("TP.Hoof<oof ", "TP.Hồ "),
+            ("TP.Hoof <n ", "TP.Hồn "),
+            ("TP.Hoofn< ", "TP.Hồ "),
+            ("TP.Hoof^ ", "TP.Hoof "),
+            ("TP.Hoof ^ ", "TP.Hoof  "),
+            ("TP.Hoof^n ", "TP.Hoofn "),
+        ] {
+            let mut e = plain();
+            e.guess = guess;
+            let got = simulate(&mut e, Kind::Vilex, keys);
+            assert_eq!(got, want, "gõ {keys:?}, đoán dấu {guess}");
+        }
+    }
+}
+
+/// Địa chỉ, tên tệp và mã thì vẫn để nguyên phím, kể cả khi trùng phím với một chữ Việt
+#[test]
+fn code_after_a_dot() {
+    for guess in [false, true] {
+        for keys in [
+            "gmail.com www.google.com vnexpress.net www.hoocj.vn ",
+            "hinh2.png anh1.jpg 1.gif 2.tif 1.exe anh1.gif ",
+            "test@gmail.com nguyeenx.vawn@gmail.com tooi.vn ",
+            "http://abc.com/test x.vn/bai-viet http://a.vn/x.mooi ",
+            "node.js main.rs foo.bar obj.test this.props a.b.c 5.000 ",
+            "C:\\Users\\test.max file.max a.box 1.max v1.box TP.HCM ",
+            "arr.sort Math.max(a) request.params self.lexer dirs.dirs ",
+            "os.chown os.lseek colorama.win32 0.2.pre1 1.3.a4 J.Cox AAAA.py ",
+        ] {
+            let mut e = plain();
+            e.guess = guess;
+            let got = simulate(&mut e, Kind::Vilex, keys);
+            assert_eq!(got, keys, "đoán dấu {guess}");
+        }
     }
 }
 

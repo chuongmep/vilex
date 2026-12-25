@@ -15,7 +15,9 @@ pub use word::{is_word, Word};
 
 use crate::engine::{to_keys, Context, Engine, Lang, Method, Token};
 use crate::sim;
-use word::{bare, has_tone, is_letter, looks_like_code, string};
+use crate::syl::parse;
+use std::collections::BTreeSet;
+use word::{after_dot, bare, has_tone, is_letter, looks_like_code, string, AfterDot, BeforeDot};
 
 /// Đã viết tiếng Anh từ mức này thì chờ hết từ mới thêm dấu
 const CALM: u8 = 3;
@@ -27,6 +29,8 @@ const MAX_UNDO: usize = 200;
 const MAX_WORD: usize = 64;
 /// Từ Anh hay gặp hơn mức này thì không bị đổi sang tiếng Nhật
 const COMMON_ENGLISH: f32 = 13.0;
+/// Đuôi tệp và mã trùng phím với một chữ Việt mà từ điển Anh không có, hoặc ít gặp: 1.exe, 2.tif
+const CODE_ENDINGS: [&str; 4] = ["aif", "eof", "exe", "tif"];
 
 /// Vilex là kiểu mới. Telex và VNI là luật cũ, dùng để so
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -69,6 +73,15 @@ fn marks_code(engine: &Engine, sep: char, keys: &str) -> bool {
         '-' | '(' | '[' | '=' => engine.is_loan(keys),
         _ => false,
     }
+}
+
+/// Phím gồm đúng các chữ cái và dấu của chữ này, bằng Telex hoặc VNI, theo thứ tự nào cũng được.
+/// params ra phấm hay dirs ra dí là đoán xa, trong mã thì không nhận
+fn spells(keys: &str, text: &str) -> bool {
+    let set = |s: &str| s.chars().collect::<BTreeSet<char>>();
+    [false, true]
+        .iter()
+        .any(|vni| set(&to_keys(text, *vni)) == set(keys))
 }
 
 // ---- cho ô nhập
@@ -200,24 +213,50 @@ impl Typer {
     }
 
     /// Bắt đầu một từ, hoặc quay lại một từ tại con trỏ
-    fn open(&mut self) -> Word {
+    fn open(&mut self, engine: &Engine) -> Word {
         let (start, end) = self.word_at_cursor();
         let run = self.text[..start]
             .iter()
             .rev()
             .take_while(|c| !c.is_whitespace())
             .count();
-        let code = looks_like_code(&self.text[start - run..start]);
+        let from = start - run;
+        let run = &self.text[from..start];
+        let code = looks_like_code(run);
+        // chữ đã có dấu thì không phải mã, cứ gõ tiếp như một từ thường
+        let marked = !self.text[start..end].iter().all(char::is_ascii);
+        let dot = if code && self.kind == Kind::Vilex && self.method != Method::English {
+            after_dot(run)
+        } else {
+            AfterDot::No
+        };
         let before = start.checked_sub(1).map(|i| self.text[i]);
         if let Some(mut last) = self.last.take() {
             let touching = last.end() + 1 == start;
             if code && touching && last.text() != last.raw && before != Some('/') {
                 // "tôi@" hoá ra là địa chỉ: trả lại phím thô
-                let (raw, old) = (last.raw.clone(), last.out.len());
+                let (raw, text) = (last.raw.clone(), last.text());
+                let (after, inside) = (self.text.len() - start, self.pos - start);
                 self.put(&mut last, &raw);
-                self.pos = self.pos + last.out.len() - old;
-                let start = start + last.out.len() - old;
-                return Word::new(start, String::new(), String::new(), vec![], code);
+                self.show_before_dot(&mut last, true);
+                let start = self.text.len() - after;
+                self.pos = start + inside;
+                let mut word = Word::new(start, String::new(), String::new(), vec![], code);
+                if dot != AfterDot::No {
+                    // học.rồi: chữ trước có dấu, và không phải từ Anh trùng phím như os.path
+                    let english = engine.model.en.contains_key(raw.to_lowercase().as_str());
+                    word.after_dot = if !text.is_ascii() && !english {
+                        AfterDot::Likely
+                    } else {
+                        after_dot(&self.text[from..start])
+                    };
+                    word.before_dot = Some(BeforeDot {
+                        raw,
+                        text,
+                        shows_raw: true,
+                    });
+                }
+                return word;
             }
             if last.joined && touching && before == Some(' ') {
                 self.last = Some(last);
@@ -225,7 +264,7 @@ impl Typer {
                 self.ctx.clear();
             }
         }
-        let code = code || self.method == Method::English;
+        let code = (code && (dot == AfterDot::No || !marked)) || self.method == Method::English;
         let left = string(&self.text[start..self.pos]);
         let right = string(&self.text[self.pos..end]);
         let toned = !code && has_tone(&left);
@@ -236,11 +275,63 @@ impl Typer {
         };
         let mut word = Word::new(start, raw, rest, self.text[start..end].to_vec(), code);
         word.toned = toned;
+        if code {
+            word.after_dot = dot;
+        }
         word
     }
 
+    /// Từ trước dấu chấm theo từ sau: tooi.com thì về phím thô, học.rồi thì lấy lại chữ có dấu
+    fn show_before_dot(&mut self, word: &mut Word, code: bool) {
+        let Some(before) = word.before_dot.as_mut().filter(|b| b.shows_raw != code) else {
+            return;
+        };
+        let (old, new) = if code {
+            (&before.text, &before.raw)
+        } else {
+            (&before.raw, &before.text)
+        };
+        let end = word.start - 1;
+        let Some(start) = end.checked_sub(old.chars().count()) else {
+            return;
+        };
+        if start < self.sent || string(&self.text[start..end]) != *old {
+            return;
+        }
+        self.text.splice(start..end, new.chars());
+        word.start = start + new.chars().count() + 1;
+        before.shows_raw = code;
+    }
+
+    /// Phím sau dấu chấm có ra trọn một chữ Việt không. Còn lẫn được với từ Anh, tên miền hay mã
+    /// thì coi là mã
+    fn is_vietnamese_after_dot(&self, engine: &Engine, word: &Word) -> bool {
+        let keys = word.keys();
+        let low = keys.to_lowercase();
+        let low = low.trim_matches('\'');
+        let done = Self::decode(engine, self.english, &self.context(), &[(&keys, "")]).pop();
+        let Some(token) = done.filter(|t| t.lang == Lang::Vi) else {
+            return false;
+        };
+        let text = token.text.to_lowercase();
+        let text = text.trim_matches('\'');
+        if CODE_ENDINGS.contains(&low) || low.len() < 3 || !spells(low, text) {
+            return false;
+        }
+        let english = engine.model.en.get(low);
+        let likely = word.after_dot == AfterDot::Likely;
+        let standard = parse(text).is_some_and(|(base, tone)| engine.rules.level(&base, tone) == 2);
+        match (token.marks.typed(), likely) {
+            (0, _) | (1, false) => false,
+            (1, true) => standard && english.is_none(),
+            (_, false) => standard && token.marks.is_full() && english.is_none(),
+            // hoof cũng là từ Anh, nhưng TP.Hoof thì phải là Hồ
+            (_, true) => english.is_none_or(|cost| *cost >= COMMON_ENGLISH),
+        }
+    }
+
     /// Từ đang gõ nếu con trỏ vẫn ở trong nó, không thì mở từ mới
-    fn current_or_open(&mut self) -> Word {
+    fn current_or_open(&mut self, engine: &Engine) -> Word {
         let pos = self.pos;
         let fits = |w: &Word| {
             if w.rest.is_empty() {
@@ -253,24 +344,31 @@ impl Typer {
             Some(word) => word,
             None => {
                 self.save();
-                self.open()
+                self.open(engine)
             }
         }
     }
 
     fn letter(&mut self, engine: &Engine, key: char) {
         self.method = engine.method;
-        let mut word = self.current_or_open();
+        let mut word = self.current_or_open(engine);
         if word.locked {
             word.locked = false;
+            let after_dot = std::mem::replace(&mut word.after_dot, AfterDot::No);
             if word.text() == word.keys() {
                 word.code = true;
             } else {
+                word.code &= after_dot == AfterDot::No;
                 word.raw = self.keys_of(&word.text());
                 word.toned = has_tone(&word.text());
             }
         }
         word.push_key(key);
+        if word.after_dot != AfterDot::No {
+            word.code = !self.is_vietnamese_after_dot(engine, &word);
+            let code = word.code;
+            self.show_before_dot(&mut word, code);
+        }
         word.choices.clear();
         word.kept = false;
         let (show, guess) = self.preview(engine, &word);
@@ -347,6 +445,7 @@ impl Typer {
         } else if word.code || code_after {
             if code_after && !word.locked {
                 self.put(&mut word, &keys);
+                self.show_before_dot(&mut word, true);
             }
             word.lang = Lang::En;
             if let Some(previous) = previous {
@@ -462,6 +561,13 @@ impl Typer {
         self.remove_before_cursor();
         word.out.pop();
         let text = word.text();
+        if word.after_dot != AfterDot::No {
+            // chữ còn dấu thì từ đây là một từ thường, hết dấu thì xét lại từ đầu
+            word.code = text.is_ascii();
+            if !word.code {
+                word.after_dot = AfterDot::No;
+            }
+        }
         word.toned = !word.code && has_tone(&text);
         word.raw = if word.code {
             text.clone()
