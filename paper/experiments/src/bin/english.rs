@@ -46,14 +46,23 @@ fn main() {
         n += 1;
         w += (classic(x, false, false, &rules) != x) as usize;
     }
-    println!("telex, plain | words {n} | final {:.2}", 100.0 - 100.0 * w as f64 / n as f64);
-    let bare = "hom nay toi di hoc tieng viet voi ban be o truong roi ve nha an com cung gia dinh\n";
+    println!(
+        "telex, plain | words {n} | final {:.2}",
+        100.0 - 100.0 * w as f64 / n as f64
+    );
+    let bare =
+        "hom nay toi di hoc tieng viet voi ban be o truong roi ve nha an com cung gia dinh\n";
     for (name, kind, guess, before) in [
         ("telex, syllable check", Kind::Telex, false, ""),
         ("vni", Kind::Vni, false, ""),
         ("vilex, guess off", Kind::Vilex, false, ""),
         ("vilex, guess on", Kind::Vilex, true, ""),
-        ("vilex, guess on, after unmarked Vietnamese", Kind::Vilex, true, bare),
+        (
+            "vilex, guess on, after unmarked Vietnamese",
+            Kind::Vilex,
+            true,
+            bare,
+        ),
     ] {
         let rows: Vec<Row> = std::thread::scope(|s| {
             let hs: Vec<_> = ls
@@ -63,19 +72,25 @@ fn main() {
                     s.spawn(move || {
                         let mut e = Engine::new(Model::load(d).unwrap());
                         e.guess = guess;
-                        c.iter().map(|l| sentence(&mut e, kind, before, l)).collect::<Vec<_>>()
+                        c.iter()
+                            .map(|l| sentence(&mut e, kind, before, l))
+                            .collect::<Vec<_>>()
                     })
                 })
                 .collect();
             hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
         });
-        let t = rows.iter().fold([0; 5], |t, r| std::array::from_fn(|i| t[i] + r[i]));
+        let t = rows
+            .iter()
+            .fold([0; 5], |t, r| std::array::from_fn(|i| t[i] + r[i]));
         let mut g = 12345u64;
         let mut b: Vec<f64> = (0..2000)
             .map(|_| {
                 let (mut n, mut w) = (0, 0);
                 for _ in 0..rows.len() {
-                    g = g.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    g = g
+                        .wrapping_mul(6364136223846793005)
+                        .wrapping_add(1442695040888963407);
                     let r = rows[((g >> 33) as usize) % rows.len()];
                     n += r[0];
                     w += r[1];

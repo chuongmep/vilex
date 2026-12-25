@@ -12,7 +12,11 @@ fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("--phien-ban") => println!("vilex {}", env!("CARGO_PKG_VERSION")),
         // gõ thử không cần hệ điều hành: mỗi dòng nhập là một chuỗi phím
-        Some("--thu") => for l in std::io::stdin().lines().map_while(Result::ok) { println!("{}", app::try_keys(&l)); },
+        Some("--thu") => {
+            for l in std::io::stdin().lines().map_while(Result::ok) {
+                println!("{}", app::try_keys(&l));
+            }
+        }
         Some("--cai-dat") => ui::run(),
         arg => os::run(arg),
     }

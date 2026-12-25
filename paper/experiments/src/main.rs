@@ -53,7 +53,12 @@ fn live(e: &mut Engine, ls: &[Vec<String>], s: Style, o: Opt) -> Vec<Row> {
                 r[4] += 1;
                 r[5] += ok;
             }
-            if ok == 0 && t.alts.iter().find(|a| a.0 != t.text).map_or(false, |a| norm(&a.0) == g) {
+            if ok == 0
+                && t.alts
+                    .iter()
+                    .find(|a| a.0 != t.text)
+                    .map_or(false, |a| norm(&a.0) == g)
+            {
                 r[7] += 1;
             }
         }
@@ -68,7 +73,12 @@ fn classic_rows(ls: &[Vec<String>], vni: bool, chk: bool) -> Vec<Row> {
         .map(|l| {
             let mut r = [0; 8];
             for w in l {
-                let k = keys(w, if vni { Style::Vni } else { Style::Telex }, &rules, &mut rnd);
+                let k = keys(
+                    w,
+                    if vni { Style::Vni } else { Style::Telex },
+                    &rules,
+                    &mut rnd,
+                );
                 let ok = (norm(&classic(&k, vni, chk, &rules)) == norm(w)) as usize;
                 r[0] += 1;
                 r[1] += ok;
@@ -102,7 +112,9 @@ fn rep(name: &str, v: &[Row]) {
             let mut n = 0;
             let mut ok = 0;
             for _ in 0..v.len() {
-                rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                rng = rng
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
                 let i = ((rng >> 33) as usize) % v.len();
                 n += v[i][0];
                 ok += v[i][1];
@@ -163,7 +175,14 @@ fn main() {
     ] {
         rep(n, &classic_rows(&ls, v, c));
     }
-    let st = [Style::Telex, Style::Vni, Style::Tone, Style::ToneVni, Style::Bare, Style::Mixed];
+    let st = [
+        Style::Telex,
+        Style::Vni,
+        Style::Tone,
+        Style::ToneVni,
+        Style::Bare,
+        Style::Mixed,
+    ];
     let names = [
         "full",
         "no-trigram",
@@ -175,7 +194,9 @@ fn main() {
         "no-switchcost",
         "guess-off",
     ];
-    let jobs: Vec<(usize, usize)> = (0..names.len()).flat_map(|i| (0..st.len()).map(move |j| (i, j))).collect();
+    let jobs: Vec<(usize, usize)> = (0..names.len())
+        .flat_map(|i| (0..st.len()).map(move |j| (i, j)))
+        .collect();
     let nx = std::sync::atomic::AtomicUsize::new(0);
     let res = std::sync::Mutex::new(vec![]);
     std::thread::scope(|sc| {
@@ -194,7 +215,10 @@ fn main() {
                 let mut e = Engine::new(Model::load(&m).unwrap());
                 // omitted marks can only be restored with the option on; it is off by default since 0.1.0-alpha.3
                 e.guess = i != 8;
-                let mut o = Opt { win: 1, adapt: true };
+                let mut o = Opt {
+                    win: 1,
+                    adapt: true,
+                };
                 match i {
                     3 => o.adapt = false,
                     4 => o.win = 0,
@@ -232,12 +256,19 @@ fn main() {
         let mut g = 99u64;
         let l = r.len();
         let nt: f64 = r.iter().map(|x| x[0] as f64).sum();
-        let dd: f64 = 100.0 * r.iter().zip(f).map(|(a, b)| a[1] as f64 - b[1] as f64).sum::<f64>() / nt;
+        let dd: f64 = 100.0
+            * r.iter()
+                .zip(f)
+                .map(|(a, b)| a[1] as f64 - b[1] as f64)
+                .sum::<f64>()
+            / nt;
         let mut b: Vec<f64> = (0..4000)
             .map(|_| {
                 let (mut n, mut d) = (0i64, 0i64);
                 for _ in 0..l {
-                    g = g.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    g = g
+                        .wrapping_mul(6364136223846793005)
+                        .wrapping_add(1442695040888963407);
                     let q = ((g >> 33) as usize) % l;
                     n += r[q][0] as i64;
                     d += r[q][1] as i64 - f[q][1] as i64;
@@ -246,7 +277,10 @@ fn main() {
             })
             .collect();
         b.sort_by(|a, b| a.total_cmp(b));
-        println!("D {} {:?} {:+.2} [{:+.2},{:+.2}]", names[i], st[j], dd, b[100], b[3899]);
+        println!(
+            "D {} {:?} {:+.2} [{:+.2},{:+.2}]",
+            names[i], st[j], dd, b[100], b[3899]
+        );
     }
     // latency: each keystroke decodes previous + current word
     let t0 = Instant::now();
@@ -257,12 +291,19 @@ fn main() {
     let mut rnd = 7;
     let mut ts: Vec<f64> = vec![];
     for l in ls.iter().take(300) {
-        let ks: Vec<String> = l.iter().map(|w| keys(w, Style::Telex, &rules, &mut rnd)).collect();
+        let ks: Vec<String> = l
+            .iter()
+            .map(|w| keys(w, Style::Telex, &rules, &mut rnd))
+            .collect();
         for i in 0..ks.len() {
             let c: Vec<char> = ks[i].chars().collect();
             for j in 1..=c.len() {
                 let cur: String = c[..j].iter().collect();
-                let v: Vec<&str> = if i > 0 { vec![&ks[i - 1], &cur] } else { vec![&cur] };
+                let v: Vec<&str> = if i > 0 {
+                    vec![&ks[i - 1], &cur]
+                } else {
+                    vec![&cur]
+                };
                 let t = Instant::now();
                 std::hint::black_box(e.decode(&v, &[], Ctx::default()));
                 ts.push(t.elapsed().as_secs_f64() * 1e6);
