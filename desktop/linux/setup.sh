@@ -53,6 +53,9 @@ gnome() {
 if [ "$1" = "--go" ]; then
   as_root --quyen-go
   gnome bot || true
+  # xoá dấu đã thêm bộ gõ (register.rs), để cài lại thì Vilex được thêm lại. Đường dẫn giống config_dir trong config.rs
+  config=${XDG_CONFIG_HOME:-${HOME:+$HOME/.config}}
+  [ -z "$config" ] || rm -f "$config/vilex/da-them-bo-go" || true
   ibus restart 2>/dev/null || true
   echo "Đã gỡ Vilex."
   exit 0
