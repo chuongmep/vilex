@@ -276,3 +276,26 @@ fn max_or_ma() {
         ("max-width ", "max-width "), ("max(a, b) ", "max(a, b) "), ("Math.max(a) ", "Math.max(a) "), ("ma4 ", "mã "), ("tooi xem hamf(x) ", "tôi xem hàm(x) "),
     ] { assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "gõ {keys:?}"); }
 }
+
+/// Từ Anh trùng phím với một chữ Việt chỉ đi với vài từ quen (docs và dóc, best và bét): đứng cạnh từ lạ thì giữ từ Anh,
+/// đứng cạnh từ quen thì phải ra chữ Việt. Từ đầu câu được sửa lại khi gõ xong từ sau
+#[test]
+fn english_words_inside_vietnamese() {
+    const ENGLISH: [&str; 13] = ["air", "best", "bots", "docs", "last", "low", "ops", "own", "row", "see", "trust", "cars", "parts"];
+    let mut e = plain(); let mut wrong = vec![]; let mut check = |keys: &str, want: &str| { let got = simulate(&mut e, Kind::Vilex, keys); if got != want { wrong.push(format!("gõ {keys:?} ra {got:?}, cần {want:?}")); } };
+    for w in ENGLISH { for (keys, want) in [("mowr {} nhes ", "mở {} nhé "), ("guiwr minhf {} nhes ", "gửi mình {} nhé "), ("minhf ddang dungf {} nhes ", "mình đang dùng {} nhé "), ("em chuwa hieeru {} ", "em chưa hiểu {} "), ("{} nayf hay ddaays ", "{} này hay đấy ")] {
+        // ải này, lơ này đầu câu vẫn có thể là chữ Việt
+        if keys.starts_with('{') && matches!(w, "air" | "low" | "last") { continue; }
+        check(&keys.replace("{}", w), &want.replace("{}", w));
+    } }
+    for (keys, want) in [
+        ("cams own banj ", "cám ơn bạn "), ("camr own ", "cảm ơn "), ("bieets own thaayf ", "biết ơn thầy "), ("own cha nghiax mej ", "ơn cha nghĩa mẹ "), ("laamf own ", "lầm own "), ("lamf own ddi ", "làm ơn đi "),
+        ("last nuwax ", "lát nữa "), ("chowf em mootj last ", "chờ em một lát "), ("maays last banhs ", "mấy lát bánh "), ("last sau ", "lát sau "),
+        ("nos nois docs ddaays ", "nó nói dóc đấy "), ("say best nhef ", "say bét nhè "), ("nats best ", "nát bét "), ("ddoonf bots ", "đồn bót "),
+        ("bacs six ", "bác sĩ "), ("ca six trer ", "ca sĩ trẻ "), ("six soos lowps ", "sĩ số lớp "), ("nuwowcs mix ", "nước mĩ "),
+        ("trust giaanj ", "trút giận "), ("muwa nhuw trust nuwowcs ", "mưa như trút nước "), ("ddi low ngow ", "đi lơ ngơ "), ("cuwar air ", "cửa ải "), ("xe row mooocs ", "xe rơ moóc "), ("sum see ", "sum sê "),
+        // chữ Việt đứng một mình được thì không đổi: gõ như cũ
+        ("ddoor cats ", "đổ cát "), ("mootj too phowr ", "một tô phở "), ("car nhaf ", "cả nhà "), ("mua cas ", "mua cá "), ("baams nuts nayf ", "bấm nút này "), ("anh hair ", "anh hải "), ("teen em ", "tên em "),
+    ] { check(keys, want); }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
