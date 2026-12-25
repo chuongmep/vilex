@@ -42,8 +42,8 @@ Rust dùng rustfmt với cấu hình ở rustfmt.toml. JavaScript, HTML, CSS và
 (cd core && cargo fmt)
 (cd desktop && cargo fmt)
 (cd paper/experiments && cargo fmt)
-npm install                # lần đầu, để có Prettier và jsdom
-npm run format
+bun install                # lần đầu, để có Prettier và jsdom. Cài Bun: https://bun.sh
+bun run format
 ```
 
 ## Tự build bản máy tính
@@ -70,7 +70,7 @@ python3 -m http.server 8000 --directory page
 Đưa trang gõ thử lên Cloudflare, cấu hình ở wrangler.jsonc:
 
 ```
-npx wrangler deploy
+bunx wrangler deploy
 ```
 
 Lệnh build wasm và cập nhật trang web nằm ở [docs/mo-hinh.md](mo-hinh.md#vilex_corewasm).
@@ -81,12 +81,12 @@ Lệnh build wasm và cập nhật trang web nằm ở [docs/mo-hinh.md](mo-hinh
 (cd core && cargo test)
 (cd desktop && cargo test)
 echo 'hoom nay trowif muwa ' | desktop/target/release/vilex --thu
-npm install                     # lần đầu, để có jsdom
-node tests/web-bridge.mjs       # cầu nối giữa trang web và lõi
-node tests/web-page.mjs         # chạy cả trang gõ thử trong jsdom
-node tests/ui-layout.mjs        # bố cục cửa sổ cài đặt, cần Edge hoặc Chrome
-npm test                        # cả ba bài trên
-GO_TEST=/duong/dan/van-ban-do/ node tests/typing.mjs
+bun install                     # lần đầu, để có jsdom
+bun tests/web-bridge.mjs       # cầu nối giữa trang web và lõi
+bun tests/web-page.mjs         # chạy cả trang gõ thử trong jsdom
+bun tests/ui-layout.mjs        # bố cục cửa sổ cài đặt, cần Edge hoặc Chrome
+bun run test                    # cả ba bài trên
+GO_TEST=/duong/dan/van-ban-do/ bun tests/typing.mjs
 ```
 
 tests/ui-layout.mjs mở Edge hoặc Chrome không giao diện, dựng ui/settings.html với dữ liệu giả ở hai cỡ cố định 300x430 và 480x500, qua hai thứ tiếng, ba hệ máy, bốn kiểu gõ, mọi bước cập nhật, danh sách từ trống, ngắn và dài. Mỗi trạng thái chạy hai lần, lần sau giãn chữ thêm 4% vì font trên máy thật có thể dựng rộng hơn. Bài báo lỗi khi chữ đè nhau, chữ tràn khỏi khung, có phần nằm ngoài cửa sổ, phải cuộn mới thấy hết, ô thiếu chữ, hoặc nút nhỏ hơn 24x24. Hiện có 728 trạng thái, không lỗi nào. Thêm CHI_TIET=1 để in mọi trạng thái hỏng, BROWSER=... để chọn trình duyệt.

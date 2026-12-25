@@ -1,5 +1,5 @@
 // Luật Telex cũ đổi bao nhiêu từ tiếng Anh: Telex thuần, rồi Telex có kiểm tra âm tiết.
-// Chạy: GO_TEST=/duong/dan/van-ban-do/ node tests/classic-rules.mjs
+// Chạy: GO_TEST=/duong/dan/van-ban-do/ bun tests/classic-rules.mjs
 import { loadCore, percent, readHeldOut } from './helpers/core.mjs';
 
 const RULES = [

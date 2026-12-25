@@ -1,5 +1,5 @@
 // So số phím và chữ ra đúng của các phương án trên cùng văn bản. Gõ Tâm và Gõ Kết dùng lõi cũ trong nhat-loi-cu.wasm.
-// Chạy: node tests/other-methods.mjs tep-van-ban.txt ...
+// Chạy: bun tests/other-methods.mjs tep-van-ban.txt ...
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadWasm, percent, root } from './helpers/core.mjs';

@@ -1,6 +1,6 @@
 // 6.000 ca cho cầu nối trang web (page/js/core.js) với lõi wasm: chữ ngoài tiếng Việt như emoji, chữ Hán, ký tự ngoài BMP
 // đứng trước, sau hoặc giữa các từ. Trình duyệt đếm vị trí theo UTF-16, lõi Rust đếm theo ký tự, nên dễ lệch.
-// Đáp án là chính chữ tiếng Việt lấy từ core/tests/thuan.txt. Chạy: node tests/web-bridge.mjs
+// Đáp án là chính chữ tiếng Việt lấy từ core/tests/thuan.txt. Chạy: bun tests/web-bridge.mjs
 import fs from 'node:fs';
 import { loadCore, root, typeKeys } from './helpers/core.mjs';
 

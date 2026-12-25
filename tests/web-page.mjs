@@ -1,5 +1,5 @@
 // Chạy trang gõ thử trong jsdom: nạp, gõ, đổi, xoá, bàn phím trên trang, tiếng Nhật, tự đo, đổi thứ tiếng.
-// Chạy: npm install, rồi node tests/web-page.mjs. Thêm COARSE=1 để giả làm điện thoại.
+// Chạy: bun install, rồi bun tests/web-page.mjs. Thêm COARSE=1 để giả làm điện thoại.
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { openPage } from './helpers/page.mjs';

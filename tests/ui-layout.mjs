@@ -7,7 +7,7 @@
 //   cuộn  cỡ mở rộng phải cuộn mới thấy hết phần Cách gõ, cỡ thu nhỏ phải cuộn mới thấy hết
 //   trống ô có data-text mà không có chữ
 //   nhỏ   nút nhỏ hơn 24x24 điểm ảnh (WCAG 2.5.8)
-// Chạy: node tests/ui-layout.mjs        Trình duyệt khác: BROWSER=/duong/dan/chrome node tests/ui-layout.mjs
+// Chạy: bun tests/ui-layout.mjs        Trình duyệt khác: BROWSER=/duong/dan/chrome bun tests/ui-layout.mjs
 // Thêm CHI_TIET=1 để in mọi trạng thái hỏng của từng lỗi.
 import fs from 'node:fs';
 import { evaluateInBrowser } from './helpers/browser.mjs';

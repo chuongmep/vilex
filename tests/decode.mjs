@@ -1,5 +1,5 @@
 // Xem lõi đoán từng từ của một câu, từ sau được phép sửa lùi một từ trước. Dùng khi chỉnh mô hình, không báo lỗi.
-// Chạy: node tests/decode.mjs "hom nay troi mua"      không ghi câu nào thì chạy các câu mẫu
+// Chạy: bun tests/decode.mjs "hom nay troi mua"      không ghi câu nào thì chạy các câu mẫu
 // Thêm T="ngữ_cảnh|từ|từ" để in nguyên trả lời của lõi. MODEL trỏ tới một mô hình khác.
 import { loadCore } from './helpers/core.mjs';
 

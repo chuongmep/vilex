@@ -1,6 +1,6 @@
 // Các ca cố ý làm khó: tên riêng, mã, từ Anh trùng chữ Việt, tiếng lóng, vần hiếm, bỏ dấu muộn.
 // Lần chạy đầu đúng 64 trên 81: 7 ca do viết sai mong muốn (đã sửa ở đây), 4 lỗi thật đã sửa trong lõi, còn lại để nguyên.
-// Chạy: node tests/hard-cases.mjs. Bài này chỉ in kết quả để xem, không báo lỗi.
+// Chạy: bun tests/hard-cases.mjs. Bài này chỉ in kết quả để xem, không báo lỗi.
 import { loadCore, typeKeys } from './helpers/core.mjs';
 
 // mỗi ca là [phím gõ, chữ mong muốn]. Chỉ ghi một chuỗi khi phím nào ra đúng chữ đó

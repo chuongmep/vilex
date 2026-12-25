@@ -1,5 +1,5 @@
 // Gõ thử qua cầu nối của trang web: gõ câu, xoá lùi, chạm Shift, dời con trỏ, luật cũ, và gõ trên văn bản giữ riêng.
-// Chạy: GO_TEST=/duong/dan/van-ban-do/ node tests/typing.mjs        N=150 là số câu lấy ở mỗi tệp
+// Chạy: GO_TEST=/duong/dan/van-ban-do/ bun tests/typing.mjs        N=150 là số câu lấy ở mỗi tệp
 import assert from 'node:assert/strict';
 import { Typer } from '../page/js/core.js';
 import { loadCore, percent, readHeldOut, typeKeys } from './helpers/core.mjs';

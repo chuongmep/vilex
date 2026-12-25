@@ -1,5 +1,5 @@
 // Gõ tiếng Nhật xen tiếng Việt, và xem bật tiếng Nhật có làm hỏng chữ Việt hay chữ Anh không.
-// Chạy: GO_TEST=/duong/dan/van-ban-do/ node tests/japanese.mjs
+// Chạy: GO_TEST=/duong/dan/van-ban-do/ bun tests/japanese.mjs
 import fs from 'node:fs';
 import { createJapanese } from '../page/js/japanese.js';
 import { loadCore, loadWasm, readHeldOut, root, typeKeys } from './helpers/core.mjs';
