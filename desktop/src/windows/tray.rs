@@ -82,6 +82,8 @@ unsafe extern "system" fn on_message(hwnd: Ptr, msg: u32, wparam: usize, lparam:
         // Ctrl+Shift turns on or off, a tap on Shift changes the word
         WM_TAP if wparam == 1 => choose(Item::On),
         WM_TAP => {
+            // a window may have come up by itself after the last key
+            keyboard::follow_front_window();
             if let Some(edit) = with(App::switch) {
                 keyboard::send(&edit, None);
             }

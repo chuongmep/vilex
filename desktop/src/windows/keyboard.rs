@@ -142,11 +142,7 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
         return false;
     }
 
-    let front = GetForegroundWindow();
-    if FRONT.replace(front) != front {
-        with(|a| a.typer.forget());
-        BROWSER.set(is_browser(&program_of_window(front)));
-    }
+    let front = follow_front_window();
     let shortcut = [VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
         .into_iter()
         .any(|vk| is_held(vk));
@@ -162,6 +158,17 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
     };
     send(&edit, resend.then_some((vk, event.scan as u16)));
     true
+}
+
+/// The window in use. If it is not the one of the last key, the word being typed stays behind there:
+/// changing it now would delete text in the new window
+pub unsafe fn follow_front_window() -> Ptr {
+    let front = GetForegroundWindow();
+    if FRONT.replace(front) != front {
+        with(|a| a.typer.forget());
+        BROWSER.set(is_browser(&program_of_window(front)));
+    }
+    front
 }
 
 unsafe fn is_held(vk: u16) -> bool {
