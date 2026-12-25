@@ -122,8 +122,8 @@ fn only_typed_marks_by_default() {
     }
 }
 
-/// Mix: when marks are typed as letters, a4, co2, top1 are real digits. When marks are typed as digits, or the
-/// style is not known yet, digits are still marks
+/// Mix: when marks are typed as letters, a4, co2, top1 are real digits. When marks are typed as digits, they are
+/// still marks. When the style is not known yet, only common codes are real digits
 #[test]
 fn real_numbers_after_letters() {
     for (keys, want) in [
@@ -149,7 +149,17 @@ fn real_numbers_after_letters() {
         ("the61 a2 box a2 ", "thế à box à "),
         ("con co2 ", "con cò "),
         ("a2 ", "à "),
-        ("co2 ", "cò "),
+        // but a code that is almost never meant as a word stays, unless the word before it usually goes with it
+        ("a4 ", "a4 "),
+        ("co2 ", "co2 "),
+        ("so2 ", "so2 "),
+        ("o1 e1 ", "o1 e1 "),
+        ("mua i5 ", "mua i5 "),
+        ("mua top1 ", "mua top1 "),
+        ("giam co2 ", "giam co2 "),
+        ("con so2 ", "con sò "),
+        ("d9e61n o1 ", "đến ó "),
+        ("ngu7o7i2 co2 ", "người cò "),
         ("push le6n server ", "push lên server "),
         ("server giup1 team ", "server giúp team "),
         ("server nay2 team ", "server này team "),

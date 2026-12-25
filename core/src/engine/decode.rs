@@ -2,7 +2,7 @@
 //! before it, the typing habit and the chance that this is English.
 use super::{
     keys::split_quotes,
-    lexicon::{find_hint, listed, Hint},
+    lexicon::{find_hint, listed, Hint, CODES, LONE_CODES},
     next_english_run,
     params::*,
     Candidate, Context, Engine, Evidence, Lang, Method, Token, STYLES,
@@ -114,7 +114,7 @@ impl Engine {
                 self.candidates(word, lock, first)
             })
             .collect();
-        self.keep_real_numbers(words, &mut candidates);
+        self.keep_real_numbers(words, before, &mut candidates);
         let hints: Vec<Vec<f32>> = (0..words.len())
             .map(|i| self.hint_scores(words, &candidates, i, before))
             .collect();
@@ -177,8 +177,14 @@ impl Engine {
     }
 
     /// When someone types marks as letters and writes a4, co2, top1, the digit is a real digit, not a tone.
-    /// Mix only. hoc5 is still học, because some people type vowel marks as letters and tones as digits
-    fn keep_real_numbers(&self, words: &[&str], candidates: &mut [Vec<Candidate>]) {
+    /// Mix only. hoc5 is still học, because some people type vowel marks as letters and tones as digits.
+    /// Before any marked word shows the style, only the codes in LONE_CODES are real digits
+    fn keep_real_numbers(
+        &self,
+        words: &[&str],
+        before: Context,
+        candidates: &mut [Vec<Candidate>],
+    ) {
         if self.method != Method::Mix {
             return;
         }
@@ -186,13 +192,25 @@ impl Engine {
         // positive: usually types marks as letters, negative: usually as digits
         let habit = h[2].min(h[3]) - h[0].min(h[1]);
         let mut by_letters = habit > SURE_CHANNEL;
+        let mut by_digits = habit < -SURE_CHANNEL;
+        let mut previous = vec![before.last];
         for (i, word) in words.iter().enumerate() {
-            if by_letters && self.is_numbered(word) {
+            let numbered = self.is_numbered(word);
+            let lone = !by_digits && listed(LONE_CODES, word);
+            if numbered && (by_letters || lone) {
                 for c in candidates[i].iter_mut().filter(|c| c.marks.digits > 0) {
-                    c.cost += REAL_NUMBER;
+                    // con co2 is still con cò while the style is unknown
+                    let usual_pair = previous
+                        .iter()
+                        .any(|p| *p != SENTENCE_START && self.model.linked(*p, c.id));
+                    if by_letters || !usual_pair {
+                        c.cost += REAL_NUMBER;
+                    }
                 }
             }
             by_letters |= habit > -SURE_CHANNEL && self.marked_by_letters(word, &candidates[i]);
+            by_digits |= !numbered && self.marked_by_digits(word, &candidates[i]);
+            previous = candidates[i].iter().map(|c| c.id).collect();
         }
     }
 
@@ -207,7 +225,7 @@ impl Engine {
         !digits.is_empty()
             && ((letters.len() == 1 && !hat_and_tone)
                 || self.is_loan(letters)
-                || listed(super::lexicon::CODES, &low))
+                || listed(CODES, &low))
             && !self.fixed.iter().any(|f| f.0 == low)
     }
 
@@ -223,6 +241,14 @@ impl Engine {
         !self.is_loan(word)
             && !self.is_english(word, COMMON_ENGLISH)
             && candidates.iter().any(marked)
+    }
+
+    /// The keys give a whole Vietnamese word with marks typed as digits
+    fn marked_by_digits(&self, word: &str, candidates: &[Candidate]) -> bool {
+        let marked = |c: &Candidate| {
+            c.is_known_syllable() && c.cost < 1.0 && c.marks.digits > 0 && c.marks.is_full()
+        };
+        !self.is_loan(word) && candidates.iter().any(marked)
     }
 
     /// Locked text that is not among the readings

@@ -165,6 +165,9 @@ const HINTS: &[Hint] = &[
 
 /// Formulas and codes often written in capitals that match the VNI keys of a word
 pub(super) const CODES: &str = " co2 so2 no2 ";
+/// Codes that are almost never meant as a word, so they stay even before the typing style is known. Not a1, a2, a3, a5:
+/// á, à, ả and ạ are words people type
+pub(super) const LONE_CODES: &str = " a4 e1 i3 i5 o1 co2 so2 no2 top1 top5 ";
 /// Business terms read with English letters and a digit in the middle. o2o is not ồ
 pub(super) const DIGIT_TERMS: &str = " b2b b2c c2c o2o p2p ";
 /// Capital codes with one letter are still read as VNI: O73 is Ở, U73 is Ử
