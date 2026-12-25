@@ -47,17 +47,17 @@ Tỷ lệ từ ra đúng trước khi chạm Shift, đo bằng máy, chưa có n
 | Tiếng Anh trên web, 171.530 từ | 87,56% | 100% | 99,95% |
 | Tin nhắn tiếng Việt, 13.035 từ | 99,82% | 99,99% | 99,82% với phím Telex, 99,88% với phím VNI |
 
-Mỗi lần sửa mã còn chạy hơn 200.000 ca tự sinh, từ một chữ tới cả đoạn văn. Cách đo và các ca còn sai nằm trong [bài nghiên cứu](paper/vilex.pdf).
+Mỗi lần sửa mã còn chạy gần 400.000 ca tự sinh, từ một chữ tới cả đoạn văn. Cách đo và các ca còn sai nằm trong [bài nghiên cứu](paper/vilex.pdf).
 
 ## Cài đặt
 
-Tải tệp cho máy bạn ở [trang phát hành](https://github.com/chuongmep/vilex/releases/latest), không cần gõ lệnh:
+Tải tệp cho máy bạn ở [trang phát hành](https://github.com/chuongmep/vilex/releases/latest), hoặc bấm Tải về trên [trang gõ thử](https://vilex.chuongpqvn.workers.dev/#ban-cai), không cần gõ lệnh:
 
 | Hệ máy | Tệp | Cài |
 | --- | --- | --- |
-| macOS 11 trở lên | vilex-macos.dmg | Mở tệp, kéo Vilex vào Applications, rồi mở Vilex |
+| macOS 11 trở lên, máy chip Apple M1 trở lên | vilex-macos.dmg | Mở tệp, kéo Vilex vào Applications, rồi mở Vilex |
 | Ubuntu, Debian, Mint | vilex-linux-x64.deb | Bấm đúp tệp, bấm Cài đặt, rồi mở Vilex từ danh sách ứng dụng |
-| Windows 10 trở lên | vilex-windows-x64.exe | Chạy tệp |
+| Windows 10 trở lên | vilex-windows-x64.exe | Chạy tệp. Nếu Windows báo đã bảo vệ máy, bấm Thông tin thêm rồi Vẫn chạy |
 
 Hoặc cài bằng một dòng lệnh. macOS và Linux:
 
@@ -75,8 +75,8 @@ Khi có bản mới, bấm Cập nhật trong cửa sổ Vilex, hoặc chạy l�
 
 | Hệ máy | Làm một lần sau khi cài | Gỡ |
 | --- | --- | --- |
-| Windows | Không có | Thoát Vilex, xoá hai thư mục %LOCALAPPDATA%\Programs\Vilex và %LOCALAPPDATA%\Vilex |
-| macOS 11 trở lên | Bật Vilex trong mục Trợ năng. Bản chưa được Apple công chứng thì lần mở đầu macOS sẽ chặn: vào Cài đặt hệ thống, Quyền riêng tư và bảo mật, bấm Vẫn mở | Thoát Vilex, xoá Vilex.app |
+| Windows | Không có | Tắt Mở cùng máy, thoát Vilex, xoá tệp vilex.exe (cài bằng lệnh hay nút Cập nhật thì nằm ở %LOCALAPPDATA%\Programs\Vilex, kèm lối tắt Vilex trong Start), rồi xoá %APPDATA%\vilex và %LOCALAPPDATA%\Vilex |
+| macOS 11 trở lên, chip Apple M1 trở lên | Bật Vilex trong mục Trợ năng. Bản chưa được Apple công chứng thì lần mở đầu macOS sẽ chặn: vào Cài đặt hệ thống, Quyền riêng tư và bảo mật, bấm Vẫn mở | Thoát Vilex, xoá Vilex.app và ~/Library/Application Support/vilex |
 | Linux có IBus | GNOME: Vilex tự thêm vào danh sách bàn phím lần đầu mở, nhấn Super+Space để chọn. Máy khác: thêm Tiếng Việt (Vilex) trong cài đặt bàn phím | Gỡ gói vilex trong trình quản lý ứng dụng, hoặc chạy setup.sh --go nếu cài bằng lệnh |
 
 ## Dùng
@@ -91,7 +91,7 @@ Khi có bản mới, bấm Cập nhật trong cửa sổ Vilex, hoặc chạy l�
 
 ## Lưu ý
 
-Đây là bản thử. Bản macOS chưa chạy trên máy Mac thật, bản Windows mới thử trên Wine. Trên Windows, hãy tắt Vilex khi gõ mật khẩu. Xem [giới hạn đầy đủ](docs/phat-trien.md#giới-hạn-đầy-đủ).
+Đây là bản thử. Bản macOS chưa chạy trên máy Mac thật. Bản Windows được thử trên Wine và một máy Windows 11 thật, bản Linux với IBus trên X11. Trên Windows, hãy tắt Vilex khi gõ mật khẩu. Xem [giới hạn đầy đủ](docs/phat-trien.md#giới-hạn-đầy-đủ).
 
 ## Tài liệu
 

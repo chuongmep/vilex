@@ -35,8 +35,16 @@ fn lg(l: Lang) -> u8 { match l { Lang::Neutral => 0, Lang::Vi => 1, Lang::En => 
 
 // ---- lớp gõ cho trang web. Mỗi ô nhập một số hiệu, vị trí tính theo UTF-16 như trình duyệt
 static mut TYPERS: Vec<Typer> = Vec::new();
+/// số hiệu đã trả lại, dùng lại cho ô nhập sau
+static mut FREE: Vec<usize> = Vec::new();
 /// kind: 0 Vilex, 1 Telex cũ, 2 VNI cũ
-#[no_mangle] #[allow(static_mut_refs)] pub unsafe extern "C" fn gt_typer(kind: u32) -> usize { TYPERS.push(Typer::new(match kind { 1 => Kind::Telex, 2 => Kind::Vni, _ => Kind::Vilex })); TYPERS.len() - 1 }
+#[no_mangle] #[allow(static_mut_refs)] pub unsafe extern "C" fn gt_typer(kind: u32) -> usize {
+    let t = Typer::new(match kind { 1 => Kind::Telex, 2 => Kind::Vni, _ => Kind::Vilex });
+    if let Some(i) = FREE.pop() { TYPERS[i] = t; return i; }
+    TYPERS.push(t); TYPERS.len() - 1
+}
+/// Ô nhập không dùng nữa: trả lại bộ nhớ, kể cả các bản hoàn tác
+#[no_mangle] #[allow(static_mut_refs)] pub unsafe extern "C" fn gt_drop(id: usize) { if id < TYPERS.len() && !FREE.contains(&id) { TYPERS[id] = Typer::default(); FREE.push(id); } }
 fn u16s(v: &[char]) -> usize { v.iter().map(|c| c.len_utf16()).sum() }
 fn word(t: &Typer, w: &Word) -> String { format!("{{\"a\":{},\"out\":{},\"raw\":{},\"r\":{},\"se\":{},\"noi\":{}}}", u16s(&t.text[..w.start.min(t.text.len())]), esc(&w.text()), esc(&w.raw), esc(&w.rest), esc(&w.guess), w.joined) }
 fn state(t: &Typer) -> String {

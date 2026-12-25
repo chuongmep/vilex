@@ -88,6 +88,7 @@ fn browse(url: &str, (w, h): (u32, u32)) -> bool {
 
 impl Server {
     fn serve(&self, mut c: TcpStream) {
+        if !same_user(&c) { return; }
         let _ = c.set_read_timeout(Some(Duration::from_secs(5)));
         let Some((head, body)) = read(&mut c) else { return };
         let (code, kind, out) = self.answer(&head, &body);
@@ -119,6 +120,28 @@ impl Server {
     }
     fn stay(&self, d: Duration) { *self.end.lock().unwrap() = Instant::now() + d; }
 }
+
+/// Linux: cổng ở 127.0.0.1 dùng chung cho mọi người dùng trên máy, và ai cũng đọc được dòng lệnh của trình duyệt,
+/// trong đó có khoá mở trang. Nên chỉ nhận kết nối do chính người dùng đang chạy Vilex mở ra.
+/// Hệ điều hành ghi người mở mỗi kết nối trong /proc/net/tcp: tìm đầu kết nối của trình duyệt, đi từ cổng của nó tới cổng của Vilex
+#[cfg(target_os = "linux")]
+fn same_user(c: &TcpStream) -> bool {
+    extern "C" { fn getuid() -> u32; }
+    let (Ok(from), Ok(to)) = (c.peer_addr(), c.local_addr()) else { return false };
+    let (from, to) = (format!(":{:04X}", from.port()), format!(":{:04X}", to.port()));
+    let me = unsafe { getuid() };
+    for table in ["/proc/net/tcp", "/proc/net/tcp6"] {
+        let Ok(t) = std::fs::read_to_string(table) else { continue };
+        // cột 1: địa chỉ của kết nối này, cột 2: đầu bên kia, cột 7: người mở
+        for row in t.lines().skip(1).map(|l| l.split_whitespace().collect::<Vec<_>>()).filter(|r| r.len() > 7) {
+            if row[1].ends_with(&from) && row[2].ends_with(&to) { return row[7].parse() == Ok(me); }
+        }
+    }
+    false // không biết ai mở thì không nhận
+}
+/// Windows và macOS mở cửa sổ qua WebView2 hay WKWebView, khoá không nằm trong dòng lệnh, và người dùng khác không đọc được dòng lệnh của mình
+#[cfg(not(target_os = "linux"))]
+fn same_user(_: &TcpStream) -> bool { true }
 
 /// Mở liên kết bằng ứng dụng mặc định của máy
 fn open_link(url: &str) {
@@ -191,6 +214,12 @@ mod tests {
         let post = |b: &str| s.answer("POST /lenh HTTP/1.1\r\nhost: 127.0.0.1:5", b).0;
         assert_eq!(post("sai\ndong"), "403 Forbidden"); assert_eq!(post("khoa\ndong"), "200 OK");
         assert_ne!(secret(), secret()); assert_eq!(secret().len(), 32);
+    }
+    #[test]
+    fn own_connections_are_accepted() {
+        let l = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let _c = TcpStream::connect(l.local_addr().unwrap()).unwrap();
+        assert!(same_user(&l.accept().unwrap().0));
     }
     #[test]
     fn reads_split_requests() {

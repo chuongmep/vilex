@@ -9,7 +9,8 @@ die() { echo "$1" >&2; exit 1; }
 # cả script nằm trong một hàm, để tải dở giữa chừng thì không có gì chạy
 main() {
   case "$(uname -s)-$(uname -m)" in
-    Darwin-*) file=vilex-macos.tar.gz ;;
+    # hỏi thẳng chip, vì Terminal chạy qua Rosetta thì uname -m vẫn báo x86_64
+    Darwin-*) [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] || die "Vilex chỉ chạy trên máy Mac chip Apple (M1 trở lên)."; file=vilex-macos.tar.gz ;;
     Linux-x86_64) file=vilex-linux-x64.tar.gz ;;
     *) die "Chưa có bản sẵn cho máy này. Hãy build từ mã nguồn: https://github.com/$repo" ;;
   esac

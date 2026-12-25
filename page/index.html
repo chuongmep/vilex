@@ -66,6 +66,8 @@ table{border-collapse:collapse;width:100%;margin-top:20px;font-size:15px}th{text
 #tin{width:100%;min-height:84px;font:500 20px/1.5 "Be Vietnam Pro",system-ui,sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--rim);border-radius:8px;padding:10px 12px;resize:none}
 #tin:focus{outline:3px solid var(--acc)}
 .res{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin-top:12px}.res div{background:var(--soft);border-radius:8px;padding:14px}.res strong{font-size:30px;font-weight:800;display:block;line-height:1.15}
+.links{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.links>a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid rgb(255 255 255/.55);border-radius:8px;color:#fff;font-weight:600;text-decoration:none}.links>a:hover{border-color:#fff}.links>a:focus-visible{outline-color:#fff}.links svg{width:18px;height:18px}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:18px}.dl a{display:grid;gap:2px;padding:14px 16px;border:1px solid var(--rim);border-radius:10px;background:var(--soft);color:var(--ink);text-decoration:none}.dl a:hover{border-color:var(--acc)}.dl b{font-size:18px}.dl span{color:var(--mut);font-size:14px}
 ul{margin:16px 0 0;padding-left:20px;max-width:46em}li{margin-bottom:8px}a{color:var(--acc)}
 select{font:500 16px/1.2 "Be Vietnam Pro",system-ui,sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--rim);background:var(--bg);color:var(--ink);padding:0 10px}
 @media(max-width:600px){.ex button{grid-template-columns:minmax(0,1fr);gap:2px}#mark,#ta{height:150px;padding:14px}.strip,.cmp{padding-inline:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rim)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut);font-weight:400;white-space:normal}.stack td.n{white-space:normal}.tally strong{font-size:28px}.tally button{font-size:13px;padding:10px}}
@@ -74,10 +76,10 @@ select{font:500 16px/1.2 "Be Vietnam Pro",system-ui,sans-serif;min-height:44px;b
 </head>
 <body>
 <header class="band hero">
-<div class="top"><h1>Vilex</h1><div id="lang" role="group" aria-label="Ngôn ngữ, Language">
+<div class="top"><h1>Vilex</h1><div class="links"><a href="#ban-cai">Tải về</a><a href="https://github.com/chuongmep/vilex"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>GitHub</a><div id="lang" role="group" aria-label="Ngôn ngữ, Language">
 <button data-l="vi" lang="vi" aria-pressed="true"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#da251d" d="M0 0h30v20H0z"/><path fill="#ff0" d="m15 4 1.35 4.15h4.36l-3.53 2.56 1.35 4.15L15 12.3l-3.53 2.56 1.35-4.15-3.53-2.56h4.36z"/></svg>Tiếng Việt</button>
 <button data-l="en" lang="en" aria-pressed="false"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#012169" d="M0 0h30v20H0z"/><path stroke="#fff" stroke-width="4" d="m0 0 30 20M30 0 0 20"/><path stroke="#c8102e" stroke-width="1.6" d="m0 0 30 20M30 0 0 20"/><path stroke="#fff" stroke-width="6.6" d="M15 0v20M0 10h30"/><path stroke="#c8102e" stroke-width="4" d="M15 0v20M0 10h30"/></svg>English</button>
-</div></div>
+</div></div></div>
 <p class="say">Gõ Telex, VNI hay trộn cả hai, xen tiếng Anh thoải mái. Máy hiểu sai từ nào, chạm Shift để đổi từ đó.</p>
 <div class="paper">
 <div style="position:relative"><div id="mark" aria-hidden="true"></div><textarea id="ta" aria-label="Khung gõ thử" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Đang nạp bộ gõ" readonly></textarea></div>
@@ -116,7 +118,7 @@ select{font:500 16px/1.2 "Be Vietnam Pro",system-ui,sans-serif;min-height:44px;b
 </section>
 
 <section class="band soft" id="van-de">
-<h2>30 vấn đề, 9 đã xong, 9 bớt được, 12 còn nguyên</h2>
+<h2>30 vấn đề, 9 đã xong, 12 bớt được, 9 còn nguyên</h2>
 <p>Bấm vào từng ô để lọc. Phần lớn chỗ còn nguyên nằm ở hệ điều hành và ứng dụng, kiểu gõ nào cũng không tự chữa được.</p>
 <div class="tally" id="tally"></div>
 <table class="stack" id="tb2"><thead><tr><th>Vấn đề</th><th>Tình trạng</th><th>Vilex làm gì, còn thiếu gì</th></tr></thead><tbody></tbody></table>
@@ -135,7 +137,15 @@ select{font:500 16px/1.2 "Be Vietnam Pro",system-ui,sans-serif;min-height:44px;b
 </section>
 
 <section class="band" id="ban-cai">
-<h2>Đã có bản đầu cho máy tính, còn những việc này</h2>
+<h2>Tải Vilex cho máy tính</h2>
+<p>Miễn phí, mã nguồn mở. Tải tệp cho máy bạn rồi mở là cài, không cần gõ lệnh. Vilex chạy trên máy bạn và không gửi chữ đi đâu.</p>
+<div class="dl">
+<a href="https://github.com/chuongmep/vilex/releases/latest/download/vilex-windows-x64.exe"><b>Windows</b><span>Windows 10 trở lên, tệp .exe</span></a>
+<a href="https://github.com/chuongmep/vilex/releases/latest/download/vilex-macos.dmg"><b>macOS</b><span>Chip Apple M1 trở lên, tệp .dmg</span></a>
+<a href="https://github.com/chuongmep/vilex/releases/latest/download/vilex-linux-x64.deb"><b>Linux</b><span>Ubuntu, Debian, Mint, tệp .deb</span></a>
+</div>
+<p class="note">Đây là bản thử. Mọi bản, cách cài bằng một dòng lệnh và mã nguồn nằm ở <a href="https://github.com/chuongmep/vilex/releases/latest">trang phát hành</a> và <a href="https://github.com/chuongmep/vilex">kho mã trên GitHub</a>. Gặp lỗi thì báo ở <a href="https://github.com/chuongmep/vilex/issues">mục Issues</a>.</p>
+<h3 class="sub">Còn những việc này</h3>
 <ul>
 <li><b>Windows:</b> bản đầu xoá rồi gõ lại, một tiến trình nên nhẹ, nhưng có thể rối chữ trong Notepad mới. Bản sau cần đi qua TSF, là đường chính thức cho bộ gõ.</li>
 <li><b>macOS:</b> bản đầu cần quyền Trợ năng. Bản sau nên dùng InputMethodKit, nhớ riêng từng ứng dụng nào không cho sửa chữ đã gõ.</li>

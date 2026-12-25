@@ -1,0 +1,19 @@
+# Cloudflare đọc tệp này khi deploy và gắn các tiêu đề này vào từng tệp tĩnh. Tệp này không được phục vụ ra ngoài.
+# Trang chỉ có tệp tĩnh: không có máy chủ nào để ghi vào, nên người khác không sửa hay làm hỏng được trang.
+# CSP: chỉ chạy script của chính trang, wasm được biên dịch từ loi.txt, font và CSS lấy từ Google Fonts.
+# Cross-Origin-Resource-Policy: trang web khác không nhúng được mô hình 5 MB của trang này vào trang của họ.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Cross-Origin-Opener-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000
+
+# mô hình và từ điển nặng: trình duyệt giữ một ngày, sau đó hỏi lại (máy chủ trả 304 nếu chưa đổi)
+/*.txt
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/*.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400

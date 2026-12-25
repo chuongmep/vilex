@@ -10,6 +10,9 @@ const KEEP: usize = 256;
 const MAX_MARGIN: f32 = 23.95;
 const MAX_CHOICES: usize = 8;
 const MAX_UNDO: usize = 200;
+/// Từ dài hơn chừng này thì thôi đoán: không từ thật nào dài vậy, mà mỗi phím lại phải đoán lại cả từ.
+/// Giữ một phím trong game vài phút là ra từ hàng nghìn chữ, và Windows gỡ hook bàn phím nào trả lời chậm
+const MAX_WORD: usize = 64;
 
 /// Vilex là kiểu mới. Telex và VNI là luật cũ, dùng để so
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -74,6 +77,8 @@ pub struct Typer {
     sent: usize,
     /// các cách viết tiếng Nhật của từ sắp chốt, do nơi gọi đưa vào
     pub ja: Vec<String>,
+    /// đang ở giữa một từ quá dài: chữ đi thẳng, không đoán, tới hết từ
+    skip: bool,
 }
 
 fn is_mark(c: char) -> bool { ('\u{300}'..='\u{36f}').contains(&c) }
@@ -124,8 +129,16 @@ impl Typer {
 
     // ---- cho bộ gõ hệ thống
     /// Con trỏ đã đi chỗ khác: quên hết chữ xung quanh
-    pub fn forget(&mut self) { self.text.clear(); self.pos = 0; self.sent = 0; self.forget_words(); }
-    pub fn edit_key(&mut self, e: &mut Engine, c: char) -> Edit { self.trim(); self.edit(|t| t.key(e, c)) }
+    pub fn forget(&mut self) { self.text.clear(); self.pos = 0; self.sent = 0; self.skip = false; self.forget_words(); }
+    pub fn edit_key(&mut self, e: &mut Engine, c: char) -> Edit {
+        self.trim();
+        if self.skip && is_word(c) { self.text.insert(self.pos, c); self.pos += 1; return Edit { delete: 0, insert: c.into() }; }
+        self.skip = false;
+        let r = self.edit(|t| t.key(e, c));
+        // từ quá dài: chốt nguyên như đang thấy, để trim bỏ được nó và split giao nó cho ứng dụng
+        if self.cur.as_ref().is_some_and(|w| w.out.len() > MAX_WORD) { self.cur = None; self.last = None; self.ctx.clear(); self.skip = true; }
+        r
+    }
     /// Enter, Tab: chốt từ cuối rồi quên, phím đó để ứng dụng tự nhận
     pub fn edit_close(&mut self, e: &mut Engine) -> Edit {
         let r = self.edit(|t| { t.finish(e, '\n'); t.text.pop(); });
@@ -165,7 +178,13 @@ impl Typer {
     }
 
     // ---- gõ
-    pub fn key(&mut self, e: &mut Engine, c: char) { if is_word(c) { self.letter(e, c) } else { self.finish(e, c) } }
+    pub fn key(&mut self, e: &mut Engine, c: char) {
+        if !is_word(c) { return self.finish(e, c); }
+        // giữa một từ quá dài: chữ vào thẳng, không đoán lại cả từ (xem MAX_WORD)
+        let (start, end) = self.word_at_cursor();
+        if end - start >= MAX_WORD { self.save(); self.cur = None; self.last = None; self.ctx.clear(); self.text.insert(self.pos, c); self.pos += 1; return; }
+        self.letter(e, c)
+    }
 
     fn put(&mut self, w: &mut Word, out: &str) {
         let new: Vec<char> = out.chars().collect();

@@ -13,7 +13,7 @@ Tài liệu cho người muốn sửa mã, tự build hoặc đo lại. Cách c�
 | docs | So sánh, mô hình, 30 vấn đề và ảnh |
 | paper | Bài nghiên cứu (vilex.tex, vilex.pdf) và mã thí nghiệm |
 | page | Trang gõ thử. go.js chỉ là cầu nối tới lõi Rust, app.js lo phần giao diện, en.js là bản tiếng Anh. Các tệp .txt là base64 của mô hình và wasm |
-| tests | Kiểm tra trang web bằng Node. Kiểm tra lớp gõ nằm ở core/tests |
+| tests | Kiểm tra trang web và bố cục cửa sổ cài đặt bằng Node. Kiểm tra lớp gõ nằm ở core/tests |
 | results | Kết quả đo trên văn bản giữ riêng |
 
 ## Tự build bản máy tính
@@ -55,9 +55,12 @@ cd tests
 node phu_web.mjs
 GO_TEST=/duong/dan/van-ban-do/ node go_thu.mjs
 NODE_DIR=/thu-muc-co-jsdom node trang.mjs
+node ui-layout.mjs        # bố cục cửa sổ cài đặt, cần Edge hoặc Chrome
 ```
 
-core/tests/many.rs tự sinh hơn 93.000 ca có đáp án chắc chắn và 12.000 chuỗi phím ngẫu nhiên, chạy khoảng 45 giây cùng các bộ dưới đây. Còn sai 28 ca, đều là chữ có hai cách hiểu, và con số này chỉ được giảm. Thêm 13.297 ca nhập nhằng, như xa có thể là xa, xã hay xá, được đếm riêng. Kết quả trước và sau khi sửa ở [results/nhieu_ca.txt](../results/nhieu_ca.txt).
+tests/ui-layout.mjs mở Edge hoặc Chrome không giao diện, dựng ui/cai-dat.html với dữ liệu giả ở hai cỡ cố định 300x430 và 480x500, qua hai thứ tiếng, ba hệ máy, bốn kiểu gõ, mọi bước cập nhật, danh sách từ trống, ngắn và dài. Mỗi trạng thái chạy hai lần, lần sau giãn chữ thêm 4% vì font trên máy thật có thể dựng rộng hơn. Bài báo lỗi khi chữ đè nhau, chữ tràn khỏi khung, có phần nằm ngoài cửa sổ, phải cuộn mới thấy hết, ô thiếu chữ, hoặc nút nhỏ hơn 24x24. Hiện có 728 trạng thái, không lỗi nào. Thêm CHI_TIET=1 để in mọi trạng thái hỏng, BROWSER=... để chọn trình duyệt.
+
+core/tests/many.rs tự sinh hơn 93.000 ca có đáp án chắc chắn và 12.000 chuỗi phím ngẫu nhiên, chạy khoảng 30 tới 45 giây cùng các bộ dưới đây. Còn sai 28 ca, đều là chữ có hai cách hiểu, và con số này chỉ được giảm. Thêm 13.297 ca nhập nhằng, như xa có thể là xa, xã hay xá, được đếm riêng. Kết quả trước và sau khi sửa ở [results/nhieu_ca.txt](../results/nhieu_ca.txt).
 
 Cùng tệp đó còn ba bộ câu. Đề nằm ở core/tests/anh_viet.txt, cap_do.txt và thuan.txt, thêm một dòng là có thêm hàng trăm ca:
 
@@ -95,7 +98,7 @@ van-ban.txt mỗi dòng một câu, không có dấu câu. vi_full.txt lấy t�
 
 ## Cài đặt được lưu ở đâu
 
-Cửa sổ là một tiến trình riêng của cùng tệp chạy, chỉ sống khi đang mở. Cài đặt và các từ bạn đã tự đổi nằm trong thư mục vilex ở %APPDATA%, ~/Library/Application Support hoặc ~/.config.
+Cửa sổ là một tiến trình riêng của cùng tệp chạy, chỉ sống khi đang mở. Cài đặt (cai-dat.txt) và các từ bạn đã tự đổi (tu-da-doi.txt) nằm trong thư mục vilex ở %APPDATA%, ~/Library/Application Support hoặc ~/.config.
 
 Cửa sổ không có thanh tiêu đề của hệ thống trên Windows và macOS: nút thu xuống, nút đóng và vùng kéo nằm trong ui/cai-dat.html.
 
@@ -109,14 +112,14 @@ Khi mượn trình duyệt, Vilex mở bằng hồ sơ riêng và tắt tiện �
 
 Trên Windows, sau khi mở trang Vilex tự soi màn hình trong mười giây. Trang không hiện thì đóng cửa sổ đó và mở bằng trình duyệt. Từng bước được ghi vào %LOCALAPPDATA%\Vilex\cua-so.txt, không có chữ nào bạn gõ.
 
-Phần khung trên Windows mới thử trong Wine với một WebView2 giả. Bản đầu chạy trên một máy Windows thật chỉ hiện màu đỏ, bản sửa đã hiện đúng trên máy đó.
+Phần khung trên Windows được thử trong Wine với một WebView2 giả và trên một máy Windows 11 thật. Bản đầu trên máy thật chỉ hiện màu đỏ, bản sửa đã hiện đúng. Bố cục ở hai cỡ cửa sổ được kiểm tra bằng tests/ui-layout.mjs.
 
 Kiểu gõ lưu ở khoá kieu-go (mix, telex, vni) trong cai-dat.txt. English không phải một kiểu riêng mà là bat=0, nên Ctrl+Shift luôn quay lại đúng kiểu vừa dùng.
 
 ## Giới hạn đầy đủ
 
 - Mọi số đo là mô phỏng. Chưa có người thật nào gõ thử.
-- Bản Windows mới thử trên Wine, bản Linux mới thử với IBus và GTK 3 trên X11. Bản macOS được build chéo từ Linux, ký tạm, và chưa chạy trên máy Mac nào. Việc tự nhường cho bộ gõ Trung, Nhật, Hàn chưa thử với bộ gõ thật.
+- Bản Windows được thử trên Wine và một máy Windows 11 thật, chưa thử trên Windows 10. Bản Linux mới thử với IBus và GTK 3 trên X11, gói .deb được cài thử trong Ubuntu 22.04. Bản macOS được build chéo từ Linux, ký tạm, và chưa chạy trên máy Mac nào. Việc tự nhường cho bộ gõ Trung, Nhật, Hàn chưa thử với bộ gõ thật.
 - Windows và macOS sửa chữ bằng cách xoá lùi rồi gõ lại. Với trình duyệt trong danh sách is_browser ở desktop/src/app.rs, Vilex gõ trước một dấu cách hẹp để phần tự điền biến mất rồi mới xoá, nên cos không còn ra coó. Ô có tự điền ở ứng dụng khác như Excel, terminal, và Notepad mới của Windows 11 vẫn có thể rối chữ. Gặp thì bấm Ctrl+Shift để tắt tạm.
 - Trên Windows, bộ gõ không nhận phím trong ứng dụng chạy quyền quản trị, và không biết đâu là ô mật khẩu. Hãy tắt khi gõ mật khẩu. Linux nhận ra ô mật khẩu khi ứng dụng có báo.
 - Chưa có bản Fcitx5 và bản iPhone. Bản desktop không gồm tiếng Nhật.

@@ -2,6 +2,8 @@
 const $ = i => document.getElementById(i), el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a)) n in e ? e[n] = v : e.setAttribute(n, v); e.append(...k); return e; };
 const ta = $('ta'), mark = $('mark'), tell = $('tell'), alt = $('alt'), old = $('old'), note = $('note');
 const coarse = matchMedia('(pointer:coarse)').matches, HOC = 'go-thuan-nho-1';
+// khung gõ thử chỉ để thử: chữ dài hơn thì mỗi phím chậm dần, và mỗi lần hoàn tác giữ một bản chữ
+const DAI = 3000, quaDai = () => { note.textContent = T('Khung gõ thử giữ tối đa {0} ký tự.', DAI); };
 // tên khoá cũ được giữ để không mất các từ người dùng đã đổi
 let loi = null, g = null, tho = '', nhat = null, tieng = false, dangTap = false;
 
@@ -41,11 +43,13 @@ const veDau = () => {
 const xong = () => { ve(); try { localStorage.setItem(HOC, JSON.stringify(nho)); } catch {} };
 const nho = []; // các lần người dùng đổi từ, để lần sau mở trang vẫn nhớ
 const dongBo = () => { if (ta.selectionStart !== ta.selectionEnd) { const a = ta.selectionStart; g.dat(ta.value.slice(0, a) + ta.value.slice(ta.selectionEnd), a); tho = ''; return true; } if (ta.value !== g.text || ta.selectionStart !== g.pos) g.dat(ta.value, ta.selectionStart); return false; };
-const bam = k => { if (!loi) return; const chon = dongBo(); if (k === 'xoa') { if (!chon) g.xoa(); tho = tho.slice(0, -1); } else if (k === 'doi') doi(); else { g.phim(k); if (g.pos === g.text.length) tho += k; else tho = ''; } if (!g.text) tho = ''; ve(); };
+const bam = k => { if (!loi) return; const chon = dongBo(); if (k.length === 1 && g.text.length >= DAI) { quaDai(); return; } if (k === 'xoa') { if (!chon) g.xoa(); tho = tho.slice(0, -1); } else if (k === 'doi') doi(); else { g.phim(k); if (g.pos === g.text.length) tho += k; else tho = ''; } if (!g.text) tho = ''; ve(); };
 const doi = () => { const c = g.doi(); if (c) { const r = (c.raw + (c.r || '')).toLowerCase(), i = nho.findIndex(x => x[0] === r); if (i >= 0) nho.splice(i, 1); nho.push([r, c.out.toLowerCase()]); if (nho.length > 300) nho.shift(); xong(); note.textContent = T('Đã đổi thành {0}. Chạm nữa để xem cách khác.', c.out); } else note.textContent = T('Chưa có từ nào để đổi.'); };
 const gan = (t, on) => { // nối một ô nhập với bộ gõ
+  t.maxLength = DAI; // trình duyệt tự chặn khi dán
   t.addEventListener('beforeinput', e => { if (!loi) return; const k = e.inputType;
     if (e.isComposing || k === 'insertCompositionText') { note.textContent = T('Bộ gõ của máy đang bật. Hãy chuyển sang bàn phím tiếng Anh, hoặc bật bàn phím trên trang.'); return; }
+    if ((k === 'insertText' || k === 'insertLineBreak') && t.value.length - (t.selectionEnd - t.selectionStart) >= DAI) { e.preventDefault(); quaDai(); return; }
     if (k === 'insertText' && e.data && [...e.data].length === 1) { e.preventDefault(); on(e.data); } else if (k === 'insertLineBreak') { e.preventDefault(); on('\n'); } else if (k === 'deleteContentBackward') { e.preventDefault(); on('xoa'); } });
   let t0 = 0; t.addEventListener('keydown', e => { if (e.key === 'Shift') { t0 = e.repeat ? t0 : performance.now(); return; } t0 = 0; if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); on('hoantac'); } });
   t.addEventListener('keyup', e => { if (e.key === 'Shift' && t0 && performance.now() - t0 < 400) on('doi'); t0 = 0; }); t.addEventListener('pointerdown', () => { t0 = 0; });
@@ -54,7 +58,7 @@ const hoanTac = () => { g.hoanTac(); tho = ''; ve(); };
 let vuaMau = false; // câu mẫu có chỗ gõ thiếu dấu, đừng để máy tưởng đó là thói quen của người dùng
 const tay = k => { if (vuaMau && k.length === 1) { loi.reset(); napNho(); vuaMau = false; } bam(k); };
 gan(ta, k => { dung(); if (k === 'hoantac') hoanTac(); else tay(k); });
-ta.addEventListener('input', () => { if (loi) { g.dat(ta.value, ta.selectionStart); tho = ''; veDau(); } });
+ta.addEventListener('input', () => { if (ta.value.length > DAI) { ta.value = ta.value.slice(0, DAI); quaDai(); } if (loi) { g.dat(ta.value, ta.selectionStart); tho = ''; veDau(); } });
 ta.addEventListener('scroll', () => { mark.scrollTop = ta.scrollTop; });
 document.addEventListener('selectionchange', () => { if (loi && document.activeElement === ta && ta.selectionStart === ta.selectionEnd && ta.selectionStart !== g.pos && ta.value === g.text) { g.dat(ta.value, ta.selectionStart); veDau(); } });
 $('clr').onclick = () => { dung(); if (!loi) return; g._luu(); g.dat('', 0); tho = ''; ve(); ta.focus({ preventScroll: true }); };
@@ -89,12 +93,12 @@ const mb = n => tp((n / 1048576).toFixed(1)) + ' MB';
 $('oj').onchange = async e => { if (!e.target.checked) { tieng = false; g.nhat = null; return; } e.target.disabled = true; try { if (!nhat) { note.textContent = T('Đang nạp từ điển Nhật'); const [w, m] = await Promise.all([tai('nhat-loi.txt'), tai('nhat-tu-dien.txt', n => { note.textContent = T('Đang nạp từ điển Nhật, {0}', mb(n)); })]); nhat = LoiNhat((await WebAssembly.instantiate(b64(w), {})).instance.exports); if (!nhat.load(b64(m))) throw 0; } tieng = true; g.nhat = x => nhat.doi(x); note.textContent = T('Đã bật tiếng Nhật. Thử gõ: hocj nihongo voiws sensei'); } catch { e.target.checked = false; note.textContent = T('Chưa nạp được từ điển Nhật. Tiếng Việt và tiếng Anh vẫn gõ được.'); } e.target.disabled = false; };
 
 // ---- tự đo
-const td = $('td'); let bai = null; const KQ = [];
+const td = $('td'); let bai = null, hCu = null; const KQ = [];
 const veTd = () => {
   if (!bai) { const s = el('select', { id: 'cu' }, el('option', { value: 'telex', textContent: 'Telex' }), el('option', { value: 'vni', textContent: 'VNI' })), b = el('button', { className: 'go', textContent: T('Bắt đầu đo'), disabled: !loi }); b.onclick = () => { const cs = [...CAU].sort(() => Math.random() - .5), truoc = Math.random() < .5, cu = s.value; bai = { cu, i: 0, luot: [...Array(10)].map((_, i) => ({ cau: cs[i], kieu: (i < 5) === truoc ? 'vilex' : cu })), t0: 0 }; veTd(); };
     td.replaceChildren(el('p', { textContent: T('Bạn đang quen kiểu nào? Hãy tắt bộ gõ của máy trước khi đo.') }), el('div', { className: 'row', style: 'margin-top:12px' }, s, b)); return; }
   if (bai.i >= bai.luot.length) return ketQua();
-  const x = bai.luot[bai.i], h = new BoGo(loi, x.kieu), t = el('textarea', { id: 'tin', ariaLabel: T('Gõ lại câu ở trên'), autocomplete: 'off', spellcheck: false }), n = el('button', { className: 'go', textContent: T('Câu tiếp') }); t.setAttribute('autocorrect', 'off'); t.setAttribute('autocapitalize', 'off'); t.inputMode = kb.hidden ? 'text' : 'none'; let t0 = 0, t1 = 0;
+  const x = bai.luot[bai.i], h = (hCu?.bo(), hCu = new BoGo(loi, x.kieu)), t = el('textarea', { id: 'tin', ariaLabel: T('Gõ lại câu ở trên'), autocomplete: 'off', spellcheck: false }), n = el('button', { className: 'go', textContent: T('Câu tiếp') }); t.setAttribute('autocorrect', 'off'); t.setAttribute('autocapitalize', 'off'); t.inputMode = kb.hidden ? 'text' : 'none'; let t0 = 0, t1 = 0;
   loi.reset(); if (bai.hist) for (const w of bai.hist) loi.fix(...w);
   const on = k => { if (!t0) t0 = performance.now(); if (t.value !== h.text || t.selectionStart !== h.pos) h.dat(t.value, t.selectionStart); if (k === '\n') return n.onclick(); if (k === 'xoa') h.xoa(); else if (k === 'doi') h.doi(); else if (k === 'hoantac') h.hoanTac(); else h.phim(k); t1 = performance.now(); t.value = h.text; t.setSelectionRange(h.pos, h.pos); };
   gan(t, on); dich = on;
@@ -129,7 +133,7 @@ if (luu === 'en') doiTieng(true);
   } catch (e) { datGoiY('Khung gõ chưa chạy được'); tell.textContent = T('Không nạp được bộ gõ trên trình duyệt này. Phần còn lại của trang vẫn xem được.'); return; }
   try { nho.push(...JSON.parse(localStorage.getItem(HOC) || '[]')); } catch {} napNho();
   g = new BoGo(loi); chon(); ta.readOnly = false; datGoiY('Gõ ở đây'); veTd();
-  const cu = window.claude?.hot, bat = d => { if (d?.t) { g.dat(d.t, d.t.length); ve(); } else { for (const c of 'Tooi vuwaf push code leen server, hoom nay minhf cos meeting voiws team ') { g.phim(c); tho += c; } vuaMau = true; ve(); } };
+  const cu = window.claude?.hot, bat = d => { if (d?.t) { const s = String(d.t).slice(0, DAI); g.dat(s, s.length); ve(); } else { for (const c of 'Tooi vuwaf push code leen server, hoom nay minhf cos meeting voiws team ') { g.phim(c); tho += c; } vuaMau = true; ve(); } };
   cu?.snapshot?.(() => ({ t: ta.value })); cu?.ready ? cu.ready(bat) : bat(cu?.data);
 })();
 }

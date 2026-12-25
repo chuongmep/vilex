@@ -4,7 +4,7 @@
 - **Vilex** giữ tiếng Anh gần như nguyên vẹn mà vẫn dùng phím Telex, và là kiểu duy nhất ở đây cho bỏ dấu mũ.
 - **Telex có kiểm tra âm tiết** ngang Vilex ở tin nhắn gõ đủ dấu, nhưng làm hỏng khoảng 12 trên 100 từ tiếng Anh.
 
-Số do máy mô phỏng trên bản 0.1.0-alpha.3, chưa có người thật gõ thử. Telex và VNI là bản viết lại theo luật cũ, không phải UniKey, EVKey hay Gõ Nhanh.
+Số do máy mô phỏng trên bản 0.1.0-alpha.3, chưa có người thật gõ thử. Bản 0.1.0-beta.1 chưa được đo lại trên hai văn bản này, vì chúng không nằm trong repo; các bộ ca tự sinh ở [phát triển](phat-trien.md#kiểm-tra) thì đã chạy lại. Telex và VNI là bản viết lại theo luật cũ, không phải UniKey, EVKey hay Gõ Nhanh.
 
 ## Tỷ lệ từ ra đúng
 

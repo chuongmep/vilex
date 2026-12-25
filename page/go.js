@@ -24,6 +24,8 @@ class BoGo {
   xoa() { this.dem.phim++; this.dem.xoa++; this._goi(1); }
   hoanTac() { this._goi(2); }
   _luu() { this._goi(3); }
+  // ô nhập bỏ đi: trả bộ nhớ của nó cho lõi
+  bo() { this.loi.ex.gt_drop?.(this.id); }
   boQua() { this._goi(4); }
   ket(sep) { this._hoiNhat(); this._goi(5, sep.codePointAt(0)); }
   // các cách hiểu khác của từ vừa gõ
