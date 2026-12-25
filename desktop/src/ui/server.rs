@@ -38,22 +38,14 @@ const TEXT: &str = "text/plain; charset=utf-8";
 const SECURITY_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; \
     script-src 'unsafe-inline'; img-src data:; font-src 'self'; connect-src 'self'; \
     frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
-const FONTS: [(&str, &[u8]); 4] = [
+const FONTS: [(&str, &[u8]); 2] = [
     (
-        "/latin-400.woff2",
-        include_bytes!("../../ui/latin-400.woff2"),
+        "/geist-latin.woff2",
+        include_bytes!("../../ui/geist-latin.woff2"),
     ),
     (
-        "/latin-600.woff2",
-        include_bytes!("../../ui/latin-600.woff2"),
-    ),
-    (
-        "/vietnamese-400.woff2",
-        include_bytes!("../../ui/vietnamese-400.woff2"),
-    ),
-    (
-        "/vietnamese-600.woff2",
-        include_bytes!("../../ui/vietnamese-600.woff2"),
+        "/geist-vietnamese.woff2",
+        include_bytes!("../../ui/geist-vietnamese.woff2"),
     ),
 ];
 /// Trang gọi về mỗi giây. Lâu hơn mức này là cửa sổ đã đóng.

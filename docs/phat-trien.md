@@ -139,7 +139,7 @@ van-ban.txt mỗi dòng một câu, không có dấu câu. vi_full.txt lấy t�
 
 Cửa sổ là một tiến trình riêng của cùng tệp chạy, chỉ sống khi đang mở. Cài đặt (cai-dat.txt) và các từ bạn đã tự đổi (tu-da-doi.txt) nằm trong thư mục vilex ở %APPDATA%, ~/Library/Application Support hoặc ~/.config.
 
-Cửa sổ không có thanh tiêu đề của hệ thống trên Windows và macOS: nút thu xuống, nút đóng và vùng kéo nằm trong ui/settings.html.
+Cửa sổ không có thanh tiêu đề của hệ thống trên Windows và macOS: nút thu xuống, nút đóng và vùng kéo nằm trong ui/settings.html. Phần đầu dùng chung màu nền với nội dung. Đổi --background trong ui/settings.css thì đổi cả theme-color trong ui/settings.html, là màu thanh tiêu đề khi mượn Edge hoặc Chrome, và LIGHT, DARK trong windows/window.rs, là nền lúc trang chưa vẽ xong.
 
 | Hệ máy | Cửa sổ | Tệp |
 | --- | --- | --- |

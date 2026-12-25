@@ -85,7 +85,7 @@ Khi có bản mới, bấm Cập nhật trong cửa sổ Vilex, hoặc chạy l�
 | --- | --- |
 | Chạm Shift | Đổi từ vừa gõ sang cách hiểu kế tiếp |
 | Ctrl+Shift | Đổi qua lại giữa English và kiểu gõ tiếng Việt đang chọn |
-| Kéo phần màu đỏ | Di chuyển cửa sổ, trên Windows và macOS |
+| Kéo phần đầu cửa sổ | Di chuyển cửa sổ, trên Windows và macOS |
 | Đóng cửa sổ | Vilex vẫn chạy ở khay hoặc thanh trình đơn |
 | Tạm dừng | Nhường mọi phím cho bộ gõ khác của máy |
 

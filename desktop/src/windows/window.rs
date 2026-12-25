@@ -23,9 +23,22 @@ const PAINT_TIMER: usize = 1;
 const PAINT_CHECK_MS: u32 = 500;
 /// Số lần soi màn hình trước khi coi là trang không hiện
 const PATIENCE: u32 = 20;
-/// Màu đỏ của Vilex, dạng BGR cho nền cửa sổ và ARGB cho nền trang
-const RED_BGR: u32 = 0x1e28b8;
-const RED_ARGB: &str = "FFB8281E";
+/// Màu nền khi trang chưa vẽ xong
+struct Background {
+    /// cho nền cửa sổ
+    bgr: u32,
+    /// cho nền trang
+    argb: &'static str,
+}
+/// Hai màu này bằng --background của nền sáng và nền tối trong ui/settings.css
+const LIGHT: Background = Background {
+    bgr: 0xffffff,
+    argb: "FFFFFFFF",
+};
+const DARK: Background = Background {
+    bgr: 0x1f1c1c,
+    argb: "FF1C1C1F",
+};
 /// Mã của WebView2 trong Edge Update
 const RUNTIME: &str =
     r"SOFTWARE\Microsoft\EdgeUpdate\ClientState\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
@@ -232,12 +245,14 @@ pub fn window(url: &str) -> bool {
         note(&dll);
         SetProcessDpiAwarenessContext(DPI_PER_MONITOR_AWARE_V2);
         CoInitializeEx(null_mut(), COINIT_APARTMENTTHREADED);
-        // trang chưa vẽ xong thì cũng đỏ, không chớp trắng
-        std::env::set_var("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", RED_ARGB);
+        // trang chưa vẽ xong thì cũng cùng màu nền, không chớp
+        let dark = dark_theme();
+        let background = if dark { DARK } else { LIGHT };
+        std::env::set_var("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", background.argb);
         let Some(create) = load_runtime(&dll) else {
             return false;
         };
-        let hwnd = create_host();
+        let hwnd = create_host(background.bgr, dark);
         if hwnd.is_null() {
             return false;
         }
@@ -265,8 +280,25 @@ pub fn window(url: &str) -> bool {
     !FAILED.get()
 }
 
+/// Người dùng chọn nền tối cho ứng dụng trong cài đặt của Windows. Không đọc được thì coi là nền sáng
+unsafe fn dark_theme() -> bool {
+    const RRF_RT_REG_DWORD: u32 = 0x10;
+    let mut light = 1u32;
+    let mut bytes = size_of::<u32>() as u32;
+    let error = RegGetValueW(
+        HKCU,
+        wide(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize").as_ptr(),
+        wide("AppsUseLightTheme").as_ptr(),
+        RRF_RT_REG_DWORD,
+        null_mut(),
+        &mut light as *mut u32 as Ptr,
+        &mut bytes,
+    );
+    error == 0 && light == 0
+}
+
 /// Cửa sổ trống để WebView2 vẽ vào
-unsafe fn create_host() -> Ptr {
+unsafe fn create_host(background: u32, dark: bool) -> Ptr {
     const CS_DROPSHADOW: u32 = 0x20000;
     const IDC_ARROW: usize = 32512;
     const WS_EX_APPWINDOW: u32 = 0x40000;
@@ -274,9 +306,10 @@ unsafe fn create_host() -> Ptr {
     const WS_CLIPCHILDREN: u32 = 0x0200_0000;
     const WS_SYSMENU: u32 = 0x0008_0000;
     const WS_MINIMIZEBOX: u32 = 0x0002_0000;
-    // WS_CLIPCHILDREN để nền đỏ không vẽ đè lên trang.
+    // WS_CLIPCHILDREN để nền cửa sổ không vẽ đè lên trang.
     // Không khai WS_CAPTION, vì có máy vẽ lại thanh tiêu đề cũ lên trên
     const STYLE: u32 = WS_POPUP | WS_CLIPCHILDREN | WS_SYSMENU | WS_MINIMIZEBOX;
+    const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
     const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
     const DWMWCP_ROUND: i32 = 2;
 
@@ -290,7 +323,7 @@ unsafe fn create_host() -> Ptr {
         instance,
         icon: null_mut(),
         cursor: LoadCursorW(null_mut(), IDC_ARROW as *const u16),
-        brush: CreateSolidBrush(RED_BGR),
+        brush: CreateSolidBrush(background),
         menu: null(),
         name: class.as_ptr(),
     });
@@ -314,6 +347,8 @@ unsafe fn create_host() -> Ptr {
     // Windows 11 bo góc
     let size = size_of::<i32>() as u32;
     DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &DWMWCP_ROUND, size);
+    // viền mảnh quanh cửa sổ cũng theo nền sáng hay tối
+    DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &(dark as i32), size);
     let icon = create_icon(Mode::Viet);
     const ICON_SMALL: usize = 0;
     const ICON_BIG: usize = 1;

@@ -134,7 +134,7 @@ unsafe fn create_page(frame: Rect, delegate: Ptr, url: &str) -> Ptr {
     page
 }
 
-/// Trang báo vừa nhấn chuột vào phần đỏ: hệ thống kéo cửa sổ theo chuột
+/// Trang báo vừa nhấn chuột vào phần đầu cửa sổ: hệ thống kéo cửa sổ theo chuột
 unsafe extern "C" fn on_drag(_: Ptr, _: Ptr, _: Ptr, _: Ptr) {
     let event = msg!(application(), c"currentEvent");
     if !event.is_null() {
