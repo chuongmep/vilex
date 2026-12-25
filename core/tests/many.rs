@@ -133,6 +133,10 @@ impl Rnd {
 
 /// A group counted separately, where the task has several answers
 const VAGUE: &str = "(Ambiguous, not counted)";
+/// VNI keys of a rare syllable that are far more often a code. On their own they stay as typed
+const CODES: [&str; 10] = [
+    "a4", "e1", "i3", "i5", "o1", "co2", "so2", "no2", "top1", "top5",
+];
 struct Data {
     /** syllables in the model, common ones first */
     syl: Vec<(String, u8)>,
@@ -220,7 +224,10 @@ fn cases(e: &Engine) -> Vec<Case> {
                 continue;
             }
             o.push(Case {
-                group: if vague(b, *t) || b.contains("oo") && name.starts_with("VNI") {
+                group: if vague(b, *t)
+                    || b.contains("oo") && name.starts_with("VNI")
+                    || CODES.contains(&k.as_str())
+                {
                     VAGUE
                 } else {
                     name
