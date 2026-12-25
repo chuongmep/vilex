@@ -111,9 +111,22 @@ core/tests/phu.rs has 47,046 cases for areas the sets above do not cover: backsp
 
 desktop/src/app/tests.rs adds 3,000 cases at the desktop layer: Ctrl+Shift in the middle of a sentence, Pause and resume, Enter finishing a word, and changing the input method in the middle of a sentence. tests/web-bridge.mjs has 6,000 cases for the web page bridge, with emoji, Chinese characters and characters outside the BMP between Vietnamese words, and also checks the cursor position in UTF-16. Neither set has any failures. Vietnamese attached directly to letters of another language, such as ban5日本, is counted separately because it has two readings.
 
-core/tests/community.rs replays 205 cases taken from bug reports of 11 other input methods, listed with their reports in core/tests/community.txt. Each case runs in an input box and through the system layer. Of the 198 cases with one right answer, 190 are right and 8 are marked as failing. The other 7 have two sensible answers and are only printed. The test fails when another case breaks, and also when a marked case starts working, so the marks stay true. To see the table: cargo test --test community -- --nocapture
+core/tests/community.rs replays 543 cases taken from bug reports of 35 other projects and from threads on voz.vn, listed with their reports in core/tests/community.txt. Each case runs in an input box and through the system layer. Of the 521 cases with one right answer, 483 are right and 38 are marked as failing. The other 22 have two sensible answers and are only printed. The test fails when another case breaks, and also when a marked case starts working, so the marks stay true. To see the table: cargo test --test community -- --nocapture
 
-The 8 failing cases are left as they are, because a fix would cost more than it gives:
+desktop/src/app/tests.rs replays 14 more reports about Enter, mouse clicks, Backspace, Shift and English mode. All of them pass. Bugs inside other apps and operating systems cannot be tested here.
+
+These 30 failing cases came from the second round of reports and are not fixed yet:
+
+- Short forms with đ (9): dd, ddc, ddb, ddt, d9c, D9T, HDDLDD, 10.000d9, and ddc inside a sentence keep their raw keys. DD, DDL and QDD already work.
+- Acronyms (1): IMS in capitals gives ÍM.
+- ww typed for w (7): wwork, wwhat, qww and similar words keep both letters, for the same reason as ww below.
+- Undoing a mark on a bare vowel (4): aaa, AAA, aww and E2200 keep every key.
+- Deleting, then typing a mark again (2): a0 shows a, and Backspace takes the whole letter instead of the 0. thâ typed again after deleting stays thaa because it is an unfinished word.
+- Rare or shortened syllables (4): looongf, hijc, khphas and qcaos.
+- Long letters (2): horoo and nheree move the hook to ổ and ể. nhesee and asaa are right.
+- e3e (1): gives ể in the Mix method. Telex is right.
+
+The 8 failing cases from the first round are left as they are, because a fix would cost more than it gives:
 
 - torr and sess: dropping the last letter would also break names such as Kerr and Voss. Press Shift to get tor and ses.
 - ww and cd ~/ww/: other input methods need ww to type w. In Vilex a single w already stays w.
