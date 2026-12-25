@@ -47,9 +47,23 @@ pub fn to_keys(text: &str, vni: bool) -> String {
         }
     }
     if tone > 0 {
-        keys.push(if vni { VNI_TONES } else { TELEX_TONES }[tone]);
+        // 'việt' thì phím thanh vẫn thuộc về chữ, đứng trước dấu nháy đóng
+        let end = keys.trim_end_matches('\'').len();
+        keys.insert(end, if vni { VNI_TONES } else { TELEX_TONES }[tone]);
     }
     keys
+}
+
+/// Tách dấu nháy đơn ở hai đầu: 'việt' thành ', việt và '. Dấu nháy giữa hai chữ cái thuộc về từ:
+/// don't. Chỉ có dấu nháy thì để nguyên
+pub(super) fn split_quotes(word: &str) -> (&str, &str, &str) {
+    let from_word = word.trim_start_matches('\'');
+    let core = from_word.trim_end_matches('\'');
+    if core.is_empty() {
+        return ("", word, "");
+    }
+    let start = word.len() - from_word.len();
+    (&word[..start], core, &from_word[core.len()..])
 }
 
 pub(super) fn is_tone_letter(c: char) -> bool {

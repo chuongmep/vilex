@@ -62,8 +62,9 @@ impl Word {
     /// Thêm một phím vào chỗ con trỏ
     pub(super) fn push_key(&mut self, key: char) {
         let tone_key = matches!(key.to_ascii_lowercase(), 's' | 'f' | 'r' | 'x' | 'j' | 'z');
-        // mã rồi gõ i phải ra mãi, không phải maxi
-        if self.toned && !self.code && key.is_alphabetic() && !tone_key {
+        // mã rồi gõ i phải ra mãi, không phải maxi. Sau dấu nháy đóng thì không còn là chữ đó nữa
+        if self.toned && !self.raw.ends_with('\'') && !self.code && key.is_alphabetic() && !tone_key
+        {
             let tone = self.raw.pop();
             self.raw.push(key);
             self.raw.extend(tone);
