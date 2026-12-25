@@ -32,7 +32,7 @@ const fn bound(raw: &'static str, vi_before: &'static str, vi_after: &'static st
 
 /// To add a word, add one line to this table
 #[rustfmt::skip]
-const HINTS: [Hint; 15] = [
+const HINTS: &[Hint] = &[
     // max or mã
     Hint {
         raw: "max",
@@ -69,6 +69,12 @@ const HINTS: [Hint; 15] = [
         "docs",
         " nói chuyện ",
         " tổ ",
+    ),
+    // def or dè
+    bound(
+        "def",
+        " e kiêng khinh dặt không chẳng chả nào ai đâu ngờ có rụt đừng cười ",
+        " dặt chừng bỉu biểu sẻn xẻn đâu nén ",
     ),
     // last or lát
     bound(

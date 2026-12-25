@@ -838,6 +838,25 @@ fn held_letters() {
     ]);
 }
 
+/// def, the Python keyword, stays inside a Vietnamese sentence. dè only goes with a few words
+#[test]
+fn def_or_de() {
+    check_words(&[
+        ("hamf def", "hàm def"),
+        ("python def", "python def"),
+        ("vieets def nayf", "viết def này"),
+        ("chuwx def laf tuwf khoas", "chữ def là từ khóa"),
+        ("the def", "the def"),
+        ("def main", "def main"),
+        ("e def nhes", "e dè nhé"),
+        ("chij aays def chuwngf", "chị ấy dè chừng"),
+        ("def dawtj", "dè dặt"),
+        ("khoong def", "không dè"),
+        ("def biur", "dè bỉu"),
+        ("kieeng def", "kiêng dè"),
+    ]);
+}
+
 /// Initials and names followed by initials keep their marks. English initials, dates and code stay as typed
 #[test]
 fn vietnamese_initials() {
