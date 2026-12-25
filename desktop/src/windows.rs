@@ -1,5 +1,5 @@
 //! Windows: hook bàn phím, sửa chữ bằng SendInput, biểu tượng ở khay. Một tiến trình duy nhất, không nạp gì vào ứng dụng khác.
-use crate::{app::{is_browser, with, App, Item, Key, Mod, Mode, Tap, CLEAR}, ui};
+use crate::{app::{icon_at, is_browser, with, App, Item, Key, Mod, Mode, Tap, CLEAR}, ui};
 use vilex_core::typer::Edit;
 use std::{cell::Cell, ffi::c_void, mem::{size_of, zeroed}, ptr::{null, null_mut}, sync::atomic::{AtomicUsize, Ordering::Relaxed}};
 
@@ -340,15 +340,7 @@ unsafe fn tray(op: u32) {
 fn draw(mode: Mode) -> Vec<u8> {
     let mut v = Vec::with_capacity(SIDE * SIDE * 4);
     for y in 0..SIDE { for x in 0..SIDE {
-        let (x, y) = (x as f32 - 15.5, y as f32 - 15.5);
-        let letter = y.abs() < 9.5 && match mode {
-            Mode::Viet => (x.abs() - (9.5 - y) * 0.42).abs() < 2.4,
-            Mode::Off => x.abs() < 6.5 && (x < -2.5 || y.abs() > 6.0 || y.abs() < 1.8),
-            Mode::Paused => (2.0..6.5).contains(&x.abs()) && y.abs() < 8.5,
-        };
-        let (cx, cy) = ((x.abs() - 9.5).max(0.0), (y.abs() - 9.5).max(0.0));
-        let inside = cx * cx + cy * cy < 36.0;
-        v.extend(if letter { [255; 4] } else if !inside { [0; 4] } else if mode == Mode::Viet { [0x1e, 0x28, 0xb8, 255] } else { [0x70, 0x70, 0x70, 255] });
+        v.extend(match icon_at(mode, x as f32 - 15.5, y as f32 - 15.5) { Some(true) => [255; 4], None => [0; 4], _ if mode == Mode::Viet => [0x1e, 0x28, 0xb8, 255], _ => [0x70, 0x70, 0x70, 255] });
     } }
     v
 }

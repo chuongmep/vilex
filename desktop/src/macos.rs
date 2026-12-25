@@ -1,7 +1,7 @@
-//! macOS: event tap để nhận phím và sửa chữ, chữ V hoặc E trên thanh trình đơn. Cần quyền Trợ năng.
-use crate::{app::{is_browser, with, App, Item, Key, Mod, Mode, Tap, CLEAR}, ui};
+//! macOS: event tap để nhận phím và sửa chữ, biểu tượng trên thanh trình đơn. Cần quyền Trợ năng.
+use crate::{app::{config_dir, icon_at, is_browser, with, App, Item, Key, Mod, Mode, Tap, CLEAR}, ui};
 use vilex_core::typer::Edit;
-use std::{cell::Cell, sync::atomic::{AtomicBool, Ordering::Relaxed}, ffi::{c_char, c_void, CStr, CString}, mem::transmute, path::PathBuf, ptr::null_mut};
+use std::{cell::Cell, sync::atomic::{AtomicBool, Ordering::Relaxed}, ffi::{c_char, c_void, CStr, CString}, hash::Hasher, mem::transmute, path::{Path, PathBuf}, ptr::null_mut};
 
 type Ptr = *mut c_void;
 type TapProc = unsafe extern "C" fn(Ptr, u32, Ptr, Ptr) -> Ptr;
@@ -92,7 +92,13 @@ unsafe fn start(show: bool) {
     let app = msg!(class(c"NSApplication"), c"sharedApplication");
     msg!(app, c"setActivationPolicy:", 1 => isize); // chỉ nằm trên thanh trình đơn, không hiện ở Dock
     build_menu(); refresh();
+    let fresh = config_dir().zip(std::env::current_exe().ok()).is_some_and(|(d, exe)| new_build(&d, &exe));
     if !listen() {
+        // quyền Trợ năng gắn với đúng bản đã được cấp. Bản mới thì công tắc cũ vẫn bật mà không có tác dụng, nên xoá đi để macOS hỏi lại
+        if fresh && !id.is_null() {
+            let id = CStr::from_ptr(msg!(id, c"UTF8String") as *const c_char).to_string_lossy().into_owned();
+            let _ = std::process::Command::new("/usr/bin/tccutil").args(["reset", "Accessibility", &id]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+        }
         // xin quyền một lần, rồi chờ tới khi được cấp. Không cần mở lại ứng dụng
         let yes = msg!(class(c"NSNumber"), c"numberWithBool:", 1 => i8);
         AXIsProcessTrustedWithOptions(msg!(class(c"NSDictionary"), c"dictionaryWithObject:forKey:", yes => Ptr, kAXTrustedCheckOptionPrompt => Ptr));
@@ -101,6 +107,14 @@ unsafe fn start(show: bool) {
     if show { ui::open(); }
     objc_autoreleasePoolPop(pool);
     msg!(app, c"run");
+}
+/// Tệp chạy khác với lần mở trước, dù cài bằng nút Cập nhật, kéo từ .dmg hay tự build. Ghi nhớ tệp này cho lần sau
+fn new_build(dir: &Path, exe: &Path) -> bool {
+    let Ok(b) = std::fs::read(exe) else { return false };
+    let mut h = std::hash::DefaultHasher::new(); h.write(&b);
+    let (now, file) = (format!("{:016x}", h.finish()), dir.join("ban-da-mo.txt"));
+    if std::fs::read_to_string(&file).is_ok_and(|old| old == now) { return false; }
+    let _ = std::fs::create_dir_all(dir); let _ = std::fs::write(file, now); true
 }
 unsafe extern "C" fn on_timer(t: Ptr, _: Ptr) { if listen() { CFRunLoopTimerInvalidate(t); CFRelease(t); refresh(); } }
 
@@ -211,9 +225,38 @@ unsafe fn build_menu() {
     let item = msg!(msg!(msg!(class(c"NSStatusBar"), c"systemStatusBar"), c"statusItemWithLength:", -1.0 => f64), c"retain");
     msg!(item, c"setMenu:", menu => Ptr); MENU.set(menu); BUTTON.set(msg!(item, c"button"));
 }
+/// Biểu tượng 18 điểm, vẽ ở cỡ gấp đôi cho màn hình Retina. Là hình mẫu: chỉ có độ trong, macOS tự tô đen hay trắng theo thanh trình đơn
+unsafe fn image(mode: Mode) -> Ptr {
+    const SIDE: usize = 36;
+    let size = Size { w: SIDE as f64 / 2.0, h: SIDE as f64 / 2.0 };
+    let rep = msg!(msg!(class(c"NSBitmapImageRep"), c"alloc"), c"initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bytesPerRow:bitsPerPixel:",
+        null_mut() => Ptr, SIDE as isize => isize, SIDE as isize => isize, 8 => isize, 4 => isize, 1 => i8, 0 => i8, string("NSDeviceRGBColorSpace") => Ptr, SIDE as isize * 4 => isize, 32 => isize);
+    let data = msg!(rep, c"bitmapData") as *mut u8;
+    if !data.is_null() { for i in 0..SIDE * SIDE {
+        // 16 điểm con mỗi điểm ảnh, cho cạnh chéo và góc bo được mịn
+        let at = |p: usize, k: usize| p as f32 + (k as f32 + 0.5) / 4.0 - SIDE as f32 / 2.0;
+        let n = (0..16).filter(|k| icon_at(mode, at(i % SIDE, k % 4), at(i / SIDE, k / 4)) == Some(false)).count();
+        data.add(i * 4).copy_from_nonoverlapping([0, 0, 0, (n * 255 / 16) as u8].as_ptr(), 4);
+    } }
+    msg!(rep, c"setSize:", size => Size);
+    let img = msg!(msg!(class(c"NSImage"), c"alloc"), c"initWithSize:", size => Size);
+    msg!(img, c"addRepresentation:", rep => Ptr); CFRelease(rep); msg!(img, c"setTemplate:", 1 => i8);
+    img
+}
 unsafe fn refresh() {
     let (mode, english) = with(|a| (a.mode(), a.english()));
-    msg!(BUTTON.get(), c"setTitle:", string(if TAP.get().is_null() && AXIsProcessTrustedWithOptions(null_mut()) == 0 { if english { "V: allow" } else { "V: chờ quyền" } } else { match mode { Mode::Viet => "V", Mode::Off => "E", Mode::Paused => if english { "V paused" } else { "V nghỉ" } } }) => Ptr);
+    let wait = TAP.get().is_null() && AXIsProcessTrustedWithOptions(null_mut()) == 0;
+    let tip = match (wait, mode, english) {
+        (true, _, false) => "Vilex: chờ quyền Trợ năng", (true, _, true) => "Vilex is waiting for Accessibility permission",
+        (_, Mode::Viet, false) => "Vilex: đang bật", (_, Mode::Viet, true) => "Vilex is on",
+        (_, Mode::Off, false) => "Vilex: đang gõ tiếng Anh", (_, Mode::Off, true) => "Vilex is typing English",
+        (_, Mode::Paused, false) => "Vilex: tạm dừng", (_, Mode::Paused, true) => "Vilex is paused",
+    };
+    let icon = image(if wait { Mode::Viet } else { mode }); msg!(icon, c"setAccessibilityDescription:", string(tip) => Ptr);
+    msg!(BUTTON.get(), c"setImage:", icon => Ptr); CFRelease(icon);
+    msg!(BUTTON.get(), c"setImagePosition:", if wait { 2 } else { 1 } => usize); // 2: hình bên trái chữ, 1: chỉ có hình
+    msg!(BUTTON.get(), c"setTitle:", string(match (wait, english) { (false, _) => "", (_, true) => "allow", _ => "chờ quyền" }) => Ptr);
+    msg!(BUTTON.get(), c"setToolTip:", string(tip) => Ptr);
     for i in Item::ALL {
         let v = if i == Item::Login { login() == Some(true) } else { with(|a| a.checked(i)) };
         let it = msg!(MENU.get(), c"itemWithTag:", i as isize => isize);
@@ -289,4 +332,18 @@ pub fn set_login(on: bool) {
 <key>RunAtLoad</key><true/>
 </dict></plist>
 "#));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn notices_a_new_build() {
+        let d = std::env::temp_dir().join(format!("vilex-ban-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap(); let (exe, conf) = (d.join("vilex"), d.join("cai-dat"));
+        assert!(!new_build(&conf, &exe), "không đọc được tệp chạy thì không xoá quyền");
+        std::fs::write(&exe, "một").unwrap(); assert!(new_build(&conf, &exe)); assert!(!new_build(&conf, &exe), "mở lại đúng bản đó thì giữ quyền");
+        std::fs::write(&exe, "hai").unwrap(); assert!(new_build(&conf, &exe)); assert!(!new_build(&conf, &exe));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }
