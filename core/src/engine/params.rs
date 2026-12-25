@@ -166,3 +166,5 @@ pub(super) const HELD_LETTER: f32 = 2.0;
 pub(super) const INITIALS: f32 = 5.0;
 /// A marked name followed by initials: KiênTV
 pub(super) const NAME_INITIALS: f32 = 2.0;
+/// Last vowel pressed twice to cancel a mark: totoo
+pub(super) const CANCELLED_FAR_MARK: f32 = 1.0;

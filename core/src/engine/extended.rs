@@ -52,8 +52,38 @@ impl Engine {
         if self.model.en.contains_key(keys.low.as_str()) && keys.raw != "DD" {
             return;
         }
+        let before = found.len();
         self.add_held_letter(keys, found);
+        let held = found[before..].iter().any(|c| c.marks.typed_tone > 0);
         self.add_abbreviation(keys, found);
+        // vaofoo is vào held down, not a cancelled mark. Without a tone, dadaa is dada
+        if !held {
+            self.add_cancelled_far_mark(keys, found);
+        }
+    }
+
+    /// The last vowel pressed twice to cancel the mark it put on an earlier vowel: toto shows tôt, one
+    /// more o gives toto back. Doubled tone keys (torr) stay as typed, because names end like that: Voss
+    fn add_cancelled_far_mark(&self, keys: &Keys, found: &mut Vec<Candidate>) {
+        let n = keys.chars.len();
+        if self.method == Method::Vni || keys.has_digit || n < 4 {
+            return;
+        }
+        let vowel = keys.chars[n - 1];
+        let pressed_twice = matches!(vowel, 'a' | 'e' | 'o') && keys.chars[n - 2] == vowel;
+        // only one vowel to put the mark on: in khoongoo the mark is already typed
+        let earlier = keys.chars[..n - 2].iter().filter(|c| **c == vowel).count();
+        if !pressed_twice || keys.chars[n - 3] == vowel || earlier != 1 {
+            return;
+        }
+        let once = &keys.raw[..n - 1];
+        found.push(Candidate {
+            lang: Lang::En,
+            id: UNKNOWN,
+            text: once.to_string(),
+            cost: CANCELLED_FAR_MARK,
+            marks: Evidence::default(),
+        });
     }
 
     /// Initials in capitals keep đ and ư: DDL gives ĐL, SDDT gives SĐT, UWBND gives ƯBND.
