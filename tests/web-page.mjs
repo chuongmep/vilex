@@ -164,6 +164,35 @@ const toTelex = sentence =>
 const panel = byId('self-test');
 findButton(panel, 'Bắt đầu đo').click();
 check('bàn phím nằm trong bài đo', keyboard.parentNode === panel, true);
+
+// đoạn đang chọn trong ô của bài đo
+const testBox = byId('test-input');
+const selectInTest = (text, start, end) => {
+  testBox.value = text;
+  testBox.setSelectionRange(start, end);
+};
+selectInTest('abc def', 0, 7);
+type(testBox, 'x');
+check('gõ đè cả đoạn đang chọn', testBox.value, 'x');
+selectInTest('abc def', 0, 7);
+backspace(testBox);
+check('xoá cả đoạn đang chọn', testBox.value, '');
+selectInTest('abc def ghi', 4, 8);
+type(testBox, 'm');
+check('gõ đè đoạn ở giữa', [testBox.value, testBox.selectionStart], ['abc mghi', 5]);
+selectInTest('abc def ghi', 4, 8);
+backspace(testBox);
+check('xoá đoạn ở giữa', [testBox.value, testBox.selectionStart], ['abc ghi', 4]);
+selectInTest('abc def', 0, 7);
+tapShift(testBox);
+check('phím Đổi không xoá đoạn đang chọn', testBox.value, 'abc def');
+selectInTest('abc def', 0, 7);
+type(testBox, 'x');
+const undoInTest = () =>
+  testBox.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'z', ctrlKey: true }));
+undoInTest(); // bỏ chữ x
+undoInTest();
+check('hoàn tác trả lại đoạn vừa bị gõ đè', testBox.value, 'abc def');
 findButton(panel, 'Bỏ bài đo').click();
 check('bỏ bài đo thì bàn phím về chỗ cũ', keyboard.previousElementSibling.className, 'paper');
 
