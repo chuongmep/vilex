@@ -1085,3 +1085,41 @@ fn va_after_english_words() {
         }
     }
 }
+
+/// Each row: method, keys (< is Backspace), text
+fn check(rows: &[(Method, &str, &str)]) {
+    let mut e = plain();
+    for (method, keys, want) in rows {
+        e.method = *method;
+        assert_eq!(
+            simulate(&mut e, Kind::Vilex, keys),
+            *want,
+            "{keys:?} in {method:?}"
+        );
+    }
+}
+
+#[test]
+fn one_letter_too_many_then_deleted() {
+    check(&[
+        (Method::Mix, "khoasm< cuwar ", "khóa cửa "),
+        (Method::Mix, "Kho1am<, ", "Khóa, "),
+        (Method::Mix, "khoasmn<<c ", "khoác "),
+        (
+            Method::Telex,
+            "cuoojc chieens tranhh< vowis ",
+            "cuộc chiến tranh với ",
+        ),
+        (
+            Method::Mix,
+            "ther contactlessv< nayf ",
+            "thẻ contactless này ",
+        ),
+        (Method::Mix, "bij stressk< quas ", "bị stress quá "),
+        // the text on screen is kept when the keys left are no word yet
+        (Method::Mix, "ddaafu< ", "đầ "),
+        (Method::Mix, "truwowsc< ", "trướ "),
+        (Method::Mix, "nowi< ", "nơ "),
+        (Method::Mix, "treen<<<", "t"),
+    ]);
+}

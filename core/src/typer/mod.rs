@@ -17,7 +17,9 @@ use crate::engine::{to_keys, Context, Engine, Lang, Method, Token};
 use crate::sim;
 use crate::syl::parse;
 use std::collections::BTreeSet;
-use word::{after_dot, bare, has_tone, is_letter, looks_like_code, string, AfterDot, BeforeDot};
+use word::{
+    after_dot, bare, has_tone, is_letter, looks_like_code, place_tone, string, AfterDot, BeforeDot,
+};
 
 /// From this much English on, wait for the end of the word before adding marks
 const CALM: u8 = 3;
@@ -376,6 +378,10 @@ impl Typer {
                 word.toned = has_tone(&word.text());
             }
         }
+        if self.kind == Kind::Vilex {
+            let plain = engine.rules.level(&word.raw.to_lowercase(), 0) == 2;
+            word.remember(key, plain);
+        }
         word.push_key(key);
         if word.after_dot != AfterDot::No {
             word.code = !self.is_vietnamese_after_dot(engine, &word);
@@ -471,6 +477,9 @@ impl Typer {
             // so keep exactly the marked text on screen.
             // If the text on screen is the raw keys themselves (an extra q typed and deleted: tooi), decode as usual
             if word.kept && word.text() != keys {
+                // khoám without its m is khóa in the old tone style
+                let text = place_tone(&word.text(), engine.new_style);
+                self.put(&mut word, &text);
                 word.locked = true;
             }
             if let Some(token) = self.decode_with_previous(engine, &mut word, previous, &keys) {
@@ -573,6 +582,19 @@ impl Typer {
 
     /// Removes the last letter of the word being typed
     fn shorten(&mut self, mut word: Word) {
+        let old_len = word.out.len();
+        if word.after_dot == AfterDot::No && word.take_back() {
+            let out = word.out.iter().copied();
+            self.text.splice(word.start..word.start + old_len, out);
+            self.pos = word.end();
+            word.guess = word.text();
+            word.locked = false;
+            // the keys are known, so there is nothing to keep
+            word.kept = false;
+            word.choices.clear();
+            self.cur = Some(word);
+            return;
+        }
         self.remove_before_cursor();
         word.out.pop();
         let text = word.text();
