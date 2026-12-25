@@ -134,16 +134,15 @@ unsafe fn is_roman(mode: Ptr) -> bool {
 
 unsafe fn handle_modifier(proxy: Ptr, event: Ptr) {
     let flags = CGEventGetFlags(event);
-    let tap = match CGEventGetIntegerValueField(event, KEYCODE_FIELD) {
-        keys::SHIFT_LEFT | keys::SHIFT_RIGHT => with(|a| a.mod_key(Mod::Shift, flags & SHIFT != 0)),
-        keys::CONTROL_LEFT | keys::CONTROL_RIGHT => {
-            with(|a| a.mod_key(Mod::Ctrl, flags & CTRL != 0))
-        }
-        _ => {
-            with(App::not_a_tap);
-            None
-        }
+    let (modifier, down) = match CGEventGetIntegerValueField(event, KEYCODE_FIELD) {
+        keys::SHIFT_LEFT | keys::SHIFT_RIGHT => (Mod::Shift, flags & SHIFT != 0),
+        keys::CONTROL_LEFT | keys::CONTROL_RIGHT => (Mod::Ctrl, flags & CTRL != 0),
+        _ => return with(App::not_a_tap),
     };
+    if flags & ALT_CMD != 0 {
+        return with(|a| a.mod_key_in_shortcut(modifier, down));
+    }
+    let tap = with(|a| a.mod_key(modifier, down));
     match tap {
         Some(Tap::Switch) => {
             if let Some(edit) = with(App::switch) {

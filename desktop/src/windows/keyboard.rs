@@ -121,6 +121,13 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
         _ => None,
     };
     if let Some(modifier) = modifier {
+        if [VK_MENU, VK_LWIN, VK_RWIN]
+            .into_iter()
+            .any(|vk| is_held(vk))
+        {
+            with(|a| a.mod_key_in_shortcut(modifier, down));
+            return false;
+        }
         // làm sau khi phím đã nhả hẳn, để ứng dụng không thấy Shift cùng lúc với phím xoá
         if let Some(tap) = with(|a| a.mod_key(modifier, down)) {
             PostMessageW(tray::window(), WM_TAP, (tap == Tap::Toggle) as usize, 0);
