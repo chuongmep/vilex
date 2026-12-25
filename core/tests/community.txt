@@ -158,12 +158,12 @@ teencode | V | ko6ng ku7ng ka8ng | kông kưng kăng | gonhanh#393 | closed
 teencode | T | ddeso | đéo | gonhanh#48 | closed
 
 # Short forms that keep their marks
-abbreviations | T | UWCLN | ƯCLN | Lotus#672 | closed | fails
-abbreviations | T | DDL | ĐL | xkey#299 | closed | fails
-abbreviations | T | DDN | ĐN | xkey#299 | closed | fails
-abbreviations | T | DD | Đ | gonhanh#247 | closed | fails
-abbreviations | T | PhuwowngTH | PhươngTH | VietTelex#138 | closed | fails
-abbreviations | T | KieenTV | KiênTV | VietTelex#138 | closed | fails
+abbreviations | T | UWCLN | ƯCLN | Lotus#672 | closed
+abbreviations | T | DDL | ĐL | xkey#299 | closed
+abbreviations | T | DDN | ĐN | xkey#299 | closed
+abbreviations | T | DD | Đ | gonhanh#247 | closed
+abbreviations | T | PhuwowngTH | PhươngTH | VietTelex#138 | closed
+abbreviations | T | KieenTV | KiênTV | VietTelex#138 | closed
 
 # Mark keys may come in any order
 free key order | T | caanf | cần | xkey#237 | closed

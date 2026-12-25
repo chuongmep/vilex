@@ -70,6 +70,8 @@ pub struct Typer {
 fn marks_code(engine: &Engine, sep: char, keys: &str) -> bool {
     match sep {
         '@' | '_' | '\\' => true,
+        // DD/MM/YYYY, DD-MM: the day in a date, not Đ
+        '/' | '-' | '.' if keys == "DD" => true,
         '-' | '(' | '[' | '=' => engine.is_loan(keys),
         _ => false,
     }

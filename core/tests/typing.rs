@@ -837,3 +837,25 @@ fn held_letters() {
         ("nhaaa hihiii", "nhaaa hihiii"),
     ]);
 }
+
+/// Initials and names followed by initials keep their marks. English initials, dates and code stay as typed
+#[test]
+fn vietnamese_initials() {
+    check_words(&[
+        ("SDDT cuar em", "SĐT của em"),
+        ("HDDND xax", "HĐND xã"),
+        ("DDHQGHN BDDS GDD", "ĐHQGHN BĐS GĐ"),
+        ("UWBND xax", "ƯBND xã"),
+        ("Tooi laf PhuwowngTH", "Tôi là PhươngTH"),
+        ("Kie6nTV", "KiênTV"),
+        ("CHUWX NHUWNGX", "CHỮ NHỮNG"),
+        ("HDD DDR UWB ADD DDoS", "HDD DDR UWB ADD DDoS"),
+        ("the DDL statement", "the DDL statement"),
+        ("DD/MM/YYYY YYYY-MM-DD DD-MM", "DD/MM/YYYY YYYY-MM-DD DD-MM"),
+        (
+            "MacOS NextJS DocsVN GasTV SaaS",
+            "MacOS NextJS DocsVN GasTV SaaS",
+        ),
+        ("DDL^", "DDL"),
+    ]);
+}

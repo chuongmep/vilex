@@ -147,6 +147,11 @@ pub(super) const CODES: &str = " co2 so2 no2 ";
 /// Capital codes with one letter are still read as VNI: O73 is Ở, U73 is Ử
 pub(super) const CAPITAL_VNI: &str = " o73 u73 ";
 
+/// English initials with two d's: a hard disk, memory types, development methods
+pub(super) const ENGLISH_INITIALS: &str =
+    " bdd ddc ddd ddk ddos ddp ddr dds ddt ddx fdd hdd mdd pdd sdd \
+    ssdd tdd vdd ";
+
 /// English loanwords often mixed into Vietnamese that share keys with a syllable. Hand-written list.
 #[rustfmt::skip]
 pub(super) const LOAN_WORDS: &str = " app asap bar bias boom boost boot boots bot box bug burn bus case cast charm chat check \

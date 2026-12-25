@@ -16,9 +16,9 @@ pub(super) struct Keys<'a> {
     pub raw: String,
     pub low: String,
     pub chars: Vec<char>,
-    has_digit: bool,
+    pub has_digit: bool,
     /// letters only
-    all_caps: bool,
+    pub all_caps: bool,
     /// has a capital inside the word: MacBook, iPhone
     inner_caps: bool,
     first_cap: bool,
@@ -187,6 +187,7 @@ impl Engine {
             for c in found.iter_mut().filter(|c| c.lang == Lang::En) {
                 c.lang = Lang::Neutral;
             }
+            self.add_name_with_initials(&keys, &mut found);
             return found;
         }
 

@@ -1,10 +1,18 @@
 //! Words made of a marked syllable and something after it, which no syllable list can hold: vàooo.
-use super::{analyze::Keys, params::*, readings::readings, Candidate, Engine, Lang, Method};
+use super::{
+    analyze::Keys,
+    lexicon::{listed, ENGLISH_INITIALS},
+    params::*,
+    readings::readings,
+    Candidate, Engine, Evidence, Lang, Method,
+};
 use crate::model::UNKNOWN;
-use crate::syl::plain;
+use crate::syl::{is_vowel, plain};
 
 /// Syllables that cost more than this to spell were typed in a very unusual order
 const UNUSUAL_ORDER: f32 = 4.0;
+/// Initials longer than this are not real: HĐND, ĐHQGHN
+const MAX_INITIALS: usize = 8;
 
 impl Engine {
     /// Every way to read these keys as one whole syllable with marks, and nothing left over
@@ -40,10 +48,69 @@ impl Engine {
 
     /// Adds the readings that go past the end of a syllable. English words are left alone
     pub(super) fn add_extended(&self, keys: &Keys, found: &mut Vec<Candidate>) {
-        if self.model.en.contains_key(keys.low.as_str()) {
+        // DD is in the English list because of dates (DD/MM), the typing layer handles those
+        if self.model.en.contains_key(keys.low.as_str()) && keys.raw != "DD" {
             return;
         }
         self.add_held_letter(keys, found);
+        self.add_abbreviation(keys, found);
+    }
+
+    /// Initials in capitals keep đ and ư: DDL gives ĐL, SDDT gives SĐT, UWBND gives ƯBND.
+    /// Nothing else can be a vowel, so real words and code such as ADD stay as typed
+    fn add_abbreviation(&self, keys: &Keys, found: &mut Vec<Candidate>) {
+        let len = keys.chars.len();
+        if self.method == Method::Vni || !keys.all_caps || len < 2 || len > MAX_INITIALS {
+            return;
+        }
+        let bars = keys.low.matches("dd").count();
+        let horns = keys.low.starts_with("uw") as usize;
+        // UWB and the like are English, ư only starts longer initials: ƯCLN, ƯBND
+        let enough = bars > 0 || len >= 4;
+        if keys.has_digit || bars + horns != 1 || !enough || listed(ENGLISH_INITIALS, &keys.low) {
+            return;
+        }
+        let text = keys.low.replace("dd", "đ").replacen("uw", "ư", horns);
+        if text.chars().any(|c| is_vowel(c) && c != 'ư') || text.contains('w') {
+            return;
+        }
+        // CHUWX is chữ in capitals
+        if found
+            .iter()
+            .any(|c| c.lang == Lang::Vi && c.marks.typed() > 0)
+        {
+            return;
+        }
+        found.push(Candidate {
+            lang: Lang::Vi,
+            id: UNKNOWN,
+            text: text.to_uppercase(),
+            cost: INITIALS,
+            marks: one_mark(),
+        });
+    }
+
+    /// A name followed by initials: KieenTV gives KiênTV
+    pub(super) fn add_name_with_initials(&self, keys: &Keys, found: &mut Vec<Candidate>) {
+        let name = keys.raw.trim_end_matches(|c: char| c.is_ascii_uppercase());
+        let initials = &keys.raw[name.len()..];
+        let written = name.starts_with(|c: char| c.is_ascii_uppercase())
+            && name
+                .chars()
+                .skip(1)
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
+        // DocsVN, FastAPI: an English word in front, not a name
+        let english = self
+            .model
+            .en
+            .contains_key(name.to_ascii_lowercase().as_str());
+        if written && !english && (1..=3).contains(&initials.len()) {
+            self.add_with_tail(name, initials, NAME_INITIALS, found);
+            // marks typed as digits also make the whole word look like a code
+            if found.iter().any(|c| c.marks.digits > 0) {
+                found[0].cost = found[0].cost.max(13.0);
+            }
+        }
     }
 
     /// The last letter held down for emphasis: vaofooo gives vàoooo, mayfy gives màyy, khoonggg gives
@@ -80,6 +147,15 @@ impl Engine {
             });
             found.append(&mut held);
         }
+    }
+}
+
+/// Evidence for a word with exactly one mark, typed as letters
+fn one_mark() -> Evidence {
+    Evidence {
+        typed_hats: 1,
+        letters: 1,
+        ..Evidence::default()
     }
 }
 
