@@ -100,12 +100,20 @@ fn tag(url: &str) -> Option<String> {
     Some(tag.trim_start_matches('v').to_string())
 }
 
-/// 0.2.0 mới hơn 0.1.9, và 0.1.0 mới hơn 0.1.0-alpha
+/// 0.2.0 mới hơn 0.1.9, 0.1.0 mới hơn 0.1.0-alpha, và 0.1.0-beta.10 mới hơn 0.1.0-beta.9.
+/// Phần sau dấu gạch so theo SemVer: từng đoạn một, đoạn toàn số so theo số và đứng dưới đoạn có chữ
 fn newer(a: &str, b: &str) -> bool {
     let parts = |version: &str| {
         let (numbers, pre) = version.split_once('-').unwrap_or((version, ""));
         let numbers: Vec<u32> = numbers.split('.').map(|x| x.parse().unwrap_or(0)).collect();
-        (numbers, pre.is_empty(), pre.to_string())
+        let pre_parts: Vec<(bool, u64, String)> = pre
+            .split('.')
+            .map(|x| {
+                x.parse()
+                    .map_or((true, 0, x.to_string()), |n| (false, n, String::new()))
+            })
+            .collect();
+        (numbers, pre.is_empty(), pre_parts)
     };
     parts(a) > parts(b)
 }
@@ -155,6 +163,11 @@ mod tests {
             ("0.1.0-alpha.2", "0.1.0-alpha"),
             ("0.1.0-beta", "0.1.0-alpha"),
             ("0.1.1-alpha", "0.1.0"),
+            ("0.1.0-beta.10", "0.1.0-beta.9"),
+            ("0.1.0", "0.1.0-beta.10"),
+            ("0.1.0-rc.1", "0.1.0-beta.10"),
+            ("0.1.0-beta.1.1", "0.1.0-beta.1"),
+            ("0.1.0-beta", "0.1.0-10"),
         ] {
             assert!(newer(a, b), "{a} {b}");
             assert!(!newer(b, a), "{b} {a}");
