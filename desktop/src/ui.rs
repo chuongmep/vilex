@@ -39,7 +39,10 @@ pub fn run() {
     // lần nào mở cũng bắt đầu ở cỡ thu nhỏ
     if config.wide { config.wide = false; config.save(); os::changed(); }
     std::thread::spawn(move || for c in l.incoming().flatten() { std::thread::spawn(move || s.serve(c)); });
-    if !os::window(&url) { s.wait(&url, size(false)); }
+    if os::window(&url) { return; }
+    // cửa sổ riêng không dùng được, có khi đã tiêu mất khoá mở trang: làm khoá mới rồi mở bằng trình duyệt
+    let key = secret(); *s.door.lock().unwrap() = Some(key.clone()); s.stay(IDLE);
+    s.wait(&format!("http://127.0.0.1:{}/?k={key}", s.port), size(false));
 }
 /// Hai cỡ cố định của phần nội dung: thu nhỏ và mở rộng. Không chiều nào quá 500, để vừa màn hình 13 inch. Trang giữ cùng hai số này trong SIZE
 pub fn size(wide: bool) -> (u32, u32) { if wide { (480, 500) } else { (300, 430) } }
