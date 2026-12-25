@@ -26,6 +26,8 @@ const TOGGLE: c_uint = 1;
 
 /// Phím vừa nhả ra
 const RELEASE: c_uint = 1 << 30;
+/// Năm nút chuột đang giữ
+const MOUSE: c_uint = 0x1f << 8;
 /// Ctrl, Alt, Super (hai cách ghi), Hyper, Meta
 const SHORTCUT: c_uint = 1 << 2 | 1 << 3 | 1 << 6 | 1 << 26 | 1 << 27 | 1 << 28;
 /// Như SHORTCUT nhưng bỏ Ctrl và thêm AltGr: đang giữ thì Shift, Ctrl không phải là chạm
@@ -125,10 +127,12 @@ unsafe extern "C" fn on_focus_in(engine: Ptr, _: Ptr) {
     show_menu(engine);
 }
 
-/// Ứng dụng tự nhận nốt chữ tạm (COMMIT_ON_LEAVE), ở đây chỉ cần quên
+/// Ứng dụng tự nhận nốt chữ tạm (COMMIT_ON_LEAVE), ở đây chỉ cần quên.
+/// IBus không báo chuột, nhưng bấm chuột vào ô nhập hay sang chỗ khác thì có tín hiệu này
 unsafe extern "C" fn on_leave(_: Ptr, _: Ptr) {
     SHOWN.take();
     with(|a| {
+        a.not_a_tap();
         a.typer.forget();
         a.save_words();
     });
@@ -170,6 +174,9 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
     if down && with(App::sync) {
         flush(engine);
         show_menu(engine);
+    }
+    if state & MOUSE != 0 {
+        with(App::not_a_tap);
     }
     match keyval {
         keys::SHIFT_LEFT | keys::SHIFT_RIGHT => {
@@ -374,5 +381,32 @@ mod tests {
         }
         // Alt nhấn sau Shift
         assert_eq!(tap(&[(shift, 0), (ALT_LEFT, 1)], Mod::Shift), None);
+    }
+
+    /// Giữ Ctrl+Shift, chuột làm gì đó, rồi nhả Shift
+    fn ctrl_shift(mouse: impl FnOnce()) -> Option<Tap> {
+        unsafe {
+            handle_key(null_mut(), keys::CTRL_LEFT, 0);
+            handle_key(null_mut(), keys::SHIFT_LEFT, 1 << 2);
+        }
+        mouse();
+        let tap = with(|a| a.mod_key(Mod::Shift, false));
+        with(|a| a.mod_key(Mod::Ctrl, false));
+        tap
+    }
+
+    #[test]
+    fn mouse_click_is_not_a_toggle() {
+        const LEFT_BUTTON: c_uint = 1 << 8;
+        const ALT_LEFT: c_uint = 0xffe9;
+        assert_eq!(ctrl_shift(|| ()), Some(Tap::Toggle));
+        // bấm vào ô nhập thì ứng dụng gửi reset
+        let click = || unsafe { on_leave(null_mut(), null_mut()) };
+        assert_eq!(ctrl_shift(click), None);
+        // nút chuột còn giữ lúc một phím vừa nhả
+        let drag = || unsafe {
+            handle_key(null_mut(), ALT_LEFT, RELEASE | LEFT_BUTTON);
+        };
+        assert_eq!(ctrl_shift(drag), None);
     }
 }

@@ -2,6 +2,8 @@
 
 /// Giữ lâu hơn mức này thì không phải là chạm
 const MAX_TAP_MS: u128 = 400;
+/// Giữ Ctrl+Shift lâu hơn mức này là đang làm việc khác, như kéo chuột. Đủ rộng cho người bấm thong thả
+const MAX_TOGGLE_MS: u128 = 2000;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mod {
@@ -27,7 +29,7 @@ pub struct Taps {
     both: bool,
     /// chưa có phím nào khác hay chuột chen vào
     clean: bool,
-    /// lúc bắt đầu giữ, tính bằng mili giây
+    /// lúc bắt đầu giữ, hoặc lúc giữ đủ cả hai phím, tính bằng mili giây
     since: u128,
 }
 
@@ -41,7 +43,7 @@ impl Taps {
             return;
         }
         if self.shift && self.ctrl {
-            self.both = true;
+            (self.both, self.since) = (true, ms);
         } else {
             (self.both, self.clean, self.since) = (false, true, ms);
         }
@@ -57,7 +59,7 @@ impl Taps {
             return None;
         }
         if self.both {
-            return Some(Tap::Toggle);
+            return (ms - self.since < MAX_TOGGLE_MS).then_some(Tap::Toggle);
         }
         (modifier == switch && ms - self.since < MAX_TAP_MS).then_some(Tap::Switch)
     }
@@ -88,5 +90,13 @@ mod tests {
         assert_eq!(t.up(Mod::Shift, 950, Mod::Shift), None);
         t.down(Mod::Ctrl, 0);
         assert_eq!(t.up(Mod::Ctrl, 90, Mod::Shift), None);
+        // giữ Ctrl trước bao lâu cũng được, chỉ tính lúc giữ cả hai
+        t.down(Mod::Ctrl, 0);
+        t.down(Mod::Shift, 5000);
+        assert_eq!(t.up(Mod::Shift, 6500, Mod::Shift), Some(Tap::Toggle));
+        assert_eq!(t.up(Mod::Ctrl, 6600, Mod::Shift), None);
+        t.down(Mod::Ctrl, 0);
+        t.down(Mod::Shift, 50);
+        assert_eq!(t.up(Mod::Shift, 3000, Mod::Shift), None);
     }
 }

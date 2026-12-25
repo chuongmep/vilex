@@ -41,6 +41,9 @@ gnome() {
   case "$1$now" in
     them*\'vilex\'*) return 0 ;;
     them*\)\]) new="${now%]}, ('ibus', 'vilex')]" ;;
+    them*\[\]) new="[('xkb', 'us'), ('ibus', 'vilex')]" ;;
+    # chỉ còn mình Vilex thì để lại bàn phím us, như with_vilex trong register.rs
+    bot"[('ibus', 'vilex')]") new="[('xkb', 'us')]" ;;
     bot*\'vilex\'*) new=$(echo "$now" | sed "s/, ('ibus', 'vilex')//; s/('ibus', 'vilex'), //") ;;
     *) return 1 ;;
   esac
@@ -50,6 +53,9 @@ gnome() {
 if [ "$1" = "--go" ]; then
   as_root --quyen-go
   gnome bot || true
+  # xoá dấu đã thêm bộ gõ (register.rs), để cài lại thì Vilex được thêm lại. Đường dẫn giống config_dir trong config.rs
+  config=${XDG_CONFIG_HOME:-${HOME:+$HOME/.config}}
+  [ -z "$config" ] || rm -f "$config/vilex/da-them-bo-go" || true
   ibus restart 2>/dev/null || true
   echo "Đã gỡ Vilex."
   exit 0
