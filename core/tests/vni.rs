@@ -130,5 +130,5 @@ fn vni_cases() {
     for (g, (b, n)) in &sum { println!("{g}: sai {b} trên {n}"); }
     println!("tổng VNI: sai {} trên {}", bad.len(), all.len());
     assert!(all.len() >= 50_000, "phải có ít nhất 50.000 ca, đang có {}", all.len());
-    assert!(bad.len() <= MOST_BAD, "VNI sai {} ca, nhiều hơn mức cho phép {MOST_BAD}", bad.len());
+    assert!(bad.len() == MOST_BAD, "VNI sai {} ca, nhiều hơn mức cho phép {MOST_BAD}", bad.len());
 }
