@@ -1,7 +1,7 @@
 //! Lists every reading of a word: Vietnamese, English, loanword, code. Does not look at neighbours yet.
 use super::{
     keys::{is_tone_letter, to_keys},
-    lexicon::{find_hint, listed, CAPITAL_VNI, CODES},
+    lexicon::{find_hint, listed, CAPITAL_VNI, CODES, DIGIT_TERMS},
     params::*,
     readings::{readings, Reading, TypedMarks},
     Candidate, Engine, Evidence, Lang, Method,
@@ -191,7 +191,7 @@ impl Engine {
             return found;
         }
 
-        if is_iphone(&keys.low) {
+        if is_iphone(&keys.low) || listed(DIGIT_TERMS, &keys.low) {
             return found;
         }
 

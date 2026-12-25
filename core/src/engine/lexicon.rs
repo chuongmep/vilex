@@ -144,6 +144,8 @@ const HINTS: [Hint; 15] = [
 
 /// Formulas and codes often written in capitals that match the VNI keys of a word
 pub(super) const CODES: &str = " co2 so2 no2 ";
+/// Business terms read with English letters and a digit in the middle. o2o is not ồ
+pub(super) const DIGIT_TERMS: &str = " b2b b2c c2c o2o p2p ";
 /// Capital codes with one letter are still read as VNI: O73 is Ở, U73 is Ử
 pub(super) const CAPITAL_VNI: &str = " o73 u73 ";
 
@@ -156,11 +158,11 @@ pub(super) const ENGLISH_INITIALS: &str =
 #[rustfmt::skip]
 pub(super) const LOAN_WORDS: &str = " app asap bar bias boom boost boot boots bot box bug burn bus case cast charm chat check \
     cheers chef chip chips class clip code combo cool cost course cron cup cups deal demo \
-    design dev disk door dress drums error ex farm file fit fix flex food form free game gas \
+    design dev disk door dress drums error ex farm file fit fix flex fomo food form free game gas \
     gif gift gifts gym host hosts how hub inbox jeans jet job laser last lazy lens less like \
     link list live look loop loops loot mail mask max meet meme menu mess message mix mobile \
-    mood most nerf next norm now offer order out owner page paper park part party pass past \
-    pasta paste per pet pets plus pose post poster power pro push queen quest queue report \
+    momo mood most nerf next norm now offer order out owner page paper park part party pass past \
+    pasta paste per pet pets plus pose post poster power pro push queen quest queue queues report \
     reset resort rest review roast robot room root rose router sale scan server set setup sex \
     sexy ship shop show sir six size slow smart snack sofa software sort source spa staff \
     star start status step stock store story stress style super support surf task tasks tax \

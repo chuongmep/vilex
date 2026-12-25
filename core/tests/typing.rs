@@ -906,3 +906,16 @@ fn unusual_names() {
         ("look hawk photo auto", "look hawk photo auto"),
     ]);
 }
+
+/// A number right after a word, and terms with a digit in the middle
+#[test]
+fn numbers_after_words() {
+    check_words(&[
+        ("to6i2024 pho6i87", "tôi2024 phôi87"),
+        ("mo62 mo621", "mồ mố"),
+        ("mo6 hinhf o2o b2b", "mô hình o2o b2b"),
+        ("h264 mp3 win98 n8n e5p20 a4", "h264 mp3 win98 n8n e5p20 a4"),
+        ("chuyeenr qua momo nhes", "chuyển qua momo nhé"),
+        ("queues fomo", "queues fomo"),
+    ]);
+}

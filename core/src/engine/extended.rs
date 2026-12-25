@@ -64,6 +64,7 @@ impl Engine {
         }
         self.add_stray_letter(keys, found);
         self.add_joined_word(keys, found);
+        self.add_number_tail(keys, found);
     }
 
     /// The last vowel pressed twice to cancel the mark it put on an earlier vowel: toto shows tôt, one
@@ -130,6 +131,25 @@ impl Engine {
                 // the digits are marks, so this is not a code
                 found[0].cost = found[0].cost.max(13.0);
             }
+        }
+    }
+
+    /// A real number right after a word whose vowel marks were typed as digits: to6i2024 gives tôi2024.
+    /// The digits must fit no reading of the whole word: mo621 is still mố
+    fn add_number_tail(&self, keys: &Keys, found: &mut Vec<Candidate>) {
+        let head = keys.raw.trim_end_matches(|c: char| c.is_ascii_digit());
+        let number = &keys.raw[head.len()..];
+        // 6 to 9 inside the word: e5p20 and the like could be a code
+        let marked = head.contains(|c| matches!(c, '6'..='9'));
+        let already = found
+            .iter()
+            .any(|c| c.lang == Lang::Vi && c.marks.is_full() && c.marks.typed() > 0);
+        if self.method == Method::Telex || number.len() < 2 || !marked || already {
+            return;
+        }
+        self.add_with_tail(head, number, NUMBER_TAIL, found);
+        if found.iter().any(|c| c.marks.digits > 0) {
+            found[0].cost = found[0].cost.max(13.0);
         }
     }
 
