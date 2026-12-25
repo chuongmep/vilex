@@ -135,6 +135,53 @@ type(box, 'hocj nihongo voiws sensei ');
 check('gõ tiếng Nhật', box.value, 'học 日本語 với 先生 ');
 byId('japanese').click();
 
+// ---- hoàn tác lấy lại chữ đã xoá
+
+const pressUndo = () =>
+  box.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'z', ctrlKey: true }));
+// trình duyệt tự đổi chữ rồi mới báo, như khi cắt và dán
+const browserEdit = value => {
+  box.value = value;
+  box.dispatchEvent(new window.InputEvent('input', { bubbles: true }));
+};
+const typeAll = () => {
+  clear();
+  type(box, 'mua hai ba boosn');
+};
+const FULL = 'mua hai ba bốn';
+
+typeAll();
+box.select();
+backspace(box);
+check('xoá đoạn chọn', box.value, '');
+pressUndo();
+check('hoàn tác sau khi xoá đoạn chọn', box.value, FULL);
+typeAll();
+browserEdit('');
+pressUndo();
+check('hoàn tác sau khi cắt', box.value, FULL);
+browserEdit(`${FULL} DAN`);
+pressUndo();
+check('hoàn tác sau khi dán', box.value, FULL);
+typeAll();
+box.select();
+type(box, 'xin');
+check('gõ đè lên đoạn chọn', box.value, 'xin');
+pressUndo();
+check('hoàn tác sau khi gõ đè', box.value, FULL);
+pressUndo();
+check('hoàn tác tiếp về bước trước nữa', box.value, 'mua hai ba ');
+clear();
+type(box, 'mua hai ');
+for (let i = 0; i < 4; i++) backspace(box);
+check('xoá lùi qua một từ', box.value, 'mua ');
+pressUndo();
+check('hoàn tác sau khi xoá lùi qua một từ', box.value, 'mua hai ');
+clear();
+clear();
+pressUndo();
+check('hoàn tác sau khi xoá hết hai lần', box.value, 'mua hai ');
+
 // ---- bảng 30 vấn đề
 
 const issueRows = () => byId('table-issues').tBodies[0].rows.length;

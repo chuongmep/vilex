@@ -25,6 +25,10 @@ let japanese = null;
 let rawKeys = '';
 // các lần người dùng đổi từ, mỗi lần là [phím, chữ], để lần sau mở trang vẫn nhớ
 const learned = [];
+// chữ còn lại sau mỗi lần gõ đè lên đoạn chọn. Lõi giữ cả bước này, nên lúc hoàn tác phải bỏ qua nó
+const typedOver = [];
+// đợt xoá lùi gần nhất: chữ và con trỏ trước khi xoá, chữ còn lại, và đã xoá hết từ nào chưa
+let erased = null;
 // câu mẫu có chỗ gõ thiếu dấu, đừng để máy tưởng đó là thói quen của người dùng
 let afterDemo = false;
 let demoTimer = 0;
@@ -128,6 +132,7 @@ export function refreshLanguage() {
 function syncFromInput() {
   const { value, selectionStart: start, selectionEnd: end } = input;
   if (start !== end) {
+    saveUndo();
     typer.setText(value.slice(0, start) + value.slice(end), start);
     rawKeys = '';
     return true;
@@ -143,12 +148,14 @@ function applyKey(key) {
     return;
   }
   if (key === Key.BACKSPACE) {
-    if (!selectionRemoved) typer.backspace();
+    if (!selectionRemoved) backspace();
     rawKeys = rawKeys.slice(0, -1);
   } else if (key === Key.SWITCH) {
     switchWord();
   } else {
+    const before = typer.text;
     typer.pressKey(key);
+    if (selectionRemoved && typer.cur) typedOver.push(before);
     rawKeys = typer.pos === typer.text.length ? rawKeys + key : '';
   }
   if (!typer.text) rawKeys = '';
@@ -181,14 +188,45 @@ function switchWord({ remember = true } = {}) {
   showMessage(t('Đã đổi thành {0}. Chạm nữa để xem cách khác.', word.out));
 }
 
-function undo() {
+// Lõi không nhớ gì khi setText, nên gọi hàm này trước khi thay chữ
+function saveUndo() {
+  typer.saveUndo();
+  erased = null;
+}
+
+// Lõi không giữ chữ khi xoá lùi hết một từ, nên nhớ lại ở đây chữ trước khi bắt đầu xoá
+function backspace() {
+  const { text, pos, cur } = typer;
+  const start = erased?.after === text ? erased : { text, pos, wordGone: false };
+  typer.backspace();
+  const wordGone = start.wordGone || Boolean(cur && !typer.cur);
+  erased = { ...start, wordGone, after: typer.text };
+}
+
+function undoOnce() {
+  if (erased?.wordGone && erased.after === typer.text) {
+    typer.setText(erased.text, erased.pos);
+    erased = null;
+    return;
+  }
   typer.undo();
+  if (typedOver.length && typedOver.at(-1) === typer.text) {
+    typedOver.pop();
+    typer.undo();
+  }
+}
+
+function undo() {
+  const { text } = typer;
+  undoOnce();
+  // chữ vừa lấy ra có thể giống hệt chữ đang có
+  if (typer.text === text) undoOnce();
   rawKeys = '';
   render();
 }
 
 function clear() {
-  typer.saveUndo();
+  saveUndo();
   typer.setText('', 0);
   rawKeys = '';
   render();
@@ -303,6 +341,7 @@ input.addEventListener('input', () => {
     showTooLong();
   }
   if (!typer) return;
+  if (input.value !== typer.text) saveUndo();
   typer.setText(input.value, input.selectionStart);
   rawKeys = '';
   renderHints();
