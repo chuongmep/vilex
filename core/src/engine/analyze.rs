@@ -80,6 +80,12 @@ fn held_shift(chars: &[char], caps: &[bool]) -> bool {
     only_first_two && (doubled || hooked)
 }
 
+/// ip15, ip11 là đời iPhone. Không ai gõ ịp bằng cách sửa thanh như vậy
+fn is_iphone(low: &str) -> bool {
+    low.strip_prefix("ip")
+        .is_some_and(|n| n.len() == 2 && n.bytes().all(|c| c.is_ascii_digit()))
+}
+
 /// Viết hoa chữ ra theo cách người dùng đã gõ
 fn match_case(raw: &str, text: String) -> String {
     let letters: Vec<char> = raw.chars().filter(|c| c.is_alphabetic()).collect();
@@ -181,6 +187,10 @@ impl Engine {
             for c in found.iter_mut().filter(|c| c.lang == Lang::En) {
                 c.lang = Lang::Neutral;
             }
+            return found;
+        }
+
+        if is_iphone(&keys.low) {
             return found;
         }
 

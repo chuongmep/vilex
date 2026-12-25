@@ -155,3 +155,8 @@ pub(super) const ALONE: f32 = 10.0;
 pub(super) const RETYPED_TONE: f32 = 6.0;
 /// Phạt mỗi dấu máy tự thêm khi người dùng tắt Đoán dấu còn thiếu
 pub(super) const GUESS_OFF: f32 = 12.0;
+/// Hai kênh gõ dấu (bằng chữ, bằng số) chênh nhau hơn mức này thì coi như đã biết người này quen
+/// kênh nào. Một dấu đã gõ là đủ, xem other_channel
+pub(super) const SURE_CHANNEL: f32 = 2.0;
+/// Phạt cách hiểu số là dấu trong a4, co2, top1 khi người gõ quen gõ dấu bằng chữ
+pub(super) const REAL_NUMBER: f32 = 20.0;

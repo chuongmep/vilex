@@ -77,6 +77,51 @@ fn only_typed_marks_by_default() {
     }
 }
 
+/// Kiểu Mix: đang gõ dấu bằng chữ thì a4, co2, top1 là số thật. Gõ dấu bằng số, hoặc chưa biết gõ
+/// kiểu nào, thì số vẫn là dấu
+#[test]
+fn real_numbers_after_letters() {
+    for (keys, want) in [
+        ("mua ip15 ", "mua ip15 "),
+        ("Ip11 ip13 ", "Ip11 ip13 "),
+        ("in giaays a4 ", "in giấy a4 "),
+        ("khis co2 ", "khí co2 "),
+        ("khis co2 nhieeuf ", "khí co2 nhiều "),
+        ("trinhf ddooj a2 ", "trình độ a2 "),
+        ("trinhf ddooj a2 cuar tooi ", "trình độ a2 của tôi "),
+        ("khoois a1 ", "khối a1 "),
+        ("phongf a12 ", "phòng a12 "),
+        ("khoois a1, a2 ", "khối a1, a2 "),
+        ("ddangs top1 ", "đáng top1 "),
+        ("ddwngs top1 theem laanf nuwax ", "đứng top1 thêm lần nữa "),
+        // gõ mũ bằng chữ, gõ thanh bằng số
+        ("tooi ddi hoc5 ", "tôi đi học "),
+        ("tooi yeeu me5 ", "tôi yêu mẹ "),
+        ("tooi vi21 ", "tôi ví "),
+        ("kyx o73 hamaf ", "kỹ ở hầm "),
+        // gõ dấu bằng số
+        ("d9e61n a2 ", "đến à "),
+        ("the61 a2 box a2 ", "thế à box à "),
+        ("con co2 ", "con cò "),
+        ("a2 ", "à "),
+        ("co2 ", "cò "),
+        ("push le6n server ", "push lên server "),
+        ("server giup1 team ", "server giúp team "),
+        ("server nay2 team ", "server này team "),
+    ] {
+        assert_eq!(
+            simulate(&mut plain(), Kind::Vilex, keys),
+            want,
+            "gõ {keys:?}"
+        );
+    }
+    // người dùng đã tự đổi thì theo ý họ
+    let mut e = plain();
+    e.fix("a2", "à");
+    let before = ["trinhf", "a2"];
+    assert_eq!(e.decode(&before, &[], Default::default())[1].text, "à");
+}
+
 /// Người dùng chọn hẳn một kiểu gõ
 #[test]
 fn one_method_only() {
