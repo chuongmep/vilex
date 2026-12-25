@@ -342,3 +342,87 @@ fn only_a_shift_tap_turns_va_back_into_vaf() {
         assert_eq!(text(&out), want);
     }
 }
+
+/// Enter in the scripts below, sent to the app after the last word is finished
+const ENTER: char = '\n';
+/// A mouse click, an arrow key or a shortcut such as Ctrl+Backspace: the app may have moved the cursor
+const CLICK: char = '\u{1}';
+
+/// Types a script the way the system hooks do and returns the text the app ends up with
+fn replay(a: &mut App, script: &str) -> String {
+    let mut app: Vec<char> = vec![];
+    for c in script.chars() {
+        let (key, own) = match c {
+            '<' => (Key::Backspace, None),
+            ENTER => (Key::Close, Some(ENTER)),
+            CLICK => (Key::Other, None),
+            c => (Key::Char(c), None),
+        };
+        match (a.press(key), c) {
+            (Some(edit), _) => edit.apply(&mut app),
+            (None, '<') => {
+                app.pop();
+            }
+            (None, ENTER | CLICK) => {}
+            (None, c) => app.push(c),
+        }
+        app.extend(own);
+    }
+    app.iter().collect()
+}
+
+/// Bugs of other input methods that come from Enter, clicks and lost focus rather than from spelling.
+/// The apps themselves cannot run here, only what Vilex asks them to do
+#[test]
+fn reports_about_enter_and_clicks() {
+    for (report, script, want) in [
+        // the last word came back after Enter in chat boxes
+        (
+            "ibus-bamboo#574",
+            "xin chaof\nbanj ",
+            "xin chào\nbạn ".to_string(),
+        ),
+        ("ibus-bamboo#447", "chaof\n\n", "chào\n\n".into()),
+        ("ibus-bamboo#589", "nguwowif mays\n", "người máy\n".into()),
+        // a click carried the last word away, or the next mark went into the old word
+        ("ibus-bamboo#385", "chaof\u{1}banj ", "chàobạn ".into()),
+        ("fcitx5-lotus#759", "tieengs \u{1}s ", "tiếng s ".into()),
+        ("goxkey#75", "toan\u{1}f", "toanf".into()),
+        // the first word after a focus change was not turned back into English
+        ("xkey#335", "\u{1}window ", "window ".into()),
+        // Ctrl+Backspace removed the word, then marks stopped working
+        (
+            "VKey#57",
+            "vieetj \u{1}<<<<<tieengs vieetj ",
+            "tiếng việt ".into(),
+        ),
+        // Backspace stopped at the first letter
+        ("fcitx5-unikey#9", "gox<<", "".into()),
+        // a key held down
+        (
+            "fcitx5-lotus#472",
+            "kkkkkkkkkk hahaha ",
+            "kkkkkkkkkk hahaha ".into(),
+        ),
+    ] {
+        assert_eq!(replay(&mut App::at(None), script), want, "{report}");
+    }
+}
+
+/// Shift held for capitals or with Space is not a tap, and English mode leaves every key alone
+#[test]
+fn reports_about_shift_and_english_mode() {
+    for (report, keys, want) in [
+        ("ibus-bamboo#42", " ", " "),
+        ("ibus-unikey#21", "VIEETJ", "VIỆT"),
+        ("fcitx5-lotus#691", "CHUWX", "CHỮ"),
+    ] {
+        let mut a = App::at(None);
+        a.mod_key(Mod::Shift, true);
+        assert_eq!(feed(&mut a, keys), want, "{report}");
+        assert_eq!(a.mod_key(Mod::Shift, false), None, "{report}");
+    }
+    let mut a = App::at(None);
+    a.toggle(Item::On);
+    assert_eq!(feed(&mut a, "tinhs "), "tinhs ", "xkey#206");
+}

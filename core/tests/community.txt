@@ -4,11 +4,18 @@
 # The expected text comes from the report or from Vietnamese spelling, never from what Vilex prints. Where the report
 # only names the word, the keys are the usual ones for it. A space is added after each case to finish the word.
 # fails marks a case that Vilex still gets wrong. Remove the mark once it works.
-# The 8 marks left are kept on purpose, see docs/development.md.
-# Reports: bamboo-core is bamboo-vi/bamboo-core, Funput is Funput/Funput, futo is futo-org/android-keyboard,
-# gonhanh is khaphanspace/gonhanh.org, Lotus is LotusInputMethod/fcitx5-lotus, ngosen is ngosen/ngosen, OpenKey is
-# tuyenvm/OpenKey, PHTV is PhamHungTien/PHTV, VietTelex is ptrinh/VietTelex, VKey is phatMT97/VKey, xkey is
-# xmannv/xkey, all on GitHub.
+# docs/development.md says why each marked case fails and which ones are kept on purpose.
+# Reports are named project#issue. voz#number is a thread on voz.vn. The other projects are on GitHub:
+# ArecaIME xhkzeroone/ArecaIME, avim 1ec5/avim, bamboo-core bamboo-vi/bamboo-core, bogo BoGoEngine/bogo-python,
+# buttre dxsl-org/buttre, dkey ninhhaidang/dkey, EVKey lamquangminh/EVKey, fcitx-unikey fcitx/fcitx-unikey,
+# fcitx5-unikey fcitx/fcitx5-unikey, Funput Funput/Funput, futo futo-org/android-keyboard,
+# gonhanh khaphanspace/gonhanh.org, goxkey huytd/goxkey, goxviet nihmtaho/goxviet-ime,
+# ibus-bamboo BambooEngine/ibus-bamboo, ibus-ngosen ngosen/ibus-ngosen, ibus-teni teni-ime/ibus-teni,
+# Lotus LotusInputMethod/fcitx5-lotus, NAKL huyphan/NAKL, ngosen ngosen/ngosen, OpenKey tuyenvm/OpenKey,
+# PHTV PhamHungTien/PHTV, rustkey bigin-guild/rustkey, rustype tr-nam/rustype, TuiGoTiengViet captajn/TuiGoTiengViet,
+# vi-rs ZeroX-DG/vi-rs, viet-ime donamvn/viet-ime, VietTelex ptrinh/VietTelex, VietType dinhngtu/VietType,
+# VKey phatMT97/VKey, VN_IME glmanhtu/VN_IME, VN-IME glmanhtu/VN-IME-for-Sublime-Text, vnkey marixdev/vnkey,
+# xkey xmannv/xkey, ZeroKey ThaiDat/ZeroKey.
 
 # Letters that were deleted must not come back
 deleted keys | T | chuws<ajk | chạk | OpenKey#344 | open
@@ -18,6 +25,17 @@ deleted keys | T | nhaamff<f | nhầm | xkey#174 | closed
 deleted keys | T | coongx<<<oongf | cồng | VKey#178 | closed
 deleted keys | T | coongx<<<uwowngf | cường | VKey#178 | closed
 deleted keys | V | lo64<o64 | lỗ | gonhanh#298 | closed
+deleted keys | T | khooo<<o | khô | OpenKey#25 | open
+deleted keys | T | thaaa<<<aa | thâ | OpenKey#145 | open | fails
+deleted keys | T | as<<z | z | OpenKey#100 | closed
+deleted keys | T | es<<z | z | OpenKey#100 | closed
+deleted keys | T | suwarn< | sửa | OpenKey#70 | closed
+deleted keys | T | nhanhsh< | nhánh | ArecaIME#4 | closed
+deleted keys | T | Meee<<<Phee | Phê | gonhanh#217 | closed
+deleted keys | T | airrw< | air | VietTelex#25 | closed
+deleted keys | T | serv<r | ser | gonhanh#197 | closed
+deleted keys | T | gox<<<gox | gõ | fcitx5-unikey#9 | closed
+deleted keys | V | a0<1 | á | VKey#70 | closed | fails
 
 # Going back into a finished word
 fix after space | T | bong,s<<s | bóng | VKey#281 | open
@@ -26,6 +44,15 @@ fix after space | T | ban <j | bạn | VietTelex#227 | open
 fix after space | V | ca1 <2 | cà | VKey#58 | closed
 fix after space | T | buowc <s | bước | Funput#816 | open
 fix after space | T | side b<<bar | sidebar | Funput#818 | open
+fix after space | T | thasy <a | thấy | VietTelex#40 | closed
+fix after space | T | an <w | ăn | VietTelex#52 | closed
+fix after space | T | nhu <w | như | Lotus#366 | closed
+fix after space | T | chuc <s | chúc | Funput#179 | closed
+fix after space | T | vien <e | viên | Funput#179 | closed
+fix after space | T | go go go<<<x | go gõ | goxkey#22 | closed
+fix after space | T | reset <s | resets | fcitx5-unikey#28 | closed
+fix after space | T | nguyeen <x | nguyễn | voz#1305051 | closed
+fix after space | V | Ma2u <1 | Máu | voz#1300261 | closed
 
 # Pressing the same key again takes the mark off, and the undone word stays as shown after a space
 undo a mark | T | torr | tor | gonhanh#430 | open | fails
@@ -47,6 +74,25 @@ undo a mark | T | simss | sims | gonhanh#142 | closed
 undo a mark | T | sess | ses | gonhanh#296 | closed | fails
 undo a mark | T | momoo | momo | gonhanh#348 | closed
 undo a mark | T | fomoo | fomo | gonhanh#355 | closed
+undo a mark | T | imss | ims | gonhanh#118 | closed
+undo a mark | T | usser | user | gonhanh#118 | closed
+undo a mark | T | qww | qw | xkey#255 | closed | fails
+undo a mark | T | :wwq | :wq | VietTelex#168 | closed | fails
+undo a mark | T | wwork | work | PHTV#176 | closed | fails
+undo a mark | T | wworld | world | PHTV#176 | closed | fails
+undo a mark | T | wwait | wait | PHTV#176 | closed | fails
+undo a mark | T | wwhat | what | PHTV#176 | closed | fails
+undo a mark | T | raisse | raise | ibus-teni#22 | closed
+undo a mark | T | syss | sys | bogo#11 | open
+undo a mark | T | huawwei | huawei | VietTelex#77 | closed
+undo a mark | T | swwe | swe | goxkey#78 | closed | fails
+undo a mark | T | aaa | aa | dkey#2 | closed | fails
+undo a mark | T | ddd | dd | vi-rs#30 | closed
+undo a mark | T | aww | aw | dkey#2 | closed | fails
+undo a mark | T | AAA | AA | vi-rs#8 | closed | fails
+undo a mark | V | E2200 | E200 | goxkey#112 | closed | fails
+undo a mark | V | hao123456 | hạo6 | bamboo-core#31 | closed
+undo a mark | V | hao123459 | hạo9 | bamboo-core#31 | closed
 
 # English words typed with the letters they are spelled with
 English words | T | surrounding text docs | surrounding text docs | Lotus#792 | open
@@ -85,6 +131,52 @@ English words | T | ketiraz | ketiraz | VKey#271 | closed
 English words | T | ketirazo | ketirazo | VKey#271 | closed
 English words | T | dffd | dffd | VKey#272 | closed
 English words | T | TeRiRi | TeRiRi | VKey#253 | closed
+English words | T | term result word work push origin | term result word work push origin | goxviet#29 | closed
+English words | T | terms with | terms with | goxviet#29 | closed
+English words | T | release issues | release issues | goxviet#11 | closed
+English words | T | add browser | add browser | goxviet#28 | closed
+English words | T | boundary | boundary | xkey#301 | closed
+English words | T | metric | metric | gonhanh#15 | closed
+English words | T | level | level | goxkey#114 | closed
+English words | T | book good guess pass error | book good guess pass error | VKey#86 | closed
+English words | T | is off chief fix | is off chief fix | VKey#86 | closed
+English words | T | download power | download power | VKey#86 | closed
+English words | T | startup | startup | xkey#92 | closed
+English words | T | winner microsoft | winner microsoft | xkey#98 | closed
+English words | T | water when what | water when what | PHTV#128 | closed
+English words | T | roothide, noob. (noob) | roothide, noob. (noob) | PHTV#136 | closed
+English words | T | Kosovo. | Kosovo. | PHTV#136 | closed
+English words | T | install | install | PHTV#198 | closed
+English words | T | text#primary test.c test1.c | text#primary test.c test1.c | ibus-bamboo#429 | closed
+English words | T | base position arranged office | base position arranged office | ibus-bamboo#91 | closed
+English words | T | official necessary | official necessary | OpenKey#141 | open
+English words | T | Next | Next | OpenKey#119 | closed
+English words | T | Google | Google | OpenKey#128 | closed
+English words | T | cook | cook | OpenKey#260 | open
+English words | T | gorilla | gorilla | OpenKey#144 | open
+English words | T | bloatware | bloatware | OpenKey#216 | open
+English words | T | coupon | coupon | gonhanh#136 | closed
+English words | T | cursor | cursor | gonhanh#115 | closed
+English words | T | server | server | gonhanh#197 | closed
+English words | T | receiver restore | receiver restore | Lotus#660 | closed
+English words | T | execute | execute | Lotus#42 | closed
+English words | T | clear | clear | xkey#130 | closed
+English words | T | asus ASUS | asus ASUS | VKey#91 | closed
+English words | T | ocrate | ocrate | VKey#32 | closed
+English words | T | username | username | viet-ime#2 | open
+English words | T | generate start | generate start | fcitx5-unikey#40 | closed
+English words | T | Meeresfrüchte | Meeresfrüchte | fcitx5-unikey#4 | closed
+English words | T | yes turn war wars | yes turn war wars | rustype#1 | open
+English words | T | hybrid | hybrid | VKey#84 | closed
+English words | T | huawei | huawei | VietTelex#77 | closed
+English words | T | deadline | deadline | gonhanh#51 | closed
+English words | T | linux | linux | ibus-bamboo#50 | closed
+English words | T | datadog metrics | datadog metrics | gonhanh#319 | closed
+English words | T | taxi monsoon | taxi monsoon | voz#1305967 | closed
+English words | T | interest defender | interest defender | voz#1305967 | closed
+English words | T | facebook | facebook | voz#217403 | closed
+English words | T | github html | github html | voz#1305051 | closed
+English words | T | extention | extention | voz#1297136 | closed
 
 # The same words in the middle of a Vietnamese sentence
 English in Vietnamese | T | tooi ddang ddocj docs cuar google | tôi đang đọc docs của google | Lotus#792 | open
@@ -96,6 +188,17 @@ English in Vietnamese | T | tooi laf software engineer | tôi là software engin
 English in Vietnamese | T | nghe music ddi | nghe music đi | gonhanh#193 | closed
 English in Vietnamese | T | theem feature nayf | thêm feature này | PHTV#90 | closed
 English in Vietnamese | T | guiwr text cho tooi | gửi text cho tôi | Lotus#792 | open
+English in Vietnamese | T | surrounding text laf gif | surrounding text là gì | Lotus#792 | closed
+English in Vietnamese | T | minhf ddang laf server | mình đang là server | gonhanh#197 | closed
+English in Vietnamese | T | anh fix looxi giups em nhes | anh fix lỗi giúp em nhé | fcitx5-unikey#49 | closed
+English in Vietnamese | T | mowr browser leen | mở browser lên | goxviet#28 | closed
+English in Vietnamese | T | khoong start dduowcj | không start được | fcitx5-unikey#40 | closed
+English in Vietnamese | T | nhaapj username cuar banj | nhập username của bạn | viet-ime#2 | open
+English in Vietnamese | T | dungf coupon nayf | dùng coupon này | gonhanh#136 | closed
+English in Vietnamese | T | mua laptop asus mowis | mua laptop asus mới | VKey#91 | closed
+English in Vietnamese | T | cais box linux nayf | cái box linux này | voz#1273499 | closed
+English in Vietnamese | T | gox treen terminal | gõ trên terminal | Lotus#196 | closed
+English in Vietnamese | T | coong ty microsoft | công ty microsoft | xkey#98 | closed
 
 # Correct Vietnamese that spelling checks turned back into raw keys
 rare syllables | T | quapj | quạp | Lotus#628 | closed
@@ -130,6 +233,31 @@ rare syllables | T | beesp | bếp | gonhanh#163 | closed
 rare syllables | T | nghieepj | nghiệp | gonhanh#105 | closed
 rare syllables | T | duyjete | duyệt | Funput#117 | closed
 rare syllables | T | quets | quét | gonhanh#400 | open
+rare syllables | T | huychj | huỵch | OpenKey#275 | closed
+rare syllables | T | quowrn | quởn | OpenKey#86 | closed
+rare syllables | T | thooongf | thoòng | Lotus#521 | closed
+rare syllables | T | looongf | loòng | Lotus#521 | closed | fails
+rare syllables | T | thuowr | thuở | xkey#93 | closed
+rare syllables | T | Quoiws | Quới | gonhanh#243 | closed
+rare syllables | T | xinj | xịn | ibus-teni#16 | closed
+rare syllables | T | xijn | xịn | ibus-teni#16 | closed
+rare syllables | T | sajc sacj | sạc sạc | ibus-bamboo#109 | closed
+rare syllables | T | hijc | hịc | ibus-bamboo#213 | closed | fails
+rare syllables | T | moas | móa | ibus-ngosen#235 | closed
+rare syllables | T | quyts quyjt | quýt quỵt | VietTelex#29 | closed
+rare syllables | T | quynhf | quỳnh | VietTelex#30 | closed
+rare syllables | T | Ngoanwf ngoeof | Ngoằn ngoèo | VietTelex#58 | closed
+rare syllables | T | thius | thíu | ibus-teni#52 | closed
+rare syllables | T | nij hyf hyx uaayf hayf choor | nị hỳ hỹ uầy hày chổ | xkey#138 | closed
+rare syllables | T | syx lys kys myx | sỹ lý ký mỹ | xkey#136 | closed
+rare syllables | T | muotwj muowjt | mượt mượt | vnkey#10 | closed
+rare syllables | T | phuwowjt phuowjt | phượt phượt | ibus-teni#28 | closed
+rare syllables | T | quaf quer | quà quẻ | fcitx-unikey#13 | closed
+rare syllables | T | quauj quoj | quạu quọ | fcitx-unikey#13 | closed
+rare syllables | T | gif | gì | OpenKey#25 | open
+rare syllables | T | gios | gió | VKey#37 | closed
+rare syllables | T | nghix nghiax | nghĩ nghĩa | VN_IME#9 | closed
+rare syllables | T | lee leest ddooi chaan | lê lết đôi chân | PHTV#183 | closed
 
 # Names of places and people outside the standard spelling
 names and loanwords | T | DDawks Lawks | Đắk Lắk | PHTV#135 | closed
@@ -146,6 +274,7 @@ names and loanwords | T | Kaf Tum | Kà Tum | VKey#75 | closed
 names and loanwords | V | mo6to6 | môtô | ngosen#1379 | not planned
 names and loanwords | V | o6to6 | ôtô | ngosen#1379 | not planned
 names and loanwords | T | ootoo | ôtô | ngosen#1379 | not planned
+names and loanwords | T | kiloomets | kilômét | avim#14 | closed
 
 # Informal spelling
 teencode | T | zaj | zạ | gonhanh#393 | closed
@@ -157,6 +286,9 @@ teencode | T | dzungx | dzũng | Funput#796 | closed
 teencode | V | za5 zo6 zoi2 zo7n4 | zạ zô zòi zỡn | gonhanh#393 | closed
 teencode | V | ko6ng ku7ng ka8ng | kông kưng kăng | gonhanh#393 | closed
 teencode | T | ddeso | đéo | gonhanh#48 | closed
+teencode | T | zas | zá | xkey#266 | closed
+teencode | T | khphas | khphá | gonhanh#359 | open | fails
+teencode | T | qcaos | qcáo | gonhanh#359 | open | fails
 
 # Short forms that keep their marks
 abbreviations | T | UWCLN | ƯCLN | Lotus#672 | closed
@@ -165,6 +297,21 @@ abbreviations | T | DDN | ĐN | xkey#299 | closed
 abbreviations | T | DD | Đ | gonhanh#247 | closed
 abbreviations | T | PhuwowngTH | PhươngTH | VietTelex#138 | closed
 abbreviations | T | KieenTV | KiênTV | VietTelex#138 | closed
+abbreviations | T | em ddc nghir | em đc nghỉ | Lotus#98 | closed | fails
+abbreviations | T | ddc | đc | VietType#16 | closed | fails
+abbreviations | T | ddb | đb | Lotus#98 | closed | fails
+abbreviations | T | dd | đ | VietType#16 | closed | fails
+abbreviations | T | ddt | đt | xkey#217 | closed | fails
+abbreviations | V | d9c | đc | rustkey#99 | closed | fails
+abbreviations | V | D9T | ĐT | buttre#11 | open | fails
+abbreviations | T | SDDT QDD NDD | SĐT QĐ NĐ | OpenKey#48 | closed
+abbreviations | T | CDDT DDH | CĐT ĐH | TuiGoTiengViet#2 | closed
+abbreviations | T | HDDLDD | HĐLĐ | VKey#105 | closed | fails
+abbreviations | T | TGDDM | TGĐM | VKey#105 | closed
+abbreviations | T | CTDDT CSCDD | CTĐT CSCĐ | voz#970301 | closed
+abbreviations | T | JWT | JWT | ibus-bamboo#267 | closed
+abbreviations | T | OTR | OTR | gonhanh#403 | closed
+abbreviations | T | IMS | IMS | gonhanh#118 | closed | fails
 
 # Mark keys may come in any order
 free key order | T | caanf | cần | xkey#237 | closed
@@ -193,6 +340,142 @@ free key order | T | luowngof | luồng | VKey#270 | open
 free key order | T | luoongwf | lường | VKey#270 | open
 free key order | T | luowngf | lường | VKey#270 | open
 free key order | T | Gisa | Giá | Funput#134 | closed
+free key order | T | chuese | chuế | Funput#757 | closed
+free key order | T | chusee | chuế | Funput#757 | closed
+free key order | T | dueje | duệ | Funput#757 | closed
+free key order | T | dujee | duệ | Funput#757 | closed
+free key order | T | huefe | huề | Funput#757 | closed
+free key order | T | hufee | huề | Funput#757 | closed
+free key order | T | nhueje | nhuệ | Funput#757 | closed
+free key order | T | nhujee | nhuệ | Funput#757 | closed
+free key order | T | thuere | thuể | Funput#757 | closed
+free key order | T | thuree | thuể | Funput#757 | closed
+free key order | T | tuese | tuế | Funput#757 | closed
+free key order | T | tusee | tuế | Funput#757 | closed
+free key order | T | uese | uế | Funput#757 | closed
+free key order | T | usee | uế | Funput#757 | closed
+free key order | T | xuefe | xuề | Funput#757 | closed
+free key order | T | xufee | xuề | Funput#757 | closed
+free key order | T | gieces | giếc | Funput#757 | closed
+free key order | T | giecse | giếc | Funput#757 | closed
+free key order | T | gieecs | giếc | Funput#757 | closed
+free key order | T | gieesc | giếc | Funput#757 | closed
+free key order | T | giesce | giếc | Funput#757 | closed
+free key order | T | giesec | giếc | Funput#757 | closed
+free key order | T | giemf | gièm | Funput#757 | closed
+free key order | T | giepj | giẹp | Funput#757 | closed
+free key order | T | hufmw | hừm | Funput#757 | closed
+free key order | T | hufwm | hừm | Funput#757 | closed
+free key order | T | humfw | hừm | Funput#757 | closed
+free key order | T | humwf | hừm | Funput#757 | closed
+free key order | T | huwfm | hừm | Funput#757 | closed
+free key order | T | huwmf | hừm | Funput#757 | closed
+free key order | T | ngufmw | ngừm | Funput#757 | closed
+free key order | T | ngufwm | ngừm | Funput#757 | closed
+free key order | T | ngumfw | ngừm | Funput#757 | closed
+free key order | T | ngumwf | ngừm | Funput#757 | closed
+free key order | T | nguwfm | ngừm | Funput#757 | closed
+free key order | T | nguwmf | ngừm | Funput#757 | closed
+free key order | T | chawjna | chận | Funput#118 | closed
+free key order | T | chanajw | chặn | Funput#118 | closed
+free key order | T | cuuwf cuwuf | cừu cừu | vi-rs#13 | closed
+free key order | T | hw | hư | vi-rs#14 | closed
+free key order | T | lw | lư | xkey#149 | closed
+free key order | T | thw | thư | xkey#153 | closed
+free key order | T | chw | chư | xkey#123 | closed
+free key order | T | nhw | như | xkey#190 | closed
+free key order | T | swr | sử | xkey#190 | closed
+free key order | T | khws | khứ | ibus-bamboo#316 | closed
+free key order | T | khuws | khứ | ibus-bamboo#316 | closed
+free key order | T | chwcs | chức | xkey#219 | closed
+free key order | T | twf | từ | NAKL#1 | open
+free key order | T | trwowngf trwowcs | trường trước | NAKL#1 | open
+free key order | T | ngwowif nguowif | người người | NAKL#10 | open
+free key order | T | truowngf | trường | NAKL#24 | open
+free key order | T | wsng | ứng | xkey#201 | closed
+free key order | T | wngs | ứng | xkey#201 | closed
+free key order | T | xwngs | xứng | xkey#201 | closed
+free key order | T | twngf | từng | xkey#201 | closed
+free key order | T | chuyeenj chuyeejn | chuyện chuyện | vi-rs#25 | closed
+free key order | T | xuaats xuaast | xuất xuất | vi-rs#28 | closed
+free key order | T | suaats | suất | PHTV#112 | closed
+free key order | T | chuaanr | chuẩn | PHTV#110 | closed
+free key order | T | theem | thêm | PHTV#145 | closed
+free key order | T | theer | thể | PHTV#178 | closed
+free key order | T | nhaapj | nhập | PHTV#114 | closed
+free key order | T | swax suwax | sữa sữa | VKey#23 | closed
+free key order | T | swar | sửa | VKey#23 | closed
+free key order | T | hieuer | hiểu | gonhanh#182 | closed
+free key order | T | neues xauas | nếu xấu | gonhanh#183 | closed
+free key order | T | thoio | thôi | gonhanh#196 | closed
+free key order | T | Vietes | Viết | gonhanh#172 | closed
+free key order | T | quyetes tuyetej | quyết tuyệt | gonhanh#172 | closed
+free key order | T | bangwf thangwf | bằng thằng | gonhanh#262 | closed
+free key order | T | mafu | màu | gonhanh#88 | closed
+free key order | T | ddeens ddeesn | đến đến | gonhanh#110 | closed
+free key order | T | doodng ddoong | đông đông | gonhanh#125 | closed
+free key order | T | ddaau | đâu | gonhanh#127 | closed
+free key order | T | ddos | đó | gonhanh#333 | closed
+free key order | T | ddwocj | được | gonhanh#14 | closed
+free key order | T | duodwjc | được | gonhanh#136 | closed
+free key order | T | cuwowio | cuôi | xkey#150 | closed
+free key order | T | gisup giups giusp | giúp giúp giúp | xkey#139 | closed
+free key order | T | lamf maats bieets | làm mất biết | xkey#125 | closed
+free key order | T | daj em conf hangf aj | dạ em còn hàng ạ | xkey#126 | closed
+free key order | T | chinhs xacs chisnh xasc | chính xác chính xác | xkey#124 | closed
+free key order | T | tawts trawngs mawngs nawngs | tắt trắng mắng nắng | xkey#152 | closed
+free key order | T | dduowcj muoons mootj | được muốn một | xkey#172 | closed
+free key order | T | phucws tapj | phức tạp | xkey#202 | closed
+free key order | T | xoasy xosay xoays | xoáy xoáy xoáy | xkey#249 | closed
+free key order | T | daaus toanf | dấu toàn | xkey#190 | closed
+free key order | T | viejt | việt | VietTelex#166 | closed
+free key order | T | vietj | việt | VietTelex#166 | closed
+free key order | T | tooiszs | tối | VietTelex#78 | closed
+free key order | T | conf | còn | VietTelex#93 | closed
+free key order | T | meeuf meefu | mều mều | ibus-teni#66 | closed
+free key order | T | quawng | quăng | goxkey#50 | closed
+free key order | T | huwong huwfong | hương hường | goxkey#67 | closed
+free key order | T | huowng | hương | goxkey#98 | closed
+free key order | T | giowsi gioiws giowis | giới giới giới | goxkey#14 | closed
+free key order | T | duwowis dwowis | dưới dưới | goxkey#19 | closed
+free key order | T | huowjsng | hướng | goxkey#21 | closed
+free key order | T | giuwax giuwxa | giữa giữa | goxkey#77 | closed
+free key order | T | viejet hiefen ddiejen | việt hiền điện | goxkey#61 | closed
+free key order | T | dduwong | đương | bogo#10 | open
+free key order | T | giwf | giừ | dkey#2 | closed
+free key order | T | tias cuar | tía của | bamboo-core#44 | closed
+free key order | T | dduwowngf | đường | bamboo-core#21 | closed
+free key order | T | gioongs giowf | giống giờ | fcitx-unikey#6 | closed
+free key order | T | moiws | mới | EVKey#44 | closed
+free key order | T | hoongf | hồng | OpenKey#114 | closed
+free key order | T | hieren | hiển | OpenKey#17 | closed
+free key order | T | ddutws | đứt | OpenKey#63 | closed
+free key order | T | bieeur dieenx | biểu diễn | VN-IME#1 | open
+free key order | T | Tacs giar | Tác giả | VN-IME#3 | open
+free key order | T | khongo | không | VietType#22 | closed
+free key order | T | Gox thuwr vanw banr | Gõ thử văn bản | ibus-bamboo#146 | closed
+free key order | T | Looxi ranhr nhuwng | Lỗi rảnh nhưng | ibus-bamboo#234 | closed
+free key order | T | Huynhf Vawn Bachs | Huỳnh Văn Bách | VietTelex#33 | closed
+free key order | T | gox chuwx khoong gox dduocwj nuawx | gõ chữ không gõ được nữa | OpenKey#53 | closed
+free key order | T | hopwj duocwj nuocws ddeer vuwaf | hợp dược nước để vừa | voz#1273499 | closed
+free key order | T | ddaau daasu dauas ddaaus | đâu dấu dấu đấu | voz#35387 | closed
+free key order | T | kieeru ddaays hoawcj maats | kiểu đấy hoặc mất | voz#1297136 | closed
+free key order | V | nua7 chua7 | nưa chưa | OpenKey#67 | closed
+free key order | V | nua74 rua73 | nữa rửa | xkey#67 | closed
+free key order | V | dieu926 | điều | OpenKey#72 | closed
+free key order | V | dui9 duoi96 | đui đuôi | OpenKey#79 | closed
+free key order | V | tri3e6n hi3en6 | triển hiển | OpenKey#62 | closed
+free key order | V | d9uo75c hu71o7ng | được hướng | OpenKey#62 | closed
+free key order | V | d9u7o75c duoc579 | được được | goxkey#86 | closed
+free key order | V | duoc975 | được | xkey#144 | closed
+free key order | V | nhieu62 | nhiều | xkey#2 | closed
+free key order | V | uo7i u7o7i | ươi ươi | ZeroKey#13 | open
+free key order | V | gia6y giay6 | giây giây | fcitx-unikey#14 | closed
+free key order | V | gia1 | giá | PHTV#97 | closed
+free key order | V | luu7 | lưu | voz#1300261 | closed
+free key order | V | dau61 da6u1 | dấu dấu | voz#35387 | closed
+free key order | V | kho6ng go4 d9uoc75 dau61 khi d9anh1 dau61 sau khi go4 het61 chu74 | không gõ được dấu khi đánh dấu sau khi gõ hết chữ | xkey#157 | closed
+free key order | V | Ma1 em ho62ng xinh xa81n va2 de64 thuo7ng | Má em hồng xinh xắn và dễ thương | VKey#14 | closed
 
 # Letters held down for emphasis
 long letters | T | ddufuu | đùuu | OpenKey#344 | open
@@ -208,6 +491,14 @@ long letters | V | tu1uuuuu | túuuuuu | VKey#69 | closed
 long letters | V | doi2iiiii | dòiiiiii | VKey#69 | closed
 long letters | V | kia2aaaaa | kìaaaaaa | VKey#58 | closed
 long letters | V | meo2ooooo | mèoooooo | VKey#58 | closed
+long letters | T | nhesee | nhéee | PHTV#98 | closed
+long letters | T | asaa | áaa | PHTV#98 | closed
+long letters | T | asaaa | áaaa | gonhanh#211 | closed
+long letters | T | horoo | hỏoo | xkey#164 | closed | fails
+long letters | T | nheree | nhẻee | xkey#164 | closed | fails
+long letters | T | axaaa | ãaaa | xkey#164 | closed
+long letters | T | nuwxaaa | nữaaa | xkey#164 | closed
+long letters | T | bofoo | bòoo | ibus-teni#52 | closed
 
 # Digits and symbols
 digits and symbols | T | int1234 | int1234 | PHTV#132 | closed
@@ -224,6 +515,27 @@ digits and symbols | V | o87 | o87 | OpenKey#344 | open
 digits and symbols | V | a76 | a76 | OpenKey#344 | open
 digits and symbols | V | a71 | a71 | OpenKey#344 | open
 digits and symbols | T | [ ] | [ ] | xkey#70 | closed
+digits and symbols | T | a6a | a6a | goxviet#30 | closed
+digits and symbols | T | e3e | e3e | goxviet#30 | closed | fails
+digits and symbols | T | abc123 | abc123 | Lotus#217 | closed
+digits and symbols | T | Sose2026 | Sose2026 | ngosen#613 | closed
+digits and symbols | T | /cost | /cost | ngosen#769 | closed
+digits and symbols | T | :wq | :wq | VietTelex#168 | closed
+digits and symbols | T | 1234567890 | 1234567890 | VietTelex#121 | closed
+digits and symbols | V | 1234567890 | 1234567890 | VietTelex#124 | closed
+digits and symbols | V | A15 | A15 | buttre#10 | closed
+digits and symbols | V | A16 | A16 | buttre#10 | closed
+digits and symbols | V | (no1 | (nó | goxviet#33 | closed
+digits and symbols | V | 10.000d9 | 10.000đ | goxkey#120 | closed | fails
+digits and symbols | V | a7 | a7 | OpenKey#59 | closed
+digits and symbols | T | (hinhf nhuw laf | (hình như là | OpenKey#26 | closed
+digits and symbols | T | [Toorng soos | [Tổng số | OpenKey#85 | closed
+digits and symbols | T | {Toorng soos | {Tổng số | OpenKey#85 | closed
+digits and symbols | T | \frac{a}[b] | \frac{a}[b] | voz#149751 | closed
+digits and symbols | T | kw | kw | dkey#2 | closed
+digits and symbols | V | w | w | Lotus#289 | closed
+digits and symbols | T | loz | loz | ibus-bamboo#41 | closed
+digits and symbols | T | `deb` | `deb` | Lotus#527 | closed
 
 # Capital letters
 capital letters | T | VIEETJ NAM vieetj nam | VIỆT NAM việt nam | Lotus#773 | open
@@ -234,6 +546,26 @@ capital letters | T | DDuwowcj | Được | Lotus#329 | closed
 capital letters | T | Looxi | Lỗi | VKey#117 | closed
 capital letters | T | Giuawx | Giữa | gonhanh#74 | closed
 capital letters | T | twong | tương | gonhanh#99 | closed
+capital letters | T | TOOI LAF NGUOIWF VIEETJ NAM | TÔI LÀ NGƯỜI VIỆT NAM | goxkey#35 | closed
+capital letters | T | AANS GAWTS | ẤN GẮT | VN-IME#5 | open
+capital letters | T | TUWF | TỪ | VN_IME#11 | open
+capital letters | T | DDa DDungs | Đa Đúng | VN_IME#9 | closed
+capital letters | T | LEEJ | LỆ | NAKL#33 | open
+capital letters | T | SWE JWWT | SWE JWWT | goxkey#78 | closed
+capital letters | T | Giar | Giả | VKey#43 | closed
+capital letters | T | Vieejt | Việt | VN_IME#5 | closed
+capital letters | V | TU72 VIE65T | TỪ VIỆT | bogo#19 | open
+
+# Longer texts quoted in the reports
+whole sentences | T | Chasu caafn taoj email nafy ddeer giao dichj vowis moojt soos khacsh hangf lamf vieecj qua phasp danh Sao Mai | Cháu cần tạo email này để giao dịch với một số khách hàng làm việc qua pháp danh Sao Mai | ibus-ngosen#248 | closed
+whole sentences | T | hienje taij khi muoons gox daaus thif dda soso cacs tuwj sex khonog gox dduwojc | hiện tại khi muốn gõ dấu thì đa số các tự sẽ không gõ được | xkey#122 | closed
+whole sentences | T | khi vij tris gox daaus khonog nawmf gaanf kys tuwj chenf daaus | khi vị trí gõ dấu không nằm gần ký tự chèn dấu | xkey#122 | closed
+whole sentences | T | coongj hoaf xax hooij chur nghiax | cộng hòa xã hội chủ nghĩa | ibus-bamboo#271 | closed
+whole sentences | T | Tooi khoong theer gox tieengs vieejt treen chrome | Tôi không thể gõ tiếng việt trên chrome | ibus-bamboo#533 | closed
+whole sentences | T | chuyeern ddoongj trowif | chuyển động trời | ngosen#360 | closed
+whole sentences | T | dduowngf hocj ddoongf hoof | đường học đồng hồ | Lotus#489 | closed
+whole sentences | T | Phair gox mowsi ra | Phải gõ mới ra | VietTelex#33 | closed
+whole sentences | T | suwr dungj chia ser trinhf bayf | sử dụng chia sẻ trình bày | voz#1313371 | closed
 
 # Two sensible answers: printed, never counted. The expected text is what the report asked for
 two readings | T | teens | tến | ngosen#989 | closed
@@ -243,3 +575,18 @@ two readings | T | zoo | zô | gonhanh#393 | closed
 two readings | T | giayf boots | giày boots | Lotus#777 | closed
 two readings | T | o2o | o2o | gonhanh#162 | closed
 two readings | T | us<s | ú | xkey#341 | closed
+two readings | V | a2<1 | á | voz#1300261 | closed
+two readings | T | car her box mix | car her box mix | VKey#86 | closed
+two readings | T | tax now how his see | tax now how his see | VKey#86 | closed
+two readings | T | this has bus bar burn | this has bus bar burn | rustype#1 | open
+two readings | T | runs | runs | xkey#92 | closed
+two readings | T | if of | if of | VKey#86 | closed
+two readings | T | here | here | ibus-bamboo#269 | closed
+two readings | T | mos | mos | gonhanh#356 | closed
+two readings | T | last | lát | VietTelex#60 | closed
+two readings | T | w | ư | VietTelex#188 | closed
+two readings | T | HDD | HĐ | TuiGoTiengViet#2 | closed
+two readings | T | kh][ng | khương | xkey#219 | closed
+two readings | T | ask | ask | voz#1305051 | closed
+two readings | T | as | á | VietTelex#91 | closed
+two readings | T | ddid | did | xkey#147 | closed
