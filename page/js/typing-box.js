@@ -215,7 +215,7 @@ function restoreLearned() {
 const teachLearned = () => learned.forEach(([keys, word]) => core.learn(keys, word));
 
 // lõi học cả câu mẫu, nên quên hết rồi dạy lại các từ của người dùng
-function forgetDemo() {
+export function forgetDemo() {
   core.reset();
   teachLearned();
 }

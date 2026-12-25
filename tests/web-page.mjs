@@ -167,6 +167,49 @@ check('bàn phím nằm trong bài đo', keyboard.parentNode === panel, true);
 findButton(panel, 'Bỏ bài đo').click();
 check('bỏ bài đo thì bàn phím về chỗ cũ', keyboard.previousElementSibling.className, 'paper');
 
+// các từ người dùng đã dạy: bài đo không dùng tới, và khung gõ thử không bị mất
+const typeInBox = keys => {
+  box.dispatchEvent(new window.FocusEvent('focus'));
+  clear();
+  type(box, keys);
+  return box.value;
+};
+const startVilexRound = () => {
+  for (;;) {
+    findButton(panel, 'Bắt đầu đo').click();
+    if (panel.querySelector('p').textContent.includes('kiểu Vilex')) return byId('test-input');
+    findButton(panel, 'Bỏ bài đo').click(); // kiểu gõ trước được chọn ngẫu nhiên
+  }
+};
+typeInBox('mix ');
+tapShift(box);
+check('dạy một từ', box.value, 'mĩ ');
+let testInput = startVilexRound();
+type(testInput, 'mix sex ');
+check('bài đo không dùng từ đã dạy', testInput.value, 'mix sẽ ');
+tapShift(testInput);
+type(testInput, 'sex ');
+check('bài đo nhớ từ vừa đổi trong câu', testInput.value, 'mix sex sex ');
+check('bỏ dở bài đo, từ đã dạy vẫn còn', typeInBox('mix '), 'mĩ ');
+type(testInput, 'mix ');
+check('quay lại bài đo thì lại đo công bằng', testInput.value, 'mix sex sex mix ');
+examples[0].click();
+type(testInput, 'mix ');
+check('xem câu mẫu giữa bài đo', testInput.value, 'mix sex sex mix mix ');
+findButton(panel, 'Bỏ bài đo').click();
+clear();
+type(box, 'mix ');
+check('bỏ bài đo, từ đã dạy vẫn còn', box.value, 'mĩ ');
+
+const untaught = typeInBox('max ');
+testInput = startVilexRound();
+type(testInput, 'max ');
+tapShift(testInput);
+type(testInput, 'max ');
+check('đổi một từ khác trong bài đo', testInput.value, 'mã mã ');
+check('từ đổi trong bài đo không lẫn sang khung gõ thử', typeInBox('max '), untaught);
+findButton(panel, 'Bỏ bài đo').click();
+
 findButton(panel, 'Bắt đầu đo').click();
 for (let round = 1; round <= 10; round++) {
   const keys = toTelex(panel.querySelector('.sentence').textContent);
@@ -184,6 +227,9 @@ assert.match(
 );
 assert.match(result, /Vilex\d+ chữ\/phútSai [\d,]+% số chữ, [\d,]+ phím mỗi chữ, đổi 0 lần/);
 console.log(`đạt  tự đo: ${result.slice(0, 160)}`);
+clear();
+type(box, 'mix ');
+check('đo xong, từ đã dạy vẫn còn', box.value, 'mĩ ');
 
 check('trang không báo lỗi', errors, []);
 window.close();

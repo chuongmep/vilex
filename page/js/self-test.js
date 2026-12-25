@@ -5,6 +5,7 @@ import { byId, create } from './dom.js';
 import { formatDecimal, t } from './i18n.js';
 import { captureKeys, Key } from './key-capture.js';
 import * as keyboard from './keyboard.js';
+import * as typingBox from './typing-box.js';
 
 const ROUNDS = 10;
 const CLASSIC_NAMES = { telex: 'Telex cũ', vni: 'VNI cũ' };
@@ -18,21 +19,40 @@ let typer = null;
 // nhận phím từ bàn phím trên trang khi người dùng đang ở ô của bài đo, null khi không
 let pressTestKey = null;
 let activeInput = false;
+// lõi dùng chung với khung gõ thử: true là đã quên các từ người dùng dạy, để đo cho công bằng
+let coreBorrowed = false;
 
 export const activeKeyHandler = () => (activeInput ? pressTestKey : null);
+
+// Gọi trước mỗi phím của bài đo. Chỉ quên một lần, nên từ vừa đổi trong câu vẫn được nhớ tới hết câu
+function borrowCore() {
+  if (coreBorrowed) return;
+  typingBox.stopDemo(); // câu mẫu đang chạy dở sẽ dạy lõi thêm từ
+  core.reset();
+  coreBorrowed = true;
+}
+
+// Quên các từ đổi trong bài đo và dạy lại các từ của người dùng
+function returnCore() {
+  if (!coreBorrowed) return;
+  typingBox.forgetDemo();
+  coreBorrowed = false;
+}
 
 export function start(loadedCore) {
   core = loadedCore;
   render();
 }
 
-// Người dùng quay lại khung gõ thử: phím và bàn phím trên trang về lại đó
+// Người dùng quay lại khung gõ thử: phím, bàn phím trên trang và các từ đã dạy về lại đó
 export function leave() {
+  returnCore();
   activeInput = false;
   keyboard.moveHome();
 }
 
 export function render() {
+  returnCore(); // câu nào cũng bắt đầu từ lõi chưa học gì, hết bài đo thì lõi về lại khung gõ thử
   pressTestKey = null;
   activeInput = false;
   if (!test) renderStart();
@@ -114,7 +134,6 @@ function describeRound({ kind }) {
 function renderRound(round) {
   typer?.dispose();
   typer = new Typer(core, round.kind);
-  core.reset();
 
   const input = create('textarea', {
     id: 'test-input',
@@ -131,6 +150,7 @@ function renderRound(round) {
   let endedAt = 0;
 
   pressTestKey = key => {
+    borrowCore();
     startedAt ||= performance.now();
     if (input.value !== typer.text || input.selectionStart !== typer.pos) {
       typer.setText(input.value, input.selectionStart);
@@ -154,6 +174,7 @@ function renderRound(round) {
       input.focus();
       return;
     }
+    borrowCore();
     if (typer.cur) typer.endWord(' ');
     const expected = splitWords(round.sentence);
     const { keys, switches } = typer.counts;
