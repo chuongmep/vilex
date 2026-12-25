@@ -103,6 +103,7 @@ mod tests {
         t.down(Mod::Ctrl, 0);
         t.down(Mod::Shift, 50);
         assert_eq!(t.up(Mod::Shift, 3000, Mod::Shift), None);
+        assert_eq!(t.up(Mod::Ctrl, 3100, Mod::Shift), None);
         // a slow click in xterm looks the same as holding both keys. Elsewhere the mouse hook reports the click
         let slow = cfg!(not(target_os = "linux")).then_some(Tap::Toggle);
         t.down(Mod::Ctrl, 0);
