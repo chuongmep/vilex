@@ -138,7 +138,8 @@ async function main() {
   selfTest.render();
 
   const language = new URLSearchParams(location.search).get('lang') || readStorage(LANGUAGE_KEY);
-  if (language === 'en') setLanguage('en');
+  setLanguage(language === 'vi' ? 'vi' : 'en');
+  delete document.documentElement.dataset.loading;
 
   const core = await loadCore();
   if (!core) return;

@@ -1,0 +1,169 @@
+# Developing Vilex
+
+For anyone who wants to change the code, build it or repeat the measurements. How to install and use Vilex is in the [README](../README.md).
+
+## In this repo
+
+| Folder | Contents |
+| --- | --- |
+| core | The Rust core, with no external libraries. src/typer is the typing layer shared by the web page and the three systems, src/engine guesses words, syl.rs holds the syllable rules, model.rs reads the model, api.rs is the wasm entry point, sim.rs and bin/bench.rs are for measuring, bin/train.rs is for training |
+| desktop | The installable input method for Windows, macOS and Linux. src/app is the shared part, src/windows, src/macos and src/linux connect to each system, src/ui and ui/settings.html are the window |
+| cai.sh, cai.ps1 | The one-command installers, also embedded in the app for the Update button in desktop/src/update.rs |
+| model | ship.bin (the 4 MB model), vilex_core.wasm (the built core), nhat-loi-cu.wasm (the Japanese core and older typing methods for comparison) |
+| docs | Comparison, model, 30 problems and images |
+| paper | The paper (vilex.tex, vilex.pdf) and the experiment code |
+| page | The demo page. The code is in page/js, with no build step. The .txt files are base64 copies of the model and the wasm |
+| tests | Checks for the web page and the layout of the settings window, run with Node. Shared code is in tests/helpers. Tests for the typing layer are in core/tests |
+| results | Measurements on held-out text |
+
+## Which file to open
+
+| To change | Open |
+| --- | --- |
+| Word guessing parameters | core/src/engine/params.rs |
+| English words that share keys with Vietnamese ones, special word lists | core/src/engine/lexicon.rs |
+| Rules for reading the Telex and VNI keys of a word | core/src/engine/readings.rs |
+| Choosing words by the whole sentence | core/src/engine/decode.rs |
+| Cursor, backspace, undo, end of word | core/src/typer/mod.rs |
+| Tapping Shift to change a word | core/src/typer/choices.rs |
+| Keys the desktop app receives and text it sends | desktop/src/app/mod.rs |
+| Settings file and remembered words | desktop/src/app/config.rs |
+| Keyboard hook on Windows, event tap on macOS | desktop/src/windows/keyboard.rs, desktop/src/macos/keyboard.rs |
+| Settings window | desktop/ui/settings.html, settings.css, settings.js and settings-text.js (text in both languages) |
+| Typing box on the web page | page/js/typing-box.js |
+| Text, figures and tables on the web page | page/index.html, page/js/content.js, then add the English version to page/js/english.js |
+| On-screen keyboard and self-test on the web page | page/js/keyboard.js, page/js/self-test.js |
+
+## Formatting
+
+Rust uses rustfmt, configured in rustfmt.toml. JavaScript, HTML, CSS and JSON use Prettier, configured in .prettierrc.json. Run these before committing:
+
+```
+(cd core && cargo fmt)
+(cd desktop && cargo fmt)
+(cd paper/experiments && cargo fmt)
+npm install                # first time only, for Prettier and jsdom
+npm run format
+```
+
+## Building the desktop app
+
+```
+cd desktop
+cargo build --release      # Windows, Linux. Linux needs the libibus-1.0-dev package
+./linux/setup.sh           # Linux: build and install
+./macos/package-app.sh     # macOS: creates target/Vilex.app
+./macos/package-dmg.sh     # macOS: creates vilex-macos.dmg, drag Vilex into Applications to install
+./linux/package-deb.sh     # Linux: creates vilex-linux-x64.deb, double-click to install. Needs dpkg-deb
+```
+
+Why it is built this way: a keyboard hook on Windows and an event tap on macOS need only one process. TSF loads the input method into every app, so keeping it light would take a separate server process, which is left for a later version.
+
+## Building the core and the web page
+
+Run the demo page locally, then open http://localhost:8000:
+
+```
+python3 -m http.server 8000 --directory page
+```
+
+Deploy the demo page to Cloudflare, configured in wrangler.jsonc:
+
+```
+npx wrangler deploy
+```
+
+The commands that build the wasm and update the web page are in [docs/model.md](model.md#vilex_corewasm).
+
+## Testing
+
+```
+(cd core && cargo test)
+(cd desktop && cargo test)
+echo 'hoom nay trowif muwa ' | desktop/target/release/vilex --thu
+npm install                     # first time only, for jsdom
+node tests/web-bridge.mjs       # the bridge between the web page and the core
+node tests/web-page.mjs         # runs the whole demo page in jsdom
+node tests/ui-layout.mjs        # layout of the settings window, needs Edge or Chrome
+npm test                        # all three Node tests above
+GO_TEST=/path/to/test-text/ node tests/typing.mjs
+```
+
+tests/ui-layout.mjs opens Edge or Chrome headless and renders ui/settings.html with fake data at the two fixed sizes, 300x430 and 480x500. It covers two languages, three systems, four input methods, every update step, and empty, short and long word lists. Each state runs twice, the second time with the text stretched by 4%, because fonts on a real computer may render wider. The test fails when text overlaps, text spills out of its box, something lies outside the window, scrolling is needed to see everything, a box is missing text, or a button is smaller than 24x24. There are 728 states and none fail. Add CHI_TIET=1 to print every failing state, and BROWSER=... to choose the browser.
+
+core/tests/many.rs generates more than 93,000 cases with a certain answer and 12,000 random key sequences. Together with the sets below it takes about 30 to 45 seconds. 28 cases still fail, all of them words with two readings, and this number may only go down. Another 13,297 ambiguous cases, such as xa, which can be xa, xã or xá, are counted separately. Results before and after the fixes are in [results/nhieu_ca.txt](../results/nhieu_ca.txt).
+
+The same file also has these sets of sentences. The source text is in core/tests/anh_viet.txt, cap_do.txt and thuan.txt, and each added line gives hundreds of new cases:
+
+- 18,058 sentences that mix English and Vietnamese, 78 still wrong. With guessing on, 107 are wrong.
+- 59,801 cases in seven levels, from two-syllable phrases to paragraphs in both languages with typos that are then fixed. This set includes the 18,058 sentences above. 99.987% of words are right, and the test fails if this drops below 99.9%.
+- 50,000 cases in a single language: 25,000 all Vietnamese and 25,000 all English, each in five levels from two-word phrases to paragraphs with typos that are then deleted. The first run got 99.803% and 99.921% of words right, and after the fixes it is 99.993% and 99.976%. The remaining failures are mostly cow, car and hair at the start of a sentence or on their own, and mã read as max.
+- 68,441 cases for the Telex and VNI methods when chosen on their own: typing in the chosen method must give all marks, while marks of the other method and English sentences must stay as typed. VNI has no failures. Telex still fails 30 cases, all of them keys with two readings such as queen, max and cow.
+
+These sets run in the default mode, which means guessing off and the Mix method, except for the last one.
+
+core/tests/vni.rs has 70,536 cases for the VNI method and runs in about two seconds. It checks every syllable typed with all marks, and above all changing marks. Typing vi2 then 1 must give ví, ma2 then 3 gives mả, and ma2 then 0 gives ma. The cases cover changing once or twice, before the space is typed, inside a word, inside a sentence, in capitals, after deleting and retyping, in the Mix method and through the system input layer. Before the fix this set had 27,448 failures. Now it has none, and it must stay that way. In the Mix method, text with a single vowel such as u23 or a12 is still read as a code. Words followed by a number from 10 to 50, such as win10, top10 and ba10, are real numbers, with 2,460 cases of their own. In the VNI method, the digit 0 only removes a tone when the word with that tone is a real syllable, so ba10 gives ba while win10 stays win10.
+
+core/tests/phu.rs has 47,046 cases for areas the sets above do not cover: backspace and then ending the word, changing tones in Telex and removing them with z, the hoà and thuý style, moving the cursor back to an earlier word, tapping Shift through the full cycle and undoing, capitals and punctuation while changing tones, names with capitals inside the word, long words, and extra letters that are then deleted. The first run had 1,468 failures. All of them have been fixed and no failures are allowed now:
+
+- Backspace and then ending the word. After typing đầu, deleting the u and pressing space, the result used to be ddaaf instead of đầ, because the raw keys worked out from the remaining letters do not form any syllable. The pair ươ also lost the horn of its ư, so trướ became truớ. Now, if you delete and type nothing more, the marked text you see is kept. Text without marks such as nghin is still decoded as usual, so it gives nghìn.
+- Names with capitals inside the word. A VNI word with a single digit next to a name such as MacBook or ChatGPT used to fall back to its raw keys: bang2 MacBook gave bang2. Now names like these do not change the language of the sentence, so it gives bàng MacBook.
+
+desktop/src/app/tests.rs adds 3,000 cases at the desktop layer: Ctrl+Shift in the middle of a sentence, Pause and resume, Enter finishing a word, and changing the input method in the middle of a sentence. tests/web-bridge.mjs has 6,000 cases for the web page bridge, with emoji, Chinese characters and characters outside the BMP between Vietnamese words, and also checks the cursor position in UTF-16. Neither set has any failures. Vietnamese attached directly to letters of another language, such as ban5日本, is counted separately because it has two readings.
+
+core/tests/typing.rs has 81 hard cases, 76 of them right today. The five that still fail are listed by name in the test, not hidden. Use plain cargo test, because cargo test --release fails to link when LTO is combined with cdylib.
+
+English words inside a Vietnamese sentence that share keys with a Vietnamese word, such as docs and dóc, are handled in core/src/engine in three ways:
+
+- The bound group in the HINTS table in lexicon.rs, which holds air, best, bots, docs, last, low, mix, ops, own, row, see, six and trust. The Vietnamese words that share their keys almost always go with a few familiar words, like ơn in cảm ơn. Next to a familiar word the Vietnamese word is chosen, next to any other word the English one is kept. Familiar words come from the model's pair table and from a hand-written list. To add a word, add one line to this table.
+- Very rare syllables, such as pút from puts, are also chosen only next to a familiar word.
+- English words that need a tone typed over another to become Vietnamese, such as cars giving cá, lean towards English.
+
+Vietnamese words that can stand freely, such as mã, cả, tô, cát and hải, still take priority. That is why max, car, too, cats and hair inside a Vietnamese sentence still need a tap on Shift.
+
+The text used for measuring and training is not in the repo because each source has its own license.
+
+## Running the paper's experiments again
+
+```
+cd paper/experiments
+cargo run --release --bin vilex-experiments -- ../../model/ship.bin /path/to/text.txt
+cargo run --release --bin english -- ../../model/ship.bin /path/to/english.txt
+python3 information.py /path/to/vi_full.txt ../../core/src/syl.rs
+cd .. && latexmk -pdf vilex.tex
+```
+
+text.txt has one sentence per line, without punctuation. vi_full.txt comes from FrequencyWords, the 2018 version. Existing results are in results/ablation_test.txt, ablation_dev.txt and information.txt.
+
+## Where settings are stored
+
+The window is a separate process of the same executable and only lives while it is open. The settings (cai-dat.txt) and the words you changed yourself (tu-da-doi.txt) are in the vilex folder under %APPDATA%, ~/Library/Application Support or ~/.config.
+
+The window has no system title bar on Windows and macOS: the minimize button, the close button and the drag area are in ui/settings.html.
+
+| System | Window | File |
+| --- | --- | --- |
+| Windows | WebView2, built into Windows 10 and 11. If it is missing or too old, Vilex opens Edge or Chrome instead, with the browser's own frame | windows/window.rs |
+| macOS | WKWebView | macos/window.rs |
+| Linux | Chrome or the default browser, with the browser's own frame | ui/browser.rs |
+
+When it borrows a browser, Vilex uses its own profile and turns extensions off, so that extension icons do not get into the window. This profile is in %LOCALAPPDATA%\Vilex, ~/.cache/vilex, or Chromium's snap folder.
+
+On Windows, after opening the page Vilex watches the screen for ten seconds. If the page does not appear, it closes that window and opens a browser instead. Each step is logged to %LOCALAPPDATA%\Vilex\cua-so.txt, without any text you type.
+
+The window frame on Windows was tested in Wine with a fake WebView2 and on one real Windows 11 computer. The first version on the real computer showed only red, and the fixed version displays correctly. The layout at both window sizes is checked by tests/ui-layout.mjs.
+
+The input method is stored under the key kieu-go (mix, telex, vni) in cai-dat.txt. English is not a method of its own but bat=0, so Ctrl+Shift always returns to the method you last used.
+
+On macOS, the Accessibility permission belongs to the exact build it was granted to. On every launch Vilex compares its executable with the previous one (ban-da-mo.txt). If it is a new build without the permission, Vilex removes its own old permission with tccutil and asks again, so you only need to turn on Vilex under Accessibility.
+
+## Full list of limits
+
+- All figures are simulated. No real people have tested Vilex yet.
+- The Windows version was tested on Wine and on one real Windows 11 computer, not on Windows 10. The Linux version was only tested with IBus and GTK 3 on X11, and the .deb package was installed as a test in Ubuntu 22.04. The macOS version is cross-built from Linux with an ad hoc signature and has not run on any Mac. Stepping aside for Chinese, Japanese and Korean input methods has not been tested with real ones.
+- Windows and macOS fix text by deleting and retyping. In the browsers listed in is_browser in desktop/src/app/browser.rs, Vilex first types a narrow space so that the autofilled part disappears, and only then deletes, so cos no longer gives coó. Fields with autofill in other apps such as Excel, terminals and the new Windows 11 Notepad may still show garbled text. If that happens, press Ctrl+Shift to turn Vilex off for a while.
+- On Windows, the input method receives no keys in apps that run as administrator, and it cannot tell which fields are password fields. Turn it off when you type a password. Linux recognizes password fields when the app reports them.
+- There is no Fcitx5 version and no iPhone version. The desktop app does not include Japanese.
+- The page has not been viewed on a real iPhone. It has only been checked in a simulated browser, without images.
+- Without any marks, only about 77% of words in chat messages are right.
+- The Telex and VNI used for comparison are rewritten from the classic rules, not UniKey or Gõ Nhanh.

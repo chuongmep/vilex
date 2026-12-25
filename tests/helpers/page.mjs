@@ -37,7 +37,7 @@ function bundle(entry) {
   return parts.join('\n');
 }
 
-export async function openPage({ coarsePointer = false } = {}) {
+export async function openPage({ coarsePointer = false, search = '' } = {}) {
   const html = fs
     .readFileSync(path.join(pageFolder, 'index.html'), 'utf8')
     .replace(/<link\s+rel="stylesheet"[^>]*>/g, '')
@@ -54,7 +54,7 @@ export async function openPage({ coarsePointer = false } = {}) {
   const { window } = new JSDOM(html, {
     runScripts: 'dangerously',
     pretendToBeVisual: true,
-    url: 'https://x.test/',
+    url: `https://x.test/${search}`,
     virtualConsole,
     beforeParse(window) {
       Object.assign(window, { WebAssembly, TextEncoder, TextDecoder, Uint8Array });
