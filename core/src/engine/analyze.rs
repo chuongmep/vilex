@@ -283,7 +283,29 @@ impl Engine {
         for r in readings {
             let marks = &r.marks;
             let plain: String = r.letters.iter().collect();
-            for &id in self.model.by_plain.get(&plain).into_iter().flatten() {
+            let direct = self
+                .model
+                .by_plain
+                .get(&plain)
+                .map_or(&[][..], |v| v.as_slice());
+            // p đứng một mình mà đã gõ dấu, và không có âm tiết p nào khớp (pố, pía có thật thì
+            // giữ): đọc thêm như ph gõ sót h. Chưa gõ dấu thì pan, pin, pass vẫn là chữ Anh
+            let real_p = direct.iter().any(|&id| {
+                let s = &self.model.words[id as usize];
+                marks.tone.is_none_or(|t| t == s.tone) && marks.fit(&s.base).is_some()
+            });
+            let ph = (plain.starts_with('p')
+                && !plain.starts_with("ph")
+                && marks.letters + marks.digits > 0
+                && !real_p)
+                .then(|| format!("ph{}", &plain[1..]));
+            let ph_ids = ph
+                .as_ref()
+                .and_then(|p| self.model.by_plain.get(p))
+                .map_or(&[][..], |v| v.as_slice());
+            let ids = direct.iter().map(|&id| (id, 0.0));
+            for (id, extra) in ids.chain(ph_ids.iter().map(|&id| (id, MISSING_H))) {
+                let reading_cost = marks.cost + extra;
                 let syllable = &self.model.words[id as usize];
                 if marks.tone.is_some_and(|t| t != syllable.tone) {
                     continue;
@@ -301,9 +323,9 @@ impl Engine {
                     digits: marks.digits,
                 };
                 if let Some((_, best, at)) = seen.iter_mut().find(|s| s.0 == id) {
-                    if marks.cost < *best {
-                        *best = marks.cost;
-                        found[*at].cost = marks.cost;
+                    if reading_cost < *best {
+                        *best = reading_cost;
+                        found[*at].cost = reading_cost;
                         found[*at].marks = evidence;
                     }
                     continue;
@@ -313,7 +335,7 @@ impl Engine {
                 if marks.dropped_tone > 0 && !self.model.ids.contains_key(&dropped) {
                     continue;
                 }
-                let cost = self.spelling_cost(marks, id, &base);
+                let cost = self.spelling_cost(marks, id, &base) + extra;
                 seen.push((id, cost, found.len()));
                 let text = compose(&base, syllable.tone, self.new_style);
                 found.push(Candidate {
@@ -338,6 +360,25 @@ impl Engine {
             && self.method != Method::Vni
         {
             cost += LITERAL_OO;
+        }
+        // đã gõ thanh mà không gõ mũ (ddojc, quen) thì bớt đoán thêm mũ, khi chữ không mũ cũng hay
+        // gặp
+        if marks.tone.is_some() && marks.hat == 0 && !self.skips_hats() {
+            let tone = self.model.words[id as usize].tone;
+            for (i, (hat, plain)) in [('â', 'a'), ('ê', 'e'), ('ô', 'o')].into_iter().enumerate()
+            {
+                if marks.doubled[i] > 0 || !base.contains(hat) {
+                    continue;
+                }
+                let without = self
+                    .model
+                    .ids
+                    .get(&(base.replace(hat, &plain.to_string()), tone));
+                if without.is_some_and(|w| self.model.uni(*w) < self.model.uni(id) + 3.5) {
+                    cost += MISSING_HAT_WITH_TONE;
+                    break;
+                }
+            }
         }
         let Some(rest) = base.strip_prefix('đ').filter(|_| marks.bar == 0) else {
             return cost;
@@ -369,6 +410,12 @@ impl Engine {
             let Some(base) = place_marks(r) else { continue };
             let tone = marks.tone.unwrap_or(0);
             if self.model.ids.contains_key(&(base.clone(), tone)) {
+                continue;
+            }
+            // pận không có thật mà phận thì có: đó là phận gõ sót h, đã có trong
+            // add_known_syllables
+            let ph = base.strip_prefix('p').filter(|rest| !rest.starts_with('h'));
+            if ph.is_some_and(|rest| self.model.ids.contains_key(&(format!("ph{rest}"), tone))) {
                 continue;
             }
             let level = self.rules.level(&base, tone);

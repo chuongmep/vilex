@@ -120,7 +120,12 @@ pub(super) const LITERAL_OO: f32 = 3.0;
 /// Đã gõ dấu mũ mà không gõ gạch của đ
 pub(super) const MISSING_BAR: f32 = 3.0;
 /// Đã gõ thanh mà không gõ gạch của đ
-pub(super) const MISSING_BAR_WITH_TONE: f32 = 2.0;
+pub(super) const MISSING_BAR_WITH_TONE: f32 = 3.0;
+/// Đã gõ thanh mà không gõ mũ: ddojc là đọc, ít khi là độc
+pub(super) const MISSING_HAT_WITH_TONE: f32 = 3.0;
+/// p đứng một mình gần như không mở đầu âm tiết Việt nào, trừ vài từ mượn như pin:
+/// paanj là phận gõ sót h
+pub(super) const MISSING_H: f32 = 4.0;
 /// Âm tiết hiếm hơn hẳn từ Anh trùng phím
 pub(super) const RARER_THAN_ENGLISH: f32 = 3.0;
 /// Âm tiết không có trong mô hình nhưng đúng luật chính tả

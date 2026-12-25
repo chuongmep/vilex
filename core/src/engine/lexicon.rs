@@ -32,7 +32,7 @@ const fn bound(raw: &'static str, vi_before: &'static str, vi_after: &'static st
 
 /// Muốn thêm một từ thì thêm một dòng vào bảng này
 #[rustfmt::skip]
-const HINTS: [Hint; 14] = [
+const HINTS: [Hint; 15] = [
     // max hay mã
     Hint {
         raw: "max",
@@ -125,6 +125,15 @@ const HINTS: [Hint; 14] = [
           vệ cư du ",
         " quan tử số diện khí phu nhân nông hiền lâm hoạn thế lắm quá hão ",
     ),
+    // this hay thí: thí điểm, thí sinh, thí nghiệm. Đứng đầu câu hay sau chữ Anh thì vẫn là this
+    Hint {
+        raw: "this",
+        before: "",
+        after: "",
+        vi_before: "",
+        vi_after: " điểm sinh nghiệm chủ mạng ",
+        bound: false,
+    },
     // trust hay trút
     bound(
         "trust",
