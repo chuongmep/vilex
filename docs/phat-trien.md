@@ -116,6 +116,8 @@ Phần khung trên Windows được thử trong Wine với một WebView2 giả 
 
 Kiểu gõ lưu ở khoá kieu-go (mix, telex, vni) trong cai-dat.txt. English không phải một kiểu riêng mà là bat=0, nên Ctrl+Shift luôn quay lại đúng kiểu vừa dùng.
 
+Trên macOS, quyền Trợ năng gắn với đúng bản đã được cấp. Mỗi lần mở, Vilex so tệp chạy với lần trước (ban-da-mo.txt). Là bản mới mà chưa có quyền thì Vilex tự xoá quyền cũ của chính nó bằng tccutil rồi xin lại, nên chỉ cần bật Vilex trong mục Trợ năng.
+
 ## Giới hạn đầy đủ
 
 - Mọi số đo là mô phỏng. Chưa có người thật nào gõ thử.
