@@ -1,0 +1,312 @@
+//! Lớp desktop: cài đặt, bật tắt, và hai tiến trình cùng dùng một chỗ lưu.
+
+use super::*;
+use std::fs;
+
+fn feed(a: &mut App, keys: &str) -> String {
+    let mut out: Vec<char> = vec![];
+    for c in keys.chars() {
+        match a.press(Key::Char(c)) {
+            None => out.push(c),
+            Some(e) => e.apply(&mut out),
+        }
+    }
+    out.iter().collect()
+}
+
+#[test]
+fn types_only_when_on() {
+    let mut a = App::at(None);
+    assert_eq!(feed(&mut a, "vieetj nam "), "việt nam ");
+    a.toggle(Item::On);
+    assert_eq!(feed(&mut a, "vieetj nam "), "vieetj nam ");
+}
+
+#[test]
+fn close_corrects_the_last_word() {
+    let mut a = App::at(None);
+    a.engine.guess = true;
+    assert_eq!(feed(&mut a, "tooi ddi hoc"), "tôi đi hoc");
+    assert_eq!(
+        a.press(Key::Close),
+        Some(Edit {
+            delete: 2,
+            insert: "ọc".into()
+        })
+    );
+    assert_eq!(a.press(Key::Close), None);
+    assert_eq!(a.press(Key::Backspace), None);
+}
+
+#[test]
+fn remembers_settings_and_words() {
+    let d = std::env::temp_dir().join(format!("vilex-{}", std::process::id()));
+    let mut a = App::at(Some(d.clone()));
+    a.toggle(Item::CtrlSwitch);
+    assert_eq!(feed(&mut a, "mix "), "mix ");
+    assert!(a.switch().is_some());
+    a.press(Key::Close);
+    let b = App::at(Some(d.clone()));
+    let _ = fs::remove_dir_all(d);
+    assert!(b.config.ctrl_switch && b.config.on);
+    assert_eq!(b.engine.fixed[0].1, "mĩ");
+}
+
+/// Hai tiến trình cùng sửa: cửa sổ cài đặt xoá một từ và tắt tự thêm dấu, bộ gõ thấy ngay và không ghi đè
+#[test]
+fn settings_window_and_keyboard_share_files() {
+    let d = std::env::temp_dir().join(format!("vilex-hai-{}", std::process::id()));
+    let mut a = App::at(Some(d.clone()));
+    for w in ["mix ", "sex "] {
+        a.typer.forget();
+        feed(&mut a, w);
+        assert!(a.switch().is_some());
+        a.press(Key::Close);
+    }
+    assert!(!a.sync(), "tệp do chính mình ghi thì không đọc lại");
+    let mut c = Config::at(Some(d.clone()));
+    assert_eq!(c.words.len(), 2);
+    feed(&mut a, "test ");
+    assert!(a.switch().is_some()); // chưa kịp ghi
+    c.words.retain(|w| w.0 != "mix");
+    c.save_words();
+    c.toggle(Item::Guess);
+    c.save();
+    a.press(Key::Close);
+    let raws = |c: &Config| c.words.iter().map(|w| w.0.clone()).collect::<Vec<_>>();
+    assert_eq!(raws(&Config::at(Some(d.clone()))), ["sex", "test"]);
+    assert!(a.checked(Item::Guess)); // mặc định tắt, vừa được bật ở trên
+    c.toggle(Item::On);
+    c.toggle(Item::NewStyle);
+    c.save();
+    assert!(a.sync());
+    assert!(a.mode() == Mode::Off && a.checked(Item::NewStyle));
+    let _ = fs::remove_dir_all(d);
+}
+
+/// Tạm dừng: mọi phím đi thẳng, cả Shift lẫn Ctrl+Shift. Bấm bật là gõ lại ngay
+#[test]
+fn choosing_a_method() {
+    let d = std::env::temp_dir().join(format!("vilex-kieu-{}", std::process::id()));
+    let mut a = App::at(Some(d.clone()));
+    let marked = |a: &App| {
+        Item::ALL
+            .into_iter()
+            .filter(|i| a.checked(*i))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(marked(&a), [Item::Mix]);
+    assert_eq!(feed(&mut a, "tooi to6i "), "tôi tôi ");
+    for (i, want) in [
+        (Item::Telex, "tôi to6i "),
+        (Item::Vni, "tooi tôi "),
+        (Item::English, "tooi to6i "),
+    ] {
+        a.toggle(i);
+        assert_eq!(marked(&a), [i]);
+        assert_eq!(feed(&mut a, "tooi to6i "), want);
+        assert_eq!(marked(&App::at(Some(d.clone()))), [i], "mở lại vẫn nhớ");
+    }
+    // Ctrl+Shift đổi qua lại giữa English và kiểu vừa dùng trước đó
+    a.toggle(Item::On);
+    assert_eq!(marked(&a), [Item::Vni]);
+    a.toggle(Item::On);
+    assert_eq!(marked(&a), [Item::English]);
+    a.toggle(Item::Pause);
+    assert_eq!(marked(&a), [Item::Pause]);
+    a.toggle(Item::Mix);
+    assert_eq!(marked(&a), [Item::Mix]);
+    let _ = fs::remove_dir_all(d);
+}
+
+/// VNI sửa dấu: gõ số thanh khác ngay sau số thanh cũ thì đổi dấu, cả khi chữ hiếm hay viết hoa
+#[test]
+fn vni_changes_the_tone() {
+    for vni in [false, true] {
+        let mut a = App::at(None);
+        if vni {
+            a.toggle(Item::Vni);
+        }
+        for (k, want) in [
+            ("vi21 ", "ví "),
+            ("ma23 ", "mả "),
+            ("la23 ", "lả "),
+            ("VI21 ", "VÍ "),
+            ("Vi21 ", "Ví "),
+            ("ba2 ba21 ba23 ba24 ba25 ", "bà bá bả bã bạ "),
+        ] {
+            a.typer.forget();
+            assert_eq!(feed(&mut a, k), want, "{k} khi vni={vni}");
+        }
+    }
+}
+
+/// Khoảng 3.000 ca ở lớp desktop: Ctrl+Shift giữa câu, Tạm dừng rồi bật lại, phím Enter hay Tab chốt từ, đổi kiểu gõ giữa câu.
+/// Đáp án lấy từ luật chính tả, không lấy từ Vilex
+#[test]
+fn desktop_scenarios() {
+    use vilex_core::syl::{compose, plain, tone_pos};
+    let keys = |b: &str, t: u8, vni: bool| -> String {
+        let v: Vec<char> = b.chars().collect();
+        let _ = tone_pos(&v, false);
+        let mut o = String::new();
+        for (i, &c) in v.iter().enumerate() {
+            o.push(plain(c));
+            let pair = c == 'ư' && v.get(i + 1) == Some(&'ơ');
+            if c == 'o' && i > 0 && v[i - 1] == 'o' && !vni {
+                o.push('o');
+            }
+            o.extend(match c {
+                _ if pair => None,
+                'â' | 'ê' | 'ô' => Some(if vni { '6' } else { plain(c) }),
+                'ă' => Some(if vni { '8' } else { 'w' }),
+                'ơ' | 'ư' => Some(if vni { '7' } else { 'w' }),
+                'đ' => Some(if vni { '9' } else { 'd' }),
+                _ => None,
+            });
+        }
+        if t > 0 {
+            o.push(if vni {
+                (b'0' + t) as char
+            } else {
+                [' ', 's', 'f', 'r', 'x', 'j'][t as usize]
+            });
+        }
+        o
+    };
+    let a0 = App::at(None);
+    assert!(a0.mode() == Mode::Viet);
+    // hay gặp, có dấu, phím không trùng từ Anh
+    let mut s: Vec<(f32, String, u8)> = a0
+        .engine
+        .model
+        .ids
+        .iter()
+        .map(|((b, t), id)| (a0.engine.model.uni(*id), b.clone(), *t))
+        .filter(|x| !x.1.contains("oo") && !(x.2 == 0 && x.1.is_ascii()))
+        .collect();
+    s.sort_by(|a, b| {
+        a.0.total_cmp(&b.0)
+            .then_with(|| (&a.1, a.2).cmp(&(&b.1, b.2)))
+    });
+    let words: Vec<(String, u8)> = s
+        .into_iter()
+        .map(|x| (x.1, x.2))
+        .filter(|(b, t)| !a0.engine.model.en.contains_key(keys(b, *t, false).as_str()))
+        .take(1500)
+        .collect();
+    let en = [
+        "meeting", "deadline", "server", "laptop", "email", "online", "update", "feedback",
+        "project", "report", "weekend", "coffee", "mobile", "design", "budget",
+    ];
+    let mut r: u64 = 7;
+    let mut next = |n: usize| {
+        r = r
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        ((r >> 33) as usize) % n
+    };
+    let (mut n, mut bad, mut log) = (0usize, 0usize, vec![]);
+    let mut check = |name: &str, got: String, want: String, n: &mut usize| {
+        *n += 1;
+        if got != want {
+            bad += 1;
+            if log.len() < 20 {
+                log.push(format!("{name}: ra {got:?}, cần {want:?}"));
+            }
+        }
+    };
+    let mut a = a0;
+    for i in 0..3000 {
+        // mỗi ca bắt đầu như mới: đang bật, đúng kiểu gõ, không nhớ chữ hay thói quen nào
+        let vni = i % 2 == 1;
+        a.toggle(if vni { Item::Vni } else { Item::Mix });
+        a.typer.forget();
+        a.engine.reset();
+        let (b1, t1) = &words[next(words.len())];
+        let (b2, t2) = &words[next(words.len())];
+        let x = en[next(en.len())];
+        let (k1, w1, k2, w2) = (
+            keys(b1, *t1, vni),
+            compose(b1, *t1, false),
+            keys(b2, *t2, vni),
+            compose(b2, *t2, false),
+        );
+        match i % 4 {
+            // Ctrl+Shift sang English rồi về lại kiểu đang dùng
+            0 => {
+                let mut got = feed(&mut a, &format!("{k1} "));
+                a.toggle(Item::On);
+                got += &feed(&mut a, &format!("{x} {k2} "));
+                a.toggle(Item::On);
+                got += &feed(&mut a, &format!("{k2} "));
+                check(
+                    "Ctrl+Shift giữa câu",
+                    got,
+                    format!("{w1} {x} {k2} {w2} "),
+                    &mut n,
+                );
+            }
+            // Tạm dừng: mọi phím đi thẳng. Bật lại thì gõ được ngay
+            1 => {
+                a.toggle(Item::Pause);
+                let mut got = feed(&mut a, &format!("{k1} "));
+                a.toggle(Item::On);
+                got += &feed(&mut a, &format!("{k2} "));
+                check("Tạm dừng rồi bật lại", got, format!("{k1} {w2} "), &mut n);
+            }
+            // Enter hoặc Tab chốt từ đang gõ, rồi gõ tiếp từ khác
+            2 => {
+                let mut out: Vec<char> = feed(&mut a, &k1).chars().collect();
+                if let Some(e) = a.press(Key::Close) {
+                    out.truncate(out.len() - e.delete);
+                    out.extend(e.insert.chars());
+                }
+                let got: String = out.iter().collect::<String>() + &feed(&mut a, &format!("{k2} "));
+                check("Enter chốt từ", got, format!("{w1}{w2} "), &mut n);
+            }
+            // đổi kiểu gõ giữa câu: Telex sang VNI hoặc ngược lại
+            _ => {
+                let mut got = feed(&mut a, &format!("{k1} "));
+                a.toggle(if vni { Item::Telex } else { Item::Vni });
+                let k3 = keys(b2, *t2, !vni);
+                got += &feed(&mut a, &format!("{k3} "));
+                check("Đổi kiểu gõ giữa câu", got, format!("{w1} {w2} "), &mut n);
+            }
+        }
+    }
+    println!("lớp desktop: sai {bad} trên {n}\n{}", log.join("\n"));
+    assert!(n >= 3000 && bad == 0, "lớp desktop sai {bad} trên {n}");
+}
+
+#[test]
+fn pause_steps_aside() {
+    let mut a = App::at(None);
+    for by_system in [false, true] {
+        if by_system {
+            assert!(a.yield_to_system(true));
+            assert!(!a.yield_to_system(true));
+        } else {
+            a.toggle(Item::Pause);
+        }
+        assert_eq!(
+            (a.mode(), feed(&mut a, "nihao vieetj ")),
+            (Mode::Paused, "nihao vieetj ".into())
+        );
+        a.mod_key(Mod::Ctrl, true);
+        a.mod_key(Mod::Shift, true);
+        assert_eq!(
+            (a.mod_key(Mod::Shift, false), a.mod_key(Mod::Ctrl, false)),
+            (None, None)
+        );
+        if by_system {
+            a.yield_to_system(false);
+        } else {
+            a.toggle(Item::On);
+        }
+        assert_eq!(
+            (a.mode(), feed(&mut a, "vieetj ")),
+            (Mode::Viet, "việt ".into())
+        );
+    }
+}

@@ -1,0 +1,152 @@
+//! Các hàm của macOS mà Vilex dùng, và cách gọi Objective-C từ Rust.
+//! Tên hàm và hằng số giữ đúng như tài liệu của Apple.
+
+use std::{
+    ffi::{c_char, c_void, CStr, CString},
+    ptr::null_mut,
+};
+
+pub type Ptr = *mut c_void;
+pub type EventProc = unsafe extern "C" fn(Ptr, u32, Ptr, Ptr) -> Ptr;
+pub type TimerProc = unsafe extern "C" fn(Ptr, Ptr);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Size {
+    pub w: f64,
+    pub h: f64,
+}
+
+#[link(name = "ApplicationServices", kind = "framework")]
+extern "C" {
+    pub fn CGEventTapCreate(
+        tap: u32,
+        place: u32,
+        options: u32,
+        mask: u64,
+        f: EventProc,
+        info: Ptr,
+    ) -> Ptr;
+    pub fn CGEventTapEnable(tap: Ptr, on: bool);
+    pub fn CGEventTapPostEvent(proxy: Ptr, e: Ptr);
+    pub fn CGEventGetIntegerValueField(e: Ptr, field: u32) -> i64;
+    pub fn CGEventGetFlags(e: Ptr) -> u64;
+    pub fn CGEventSetFlags(e: Ptr, flags: u64);
+    pub fn CGEventKeyboardGetUnicodeString(e: Ptr, max: usize, len: *mut usize, buf: *mut u16);
+    pub fn CGEventKeyboardSetUnicodeString(e: Ptr, len: usize, buf: *const u16);
+    pub fn CGEventCreateKeyboardEvent(source: Ptr, key: u16, down: bool) -> Ptr;
+    pub fn AXIsProcessTrustedWithOptions(o: Ptr) -> u8;
+    pub static kAXTrustedCheckOptionPrompt: Ptr;
+}
+
+#[link(name = "CoreFoundation", kind = "framework")]
+extern "C" {
+    pub fn CFRelease(x: Ptr);
+    pub fn CFEqual(a: Ptr, b: Ptr) -> u8;
+    pub fn CFMachPortCreateRunLoopSource(a: Ptr, port: Ptr, order: isize) -> Ptr;
+    pub fn CFRunLoopGetMain() -> Ptr;
+    pub fn CFRunLoopAddSource(l: Ptr, s: Ptr, mode: Ptr);
+    pub fn CFRunLoopAddTimer(l: Ptr, t: Ptr, mode: Ptr);
+    pub fn CFRunLoopTimerCreate(
+        a: Ptr,
+        at: f64,
+        every: f64,
+        flags: usize,
+        order: isize,
+        f: TimerProc,
+        ctx: Ptr,
+    ) -> Ptr;
+    pub fn CFRunLoopTimerInvalidate(t: Ptr);
+    pub fn CFAbsoluteTimeGetCurrent() -> f64;
+    pub static kCFRunLoopCommonModes: Ptr;
+}
+
+#[link(name = "Carbon", kind = "framework")]
+extern "C" {
+    pub fn TISCopyCurrentKeyboardInputSource() -> Ptr;
+    pub fn TISGetInputSourceProperty(s: Ptr, key: Ptr) -> Ptr;
+    pub static kTISPropertyInputSourceType: Ptr;
+    pub static kTISPropertyInputModeID: Ptr;
+    pub static kTISTypeKeyboardLayout: Ptr;
+}
+
+#[link(name = "AppKit", kind = "framework")]
+extern "C" {}
+
+#[link(name = "WebKit", kind = "framework")]
+extern "C" {}
+
+#[link(name = "objc")]
+extern "C" {
+    pub fn objc_getClass(n: *const c_char) -> Ptr;
+    pub fn sel_registerName(n: *const c_char) -> Ptr;
+    pub fn objc_msgSend();
+    pub fn objc_allocateClassPair(sup: Ptr, n: *const c_char, extra: usize) -> Ptr;
+    pub fn objc_registerClassPair(c: Ptr);
+    pub fn class_addMethod(c: Ptr, sel: Ptr, imp: *const c_void, types: *const c_char) -> bool;
+    pub fn objc_autoreleasePoolPush() -> Ptr;
+    pub fn objc_autoreleasePoolPop(p: Ptr);
+}
+
+/// Gọi một phương thức Objective-C, kiểu tham số ghi rõ vì ABI phụ thuộc vào đó.
+/// Gọi vào nil thì trả về nil
+macro_rules! msg {
+    ($object:expr, $selector:literal $(, $arg:expr => $type:ty)* $(,)?) => {
+        std::mem::transmute::<
+            unsafe extern "C" fn(),
+            unsafe extern "C" fn(Ptr, Ptr $(, $type)*) -> Ptr,
+        >(objc_msgSend)($object, sel_registerName($selector.as_ptr()) $(, $arg)*)
+    };
+}
+pub(super) use msg;
+
+pub unsafe fn class(name: &CStr) -> Ptr {
+    objc_getClass(name.as_ptr())
+}
+
+/// Tạo lớp con của NSObject với các phương thức cho sẵn, rồi tạo một đối tượng của lớp đó.
+/// Mỗi phương thức gồm tên, hàm, và chuỗi mô tả kiểu của Objective-C
+pub unsafe fn new_object(name: &CStr, methods: &[(&CStr, *const c_void, &CStr)]) -> Ptr {
+    let class = objc_allocateClassPair(class(c"NSObject"), name.as_ptr(), 0);
+    for (selector, method, types) in methods {
+        let selector = sel_registerName(selector.as_ptr());
+        class_addMethod(class, selector, *method, types.as_ptr());
+    }
+    objc_registerClassPair(class);
+    msg!(class, c"new")
+}
+
+/// Đối tượng NSString của macOS
+pub unsafe fn string(s: &str) -> Ptr {
+    let s = CString::new(s).unwrap_or_default();
+    msg!(class(c"NSString"), c"stringWithUTF8String:", s.as_ptr() => *const c_char)
+}
+
+/// Chữ trong một NSString. Rỗng nếu là nil
+pub unsafe fn text(string: Ptr) -> String {
+    let s = msg!(string, c"UTF8String") as *const c_char;
+    if s.is_null() {
+        return String::new();
+    }
+    CStr::from_ptr(s).to_string_lossy().into_owned()
+}
+
+pub unsafe fn application() -> Ptr {
+    msg!(class(c"NSApplication"), c"sharedApplication")
+}
+
+/// Gọi f sau delay giây, rồi cứ every giây một lần
+pub unsafe fn add_timer(delay: f64, every: f64, f: TimerProc) {
+    let at = CFAbsoluteTimeGetCurrent() + delay;
+    let timer = CFRunLoopTimerCreate(null_mut(), at, every, 0, 0, f, null_mut());
+    CFRunLoopAddTimer(CFRunLoopGetMain(), timer, kCFRunLoopCommonModes);
+}
