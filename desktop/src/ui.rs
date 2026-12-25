@@ -54,19 +54,33 @@ impl Server {
 /// 128 bit ngẫu nhiên. RandomState lấy mầm từ hệ điều hành
 fn secret() -> String { (0..2).map(|i| { let mut h = RandomState::new().build_hasher(); h.write_u8(i); format!("{:016x}", h.finish()) }).collect() }
 
+/// Chỗ để hồ sơ riêng của cửa sổ, tách khỏi hồ sơ người dùng đang lướt web. Chromium bản snap chỉ ghi được trong thư mục của nó
+fn profile(browser: &str) -> Option<std::path::PathBuf> {
+    let dir = |k| std::env::var_os(k).filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
+    if cfg!(windows) { return dir("LOCALAPPDATA").map(|d| d.join("Vilex").join(browser)); }
+    if std::path::Path::new("/snap/bin").join(browser).exists() { return dir("HOME").map(|h| h.join("snap").join(browser).join("common/vilex")); }
+    dir("XDG_CACHE_HOME").or_else(|| dir("HOME").map(|h| h.join(".cache"))).map(|d| d.join("vilex").join(browser))
+}
+
 /// Mở trang thành cửa sổ riêng nếu máy có Edge hoặc Chrome, không thì mở bằng trình duyệt mặc định
 fn browse(url: &str, (w, h): (u32, u32)) -> bool {
     let go = |cmd: &str, args: &[&str]| Command::new(cmd).args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(|mut c| { std::thread::spawn(move || c.wait()); }).is_ok();
-    let app = format!("--app={url}"); let size = &format!("--window-size={w},{h}");
+    let (app, size) = (format!("--app={url}"), format!("--window-size={w},{h}"));
+    // hồ sơ riêng và không tiện ích, để biểu tượng của tiện ích trình duyệt không chen vào cửa sổ Vilex
+    let window = |cmd: &str, name: &str| {
+        let own = profile(name).map(|d| format!("--user-data-dir={}", d.display()));
+        let mut args = vec![app.as_str(), &size, "--disable-extensions", "--disable-sync", "--no-first-run", "--no-default-browser-check"];
+        args.extend(own.as_deref()); go(cmd, &args)
+    };
     if cfg!(windows) {
         for base in ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"].iter().filter_map(|v| std::env::var(v).ok()) {
-            for exe in [r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe"] {
-                let p = format!(r"{base}\{exe}"); if std::path::Path::new(&p).exists() && go(&p, &[&app, size]) { return true; }
+            for (exe, name) in [(r"Microsoft\Edge\Application\msedge.exe", "Edge"), (r"Google\Chrome\Application\chrome.exe", "Chrome")] {
+                let p = format!(r"{base}\{exe}"); if std::path::Path::new(&p).exists() && window(&p, name) { return true; }
             }
         }
         return go("rundll32", &["url.dll,FileProtocolHandler", url]);
     }
-    ["google-chrome", "chromium", "chromium-browser", "microsoft-edge", "brave-browser"].iter().any(|b| go(b, &[&app, size])) || go("xdg-open", &[url])
+    ["google-chrome", "chromium", "chromium-browser", "microsoft-edge", "brave-browser"].iter().any(|b| window(b, b)) || go("xdg-open", &[url])
 }
 
 impl Server {

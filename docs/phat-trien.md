@@ -93,6 +93,8 @@ Cửa sổ không có thanh tiêu đề của hệ thống trên Windows và mac
 | macOS | WKWebView | macos.rs |
 | Linux | Chrome hoặc trình duyệt mặc định, có khung của trình duyệt | ui.rs |
 
+Khi mượn trình duyệt, Vilex mở bằng hồ sơ riêng và tắt tiện ích, để biểu tượng của tiện ích không chen vào cửa sổ. Hồ sơ này nằm ở %LOCALAPPDATA%\Vilex, ~/.cache/vilex, hoặc thư mục snap của Chromium.
+
 Phần khung trên Windows mới thử trong Wine với một WebView2 giả. Chưa chạy với WebView2 thật.
 
 Kiểu gõ lưu ở khoá kieu-go (mix, telex, vni) trong cai-dat.txt. English không phải một kiểu riêng mà là bat=0, nên Ctrl+Shift luôn quay lại đúng kiểu vừa dùng.
