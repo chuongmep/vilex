@@ -33,13 +33,15 @@ pub struct Word {
     pub locked: bool,
     /// chỉ cách từ kế tiếp đúng một dấu cách, nên còn sửa lùi được
     pub joined: bool,
+    /// vừa xoá lùi và chưa gõ thêm phím nào: hết từ thì giữ đúng chữ đang thấy, như đầ, trướ
+    kept: bool,
     pub choices: Vec<String>,
     pick: usize,
     ja: Vec<String>,
 }
 impl Word {
     fn new(start: usize, raw: String, rest: String, out: Vec<char>, code: bool) -> Word {
-        Word { start, raw, rest, out, guess: String::new(), lang: Lang::Neutral, toned: false, code, locked: false, joined: false, choices: vec![], pick: 0, ja: vec![] }
+        Word { start, raw, rest, out, guess: String::new(), lang: Lang::Neutral, toned: false, code, locked: false, joined: false, kept: false, choices: vec![], pick: 0, ja: vec![] }
     }
     pub fn end(&self) -> usize { self.start + self.out.len() }
     pub fn keys(&self) -> String { format!("{}{}", self.raw, self.rest) }
@@ -218,7 +220,7 @@ impl Typer {
         if c.locked { c.locked = false; if c.text() == c.keys() { c.code = true } else { c.raw = self.keys_of(&c.text()); c.toned = has_tone(&c.text()); } }
         // mã rồi gõ i phải ra mãi, không phải maxi
         if c.toned && !c.code && ch.is_alphabetic() && !matches!(ch.to_ascii_lowercase(), 's' | 'f' | 'r' | 'x' | 'j' | 'z') { let t = c.raw.pop(); c.raw.push(ch); c.raw.extend(t); } else { c.raw.push(ch); c.toned = false; }
-        c.choices.clear();
+        c.choices.clear(); c.kept = false;
         // chỉ áp những dấu đã gõ, phần đoán chờ tới khi hết từ
         let all = c.keys(); let mut show = all.clone(); c.guess = all.clone();
         if c.code {}
@@ -250,6 +252,9 @@ impl Typer {
                 c.lang = Lang::En;
                 if let Some(l) = joined { self.ctx.push((l.text(), l.lang)); }
             } else {
+                // vừa xoá lùi: phím thô suy ra từ chữ còn lại có thể không thành âm tiết nào (ddaaf), nên giữ đúng chữ có dấu đang thấy.
+                // Chữ đang thấy mà chính là phím thô (gõ dư q rồi xoá: tooi) thì vẫn giải mã như thường
+                if c.kept && c.text() != all { c.locked = true; }
                 let lock = if c.locked { c.text() } else { String::new() };
                 let mut done = if let Some(mut l) = joined {
                     let (free, old) = (!l.locked && !l.code, l.text());
@@ -278,7 +283,7 @@ impl Typer {
             Some(mut c) if c.end() == self.pos && c.rest.is_empty() => {
                 self.pos -= 1; self.text.remove(self.pos); c.out.pop();
                 let s = c.text(); c.toned = !c.code && has_tone(&s); c.raw = if c.code { s.clone() } else { self.keys_of(&s) };
-                c.guess = s; c.locked = false; c.choices.clear();
+                c.guess = s; c.locked = false; c.choices.clear(); c.kept = !c.code;
                 if !c.out.is_empty() { self.cur = Some(c); }
                 return;
             }
