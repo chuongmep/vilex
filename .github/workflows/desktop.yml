@@ -42,7 +42,7 @@ jobs:
         run: |
           cd desktop/dist
           exe=$(find . -type f \( -name vilex -o -name vilex.exe \))
-          out=$(echo 'Tooi ddang hocj tieng viet ' | "$exe" --thu | tr -d '\r')
+          out=$(echo 'Tooi ddang hocj tieengs vieetj ' | "$exe" --thu | tr -d '\r')
           echo "$out"
           [ "$out" = "Tôi đang học tiếng việt " ]
           if [ "${{ matrix.name }}" != linux ]; then
