@@ -211,6 +211,12 @@ impl App {
         self.taps.up(modifier, ms, switch)
     }
 
+    /// Shift hoặc Ctrl nhấn hay nhả trong lúc giữ Alt, Cmd hay Super: là phím tắt, không phải chạm
+    pub fn mod_key_in_shortcut(&mut self, modifier: Mod, down: bool) {
+        self.mod_key(modifier, down);
+        self.not_a_tap();
+    }
+
     /// Có phím khác hoặc chuột chen vào giữa lúc giữ Shift, Ctrl
     pub fn not_a_tap(&mut self) {
         self.taps.interrupt();

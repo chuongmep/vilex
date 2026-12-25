@@ -76,6 +76,22 @@ check(
   byId('message').textContent,
   'Đã đổi thành sex. Chạm nữa để xem cách khác.',
 );
+const keyEvent = (name, key, held) =>
+  box.dispatchEvent(new window.KeyboardEvent(name, { key, bubbles: true, ...held }));
+const flags = { Control: 'ctrlKey', Alt: 'altKey', Meta: 'metaKey', AltGraph: 'modifierAltGraph' };
+for (const [key, flag] of Object.entries(flags)) {
+  const held = { [flag]: true };
+  keyEvent('keydown', key, held);
+  keyEvent('keydown', 'Shift', held);
+  keyEvent('keyup', 'Shift', held);
+  keyEvent('keyup', key);
+  check(`giữ ${key} rồi chạm Shift thì không đổi từ`, box.value, 'mix đồ uống, sex ');
+  keyEvent('keydown', 'Shift');
+  keyEvent('keydown', key, held);
+  keyEvent('keyup', 'Shift', held);
+  keyEvent('keyup', key);
+  check(`giữ Shift rồi nhấn ${key} thì không đổi từ`, box.value, 'mix đồ uống, sex ');
+}
 byId('word-choices').children[0].click();
 check('bấm một gợi ý', box.value, 'mix đồ uống, sẽ ');
 backspace(box);

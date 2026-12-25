@@ -30,6 +30,8 @@ const RELEASE: c_uint = 1 << 30;
 const MOUSE: c_uint = 0x1f << 8;
 /// Ctrl, Alt, Super (hai cách ghi), Hyper, Meta
 const SHORTCUT: c_uint = 1 << 2 | 1 << 3 | 1 << 6 | 1 << 26 | 1 << 27 | 1 << 28;
+/// Như SHORTCUT nhưng bỏ Ctrl và thêm AltGr: đang giữ thì Shift, Ctrl không phải là chạm
+const NOT_A_TAP: c_uint = SHORTCUT & !(1 << 2) | 1 << 7;
 
 /// Mã phím của X11
 mod keys {
@@ -178,11 +180,11 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
     }
     match keyval {
         keys::SHIFT_LEFT | keys::SHIFT_RIGHT => {
-            handle_modifier(engine, Mod::Shift, down);
+            handle_modifier(engine, Mod::Shift, down, state);
             return false;
         }
         keys::CTRL_LEFT | keys::CTRL_RIGHT => {
-            handle_modifier(engine, Mod::Ctrl, down);
+            handle_modifier(engine, Mod::Ctrl, down, state);
             return false;
         }
         _ if !down => return false,
@@ -226,7 +228,11 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
     }
 }
 
-unsafe fn handle_modifier(engine: Ptr, modifier: Mod, down: bool) {
+unsafe fn handle_modifier(engine: Ptr, modifier: Mod, down: bool, state: c_uint) {
+    if state & NOT_A_TAP != 0 {
+        with(|a| a.mod_key_in_shortcut(modifier, down));
+        return;
+    }
     match with(|a| a.mod_key(modifier, down)) {
         Some(Tap::Switch) if !SECRET.get() => {
             if with(App::switch).is_some() {
@@ -343,6 +349,39 @@ unsafe fn show_menu(engine: Ptr) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Nhấn các phím này, kèm phím đang giữ, rồi nhả phím cuối. Shift và Ctrl không chạm tới engine
+    fn tap(presses: &[(c_uint, c_uint)], last: Mod) -> Option<Tap> {
+        for &(keyval, state) in presses {
+            assert!(!unsafe { handle_key(null_mut(), keyval, state) });
+        }
+        let tap = with(|a| a.mod_key(last, false));
+        with(|a| (a.mod_key(Mod::Shift, false), a.mod_key(Mod::Ctrl, false)));
+        tap
+    }
+
+    #[test]
+    fn no_tap_while_alt_or_super_is_held() {
+        const CTRL: c_uint = 1 << 2;
+        const ALT: c_uint = 1 << 3;
+        const SUPER: c_uint = 1 << 6;
+        const ALT_GR: c_uint = 1 << 7;
+        const NUM_LOCK: c_uint = 1 << 4;
+        const ALT_LEFT: c_uint = 0xffe9;
+        let (shift, ctrl) = (keys::SHIFT_LEFT, keys::CTRL_LEFT);
+
+        assert_eq!(tap(&[(shift, NUM_LOCK)], Mod::Shift), Some(Tap::Switch));
+        assert_eq!(
+            tap(&[(ctrl, 0), (shift, CTRL)], Mod::Shift),
+            Some(Tap::Toggle)
+        );
+        for held in [ALT, SUPER, ALT_GR] {
+            assert_eq!(tap(&[(shift, held)], Mod::Shift), None);
+            assert_eq!(tap(&[(ctrl, held), (shift, held | CTRL)], Mod::Ctrl), None);
+        }
+        // Alt nhấn sau Shift
+        assert_eq!(tap(&[(shift, 0), (ALT_LEFT, 1)], Mod::Shift), None);
+    }
 
     /// Giữ Ctrl+Shift, chuột làm gì đó, rồi nhả Shift
     fn ctrl_shift(mouse: impl FnOnce()) -> Option<Tap> {

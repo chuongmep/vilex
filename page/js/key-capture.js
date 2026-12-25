@@ -10,6 +10,10 @@ export const MAX_LENGTH = 3000;
 // Giữ Shift lâu hơn thế này là để viết hoa, không phải chạm
 const TAP_MS = 400;
 
+// Đang giữ Ctrl, Alt, AltGr hay Cmd: Ctrl+Shift, Alt+Shift là phím tắt của máy, như đổi bàn phím
+const inShortcut = event =>
+  event.ctrlKey || event.altKey || event.metaKey || event.getModifierState('AltGraph');
+
 export const showTooLong = () => showMessage(t('Khung gõ thử giữ tối đa {0} ký tự.', MAX_LENGTH));
 
 export function captureKeys(input, onKey, isReady = () => true) {
@@ -46,11 +50,12 @@ export function captureKeys(input, onKey, isReady = () => true) {
     }
   });
 
-  // chạm Shift một mình là đổi từ. Có phím khác xen vào thì không tính
+  // chạm Shift một mình là đổi từ. Có phím khác xen vào hay đang giữ thì không tính
   let shiftDownAt = 0;
   input.addEventListener('keydown', event => {
     if (event.key === 'Shift') {
-      if (!event.repeat) shiftDownAt = performance.now();
+      if (inShortcut(event)) shiftDownAt = 0;
+      else if (!event.repeat) shiftDownAt = performance.now();
       return;
     }
     shiftDownAt = 0;
@@ -61,7 +66,7 @@ export function captureKeys(input, onKey, isReady = () => true) {
     }
   });
   input.addEventListener('keyup', event => {
-    const tapped = shiftDownAt && performance.now() - shiftDownAt < TAP_MS;
+    const tapped = shiftDownAt && performance.now() - shiftDownAt < TAP_MS && !inShortcut(event);
     if (event.key === 'Shift' && tapped) onKey(Key.SWITCH);
     shiftDownAt = 0;
   });
