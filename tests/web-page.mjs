@@ -122,8 +122,19 @@ check('examples are not remembered', JSON.parse(window.localStorage.getItem('go-
 // ---- on-screen keyboard
 
 const keyboard = byId('keyboard');
-check('keyboard is open from the start only on phones', keyboard.hidden, !phone);
-if (!phone) byId('keyboard-toggle').click();
+const toggle = byId('keyboard-toggle');
+check('keyboard is closed until the user asks for it', keyboard.hidden, true);
+check('only phones keep the system keyboard away', box.inputMode, phone ? 'none' : 'text');
+box.click();
+check('tapping the typing box opens it only on phones', keyboard.hidden, !phone);
+if (phone) {
+  toggle.click();
+  box.click();
+  check('turned off by the user, a tap does not reopen it', keyboard.hidden, true);
+  check('the system keyboard is back', box.inputMode, 'text');
+}
+toggle.click();
+check('the button opens the keyboard', keyboard.hidden, false);
 check('the system keyboard makes room', box.inputMode, 'none');
 clear();
 for (const key of ['caps', 'D', 'd', 'i', ' ', 'h', 'o', 'c', 'j', ' ', 'switch']) tapKey(key);

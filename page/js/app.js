@@ -135,6 +135,7 @@ async function main() {
     onToggle: typingBox.focus,
   });
   typingBox.input.addEventListener('focus', selfTest.leave);
+  typingBox.input.addEventListener('click', keyboard.openOnTap);
   selfTest.render();
 
   const language = new URLSearchParams(location.search).get('lang') || readStorage(LANGUAGE_KEY);

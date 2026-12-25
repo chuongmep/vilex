@@ -21,6 +21,8 @@ let capital = false;
 let digits = false;
 let repeatTimer = 0;
 let sendKey = () => {};
+// true means the input boxes use this keyboard, even while it is still closed, and not the phone's own
+let preferred = false;
 
 export const isVisible = () => !keyboard.hidden;
 
@@ -98,16 +100,27 @@ keyboard.addEventListener('click', event => {
   if (button && event.detail === 0) press(button.dataset.key);
 });
 
-// Turning this keyboard on turns off the phone's keyboard in the input boxes, and the other way round
-export function setVisible(visible) {
+function setVisible(visible) {
   keyboard.hidden = !visible;
   toggle.setAttribute('aria-pressed', visible);
+}
+
+// Choosing this keyboard turns off the phone's keyboard in the input boxes, and the other way round
+function setPreferred(value) {
+  preferred = value;
   for (const input of [byId('typing-box'), byId('test-input')]) {
     if (input) input.inputMode = inputMode();
   }
 }
 
-export const inputMode = () => (isVisible() ? 'none' : 'text');
+export const inputMode = () => (preferred ? 'none' : 'text');
+
+// Called when the user taps an input box. Does nothing if the user chose the phone's own keyboard
+export function openOnTap() {
+  if (!preferred || isVisible()) return;
+  setVisible(true);
+  keyboard.scrollIntoView({ block: 'nearest' });
+}
 
 // Moves the keyboard to the end of another block, for example right under the self-test input
 export function moveInto(parent) {
@@ -122,9 +135,11 @@ export function moveHome() {
 export function start({ onKey, onToggle }) {
   sendKey = onKey;
   toggle.onclick = () => {
-    setVisible(keyboard.hidden);
+    setVisible(!isVisible());
+    setPreferred(isVisible());
     onToggle();
   };
   render();
-  setVisible(matchMedia('(pointer:coarse)').matches);
+  // phones use this keyboard, but it stays closed until the user taps an input box
+  setPreferred(matchMedia('(pointer:coarse)').matches);
 }

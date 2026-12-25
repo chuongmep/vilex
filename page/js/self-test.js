@@ -207,13 +207,17 @@ function renderRound(round) {
     input,
     createRow(next, stop),
   );
-  if (keyboard.isVisible()) keyboard.moveInto(panel);
+  keyboard.moveInto(panel); // also while closed, so that a tap opens it in the right place
 }
 
 panel.addEventListener('focusin', event => {
   if (event.target.id !== 'test-input') return;
   activeInput = true;
-  if (keyboard.isVisible()) keyboard.moveInto(panel);
+  keyboard.moveInto(panel);
+});
+
+panel.addEventListener('click', event => {
+  if (event.target.id === 'test-input') keyboard.openOnTap();
 });
 
 // ---- results
