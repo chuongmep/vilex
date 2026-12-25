@@ -192,19 +192,19 @@ free key order | T | luowngf | lường | VKey#270 | open
 free key order | T | Gisa | Giá | Funput#134 | closed
 
 # Letters held down for emphasis
-long letters | T | ddufuu | đùuu | OpenKey#344 | open | fails
-long letters | T | mayfy | màyy | OpenKey#344 | open | fails
-long letters | T | gifii | gìii | OpenKey#344 | open | fails
-long letters | T | uwfaaaa | ừaaaa | xkey#294 | closed | fails
-long letters | T | chuwaa | chưaa | OpenKey#312 | closed | fails
+long letters | T | ddufuu | đùuu | OpenKey#344 | open
+long letters | T | mayfy | màyy | OpenKey#344 | open
+long letters | T | gifii | gìii | OpenKey#344 | open
+long letters | T | uwfaaaa | ừaaaa | xkey#294 | closed
+long letters | T | chuwaa | chưaa | OpenKey#312 | closed
 long letters | T | cuaa | cuaa | OpenKey#312 | closed
-long letters | V | vao2ooooo | vàoooooo | VKey#69 | closed | fails
-long letters | V | hoai2iiiii | hoàiiiiii | VKey#69 | closed | fails
-long letters | V | quai1iiiii | quáiiiiii | VKey#69 | closed | fails
-long letters | V | tu1uuuuu | túuuuuu | VKey#69 | closed | fails
-long letters | V | doi2iiiii | dòiiiiii | VKey#69 | closed | fails
-long letters | V | kia2aaaaa | kìaaaaaa | VKey#58 | closed | fails
-long letters | V | meo2ooooo | mèoooooo | VKey#58 | closed | fails
+long letters | V | vao2ooooo | vàoooooo | VKey#69 | closed
+long letters | V | hoai2iiiii | hoàiiiiii | VKey#69 | closed
+long letters | V | quai1iiiii | quáiiiiii | VKey#69 | closed
+long letters | V | tu1uuuuu | túuuuuu | VKey#69 | closed
+long letters | V | doi2iiiii | dòiiiiii | VKey#69 | closed
+long letters | V | kia2aaaaa | kìaaaaaa | VKey#58 | closed
+long letters | V | meo2ooooo | mèoooooo | VKey#58 | closed
 
 # Digits and symbols
 digits and symbols | T | int1234 | int1234 | PHTV#132 | closed

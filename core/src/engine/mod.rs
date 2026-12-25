@@ -3,10 +3,12 @@
 //!
 //! - readings.rs splits a key sequence into letters and marks
 //! - analyze.rs lists the readings of one word
+//! - extended.rs adds readings that are a syllable and something more
 //! - decode.rs picks the best reading for the whole group of words
 //! - lexicon.rs holds the hand-written word lists, params.rs holds the numbers
 mod analyze;
 mod decode;
+mod extended;
 mod keys;
 mod lexicon;
 mod params;
