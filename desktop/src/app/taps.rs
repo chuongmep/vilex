@@ -2,8 +2,13 @@
 
 /// Holding longer than this is not a tap
 const MAX_TAP_MS: u128 = 400;
-/// Holding Ctrl+Shift longer than this means something else, such as dragging. Wide enough for unhurried people
-const MAX_TOGGLE_MS: u128 = 2000;
+/// Holding Ctrl+Shift longer than this means something else, such as dragging. Wide enough for unhurried people.
+/// Shorter on Linux: IBus does not report mouse clicks, so in xterm only the time tells Ctrl+Shift+click from a tap
+const MAX_TOGGLE_MS: u128 = if cfg!(target_os = "linux") {
+    1000
+} else {
+    2000
+};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mod {
@@ -93,10 +98,15 @@ mod tests {
         // holding Ctrl first for any length is fine, only the time with both keys counts
         t.down(Mod::Ctrl, 0);
         t.down(Mod::Shift, 5000);
-        assert_eq!(t.up(Mod::Shift, 6500, Mod::Shift), Some(Tap::Toggle));
-        assert_eq!(t.up(Mod::Ctrl, 6600, Mod::Shift), None);
+        assert_eq!(t.up(Mod::Shift, 5900, Mod::Shift), Some(Tap::Toggle));
+        assert_eq!(t.up(Mod::Ctrl, 6000, Mod::Shift), None);
         t.down(Mod::Ctrl, 0);
         t.down(Mod::Shift, 50);
         assert_eq!(t.up(Mod::Shift, 3000, Mod::Shift), None);
+        // a slow click in xterm looks the same as holding both keys. Elsewhere the mouse hook reports the click
+        let slow = cfg!(not(target_os = "linux")).then_some(Tap::Toggle);
+        t.down(Mod::Ctrl, 0);
+        t.down(Mod::Shift, 50);
+        assert_eq!(t.up(Mod::Shift, 1250, Mod::Shift), slow);
     }
 }
