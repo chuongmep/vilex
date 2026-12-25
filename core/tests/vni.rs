@@ -103,6 +103,9 @@ fn cases(e: &Engine) -> Vec<Case> {
     }
     // 9. kiểu Mix, mặc định của Vilex, cũng phải đổi được thanh bằng số. Bỏ âm tiết một chữ: ở kiểu này u23, a12 là mã
     for &(b, a, z) in pairs.iter().step_by(2).filter(|x| x.0.chars().count() > 1) { o.push(Case { group: "Kiểu Mix, đổi thanh bằng số", method: Method::Mix, system: false, keys: format!("{}{} ", vni(b, a, How::End), digit(z)), want: w(b, z) + " " }); }
+    // 11. kiểu Mix: chữ rồi số 10 tới 50 là số thật, không phải thanh rồi bỏ thanh: win10, ba10. Chỉ lấy chữ không có mũ
+    for (b, ts) in &tones { if !b.is_ascii() || b.len() < 2 { continue; } for &a in ts.iter().filter(|t| **t > 0) { let k = format!("{}0 ", vni(b, a, How::End));
+        o.push(Case { group: "Kiểu Mix, chữ rồi số 10 tới 50", method: Method::Mix, system: false, keys: k.clone(), want: k }); } }
     // 10. qua lớp bộ gõ hệ thống, như Windows và macOS
     for &(b, a, z) in pairs.iter().step_by(3) { o.push(Case { group: "Bộ gõ hệ thống, đổi thanh", method: Method::Vni, system: true, keys: format!("{}{} ", vni(b, a, How::End), digit(z)), want: w(b, z) + " " }); }
     o

@@ -60,6 +60,7 @@ fn one_method_only() {
         (Vni, "D9U7O7NG2 a2 o73 to1 ma4 tw dw max box ", "ĐƯỜNG à ở tó mã tw dw max box "),
         (Vni, "mooc1 so7 mi ", "moóc sơ mi "),
         (Vni, "CO2 A4 H264 win10 ", "CO2 A4 H264 win10 "),
+        (Vni, "win10 ", "win10 "), (Mix, "win10 ", "win10 "), (Mix, "top10 ba10 mua20 ", "top10 ba10 mua20 "), (Vni, "ba10 ", "ba "),
         (English, "tooi vie6t5 box test cos ", "tooi vie6t5 box test cos "),
         // lùi vào sửa một từ đã có dấu thì phím thô phải theo đúng kiểu đang dùng
         (Vni, "vie6t5 <<c ", "việc "), (Vni, "ma4 <i ", "mãi "), (Telex, "vieetj <<c ", "việc "),
