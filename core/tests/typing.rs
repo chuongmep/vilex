@@ -873,3 +873,49 @@ fn cancelled_far_mark() {
         ("torr Voss Kerr", "torr Voss Kerr"),
     ]);
 }
+
+/// A second vowel mark replaces the first one, ww cancels, and one stray letter does not undo a whole word
+#[test]
+fn changed_vowel_marks() {
+    check_words(&[
+        ("caamsw", "cắm"),
+        ("coomw", "cơm"),
+        ("cawmas", "cấm"),
+        ("luoongwf luowngof", "lường luồng"),
+        ("neww thuoww", "new thuow"),
+        ("thuowwng", "thương"),
+        ("dduowcjd", "đượcd"),
+        (
+            "darwan anwar Palawan Sarawak",
+            "darwan anwar Palawan Sarawak",
+        ),
+        ("aww www", "aww www"),
+    ]);
+}
+
+/// Place names, slang and loanwords outside the standard syllables
+#[test]
+fn unusual_names() {
+    check_words(&[
+        ("Kpawng DDrawk DDawk", "Kpăng Đrăk Đăk"),
+        ("DDawks Lawks", "Đắk Lắk"),
+        ("dzungx dzooj", "dzũng dzộ"),
+        ("ddi mootoo OOTOO", "đi môtô ÔTÔ"),
+        ("5 kiloogam rooboots", "5 kilôgam rôbốt"),
+        ("o6to6", "ôtô"),
+        ("look hawk photo auto", "look hawk photo auto"),
+    ]);
+}
+
+/// A number right after a word, and terms with a digit in the middle
+#[test]
+fn numbers_after_words() {
+    check_words(&[
+        ("to6i2024 pho6i87", "tôi2024 phôi87"),
+        ("mo62 mo621", "mồ mố"),
+        ("mo6 hinhf o2o b2b", "mô hình o2o b2b"),
+        ("h264 mp3 win98 n8n e5p20 a4", "h264 mp3 win98 n8n e5p20 a4"),
+        ("chuyeenr qua momo nhes", "chuyển qua momo nhé"),
+        ("queues fomo", "queues fomo"),
+    ]);
+}

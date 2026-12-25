@@ -1,7 +1,7 @@
 //! Lists every reading of a word: Vietnamese, English, loanword, code. Does not look at neighbours yet.
 use super::{
     keys::{is_tone_letter, to_keys},
-    lexicon::{find_hint, listed, CAPITAL_VNI, CODES},
+    lexicon::{find_hint, listed, CAPITAL_VNI, CODES, DIGIT_TERMS},
     params::*,
     readings::{readings, Reading, TypedMarks},
     Candidate, Engine, Evidence, Lang, Method,
@@ -87,7 +87,7 @@ fn is_iphone(low: &str) -> bool {
 }
 
 /// Capitalizes the output the way the user typed it
-fn match_case(raw: &str, text: String) -> String {
+pub(super) fn match_case(raw: &str, text: String) -> String {
     let letters: Vec<char> = raw.chars().filter(|c| c.is_alphabetic()).collect();
     let all_caps = letters.len() > 1 && letters.iter().all(|c| c.is_uppercase());
     if all_caps && text.chars().count() > 1 {
@@ -191,11 +191,15 @@ impl Engine {
             return found;
         }
 
-        if is_iphone(&keys.low) {
+        if is_iphone(&keys.low) || listed(DIGIT_TERMS, &keys.low) {
             return found;
         }
 
-        let readings = readings(&self.params, self.method, &keys.chars);
+        let mut readings = readings(&self.params, self.method, &keys.chars);
+        // anwar, swoon: changing a vowel mark is rarer than writing English
+        if self.model.en.contains_key(keys.low.as_str()) {
+            readings.retain(|r| !r.marks.swapped);
+        }
         self.add_known_syllables(&keys, &readings, &mut found);
         self.add_rare_syllables(&keys, &readings, &mut found);
         self.add_extended(&keys, &mut found);
@@ -278,11 +282,18 @@ impl Engine {
             } else {
                 self.params.unknown_english
             };
+            // almost no word has ww, so the second w is there to cancel the first. aww is a word
+            let word = self.model.en.contains_key(keys.low.as_str()) || keys.low.contains("www");
+            let cancel = if k[i] == 'w' && !word {
+                -DOUBLED_W
+            } else {
+                self.params.cancelled_mark
+            };
             found.push(Candidate {
                 lang: Lang::En,
                 id: UNKNOWN,
                 text,
-                cost: cost + unknown + self.params.cancelled_mark,
+                cost: cost + unknown + cancel,
                 marks: Evidence::default(),
             });
         }
@@ -432,6 +443,10 @@ impl Engine {
                 continue;
             }
             let Some(base) = place_marks(r) else { continue };
+            // w typed twice fills both letters of ươ, anywhere else it cancels the mark
+            if marks.w > 1 && !base.contains("ươ") {
+                continue;
+            }
             let tone = marks.tone.unwrap_or(0);
             if self.model.ids.contains_key(&(base.clone(), tone)) {
                 continue;
@@ -455,7 +470,7 @@ impl Engine {
             let oo_cost = if literal_oo { 2.0 * LITERAL_OO } else { 0.0 };
             let rare_cost = if level == 2 {
                 VALID_SYLLABLE
-            } else if marks.tone.is_some() && marks.count() > 1 {
+            } else if (marks.tone.is_some() || marks.bar > 0) && marks.count() > 1 {
                 FULLY_MARKED_RARE
             } else {
                 self.params.rare_syllable

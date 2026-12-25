@@ -4,6 +4,7 @@
 # The expected text comes from the report or from Vietnamese spelling, never from what Vilex prints. Where the report
 # only names the word, the keys are the usual ones for it. A space is added after each case to finish the word.
 # fails marks a case that Vilex still gets wrong. Remove the mark once it works.
+# The 8 marks left are kept on purpose, see docs/development.md.
 # Reports: bamboo-core is bamboo-vi/bamboo-core, Funput is Funput/Funput, futo is futo-org/android-keyboard,
 # gonhanh is khaphanspace/gonhanh.org, Lotus is LotusInputMethod/fcitx5-lotus, ngosen is ngosen/ngosen, OpenKey is
 # tuyenvm/OpenKey, PHTV is PhamHungTien/PHTV, VietTelex is ptrinh/VietTelex, VKey is phatMT97/VKey, xkey is
@@ -52,7 +53,7 @@ English words | T | surrounding text docs | surrounding text docs | Lotus#792 | 
 English words | T | pass coffee office messenger | pass coffee office messenger | Lotus#774 | closed
 English words | T | useEffect | useEffect | gonhanh#410 | closed
 English words | T | daydream | daydream | gonhanh#402 | closed
-English words | T | queue queues | queue queues | xkey#339 | closed | fails
+English words | T | queue queues | queue queues | xkey#339 | closed
 English words | T | mother | mother | xkey#287 | closed
 English words | T | career beef | career beef | PHTV#175 | closed
 English words | T | Engineer | Engineer | PHTV#165 | closed
@@ -67,8 +68,8 @@ English words | T | task | task | VietTelex#127 | closed
 English words | T | datadog | datadog | gonhanh#319 | closed
 English words | T | datasuite | datasuite | gonhanh#246 | closed
 English words | T | business | business | gonhanh#337 | closed
-English words | T | fomo | fomo | gonhanh#355 | closed | fails
-English words | T | momo | momo | gonhanh#348 | closed | fails
+English words | T | fomo | fomo | gonhanh#355 | closed
+English words | T | momo | momo | gonhanh#348 | closed
 English words | T | There | There | gonhanh#230 | closed
 English words | T | music | music | gonhanh#193 | closed
 English words | T | respect | respect | gonhanh#147 | closed
@@ -138,13 +139,13 @@ names and loanwords | T | Hoongf Koong | Hồng Kông | gonhanh#393 | closed
 names and loanwords | T | Bawcs Kanj | Bắc Kạn | gonhanh#393 | closed
 names and loanwords | T | croong | crông | ngosen#96 | closed
 names and loanwords | T | Kroong | Krông | bamboo-core#6 | closed
-names and loanwords | T | Kpawng | Kpăng | ngosen#96 | closed | fails
-names and loanwords | T | DDrawk | Đrăk | ngosen#96 | closed | fails
-names and loanwords | T | kiloogam | kilôgam | ngosen#96 | closed | fails
+names and loanwords | T | Kpawng | Kpăng | ngosen#96 | closed
+names and loanwords | T | DDrawk | Đrăk | ngosen#96 | closed
+names and loanwords | T | kiloogam | kilôgam | ngosen#96 | closed
 names and loanwords | T | Kaf Tum | Kà Tum | VKey#75 | closed
-names and loanwords | V | mo6to6 | môtô | ngosen#1379 | not planned | fails
-names and loanwords | V | o6to6 | ôtô | ngosen#1379 | not planned | fails
-names and loanwords | T | ootoo | ôtô | ngosen#1379 | not planned | fails
+names and loanwords | V | mo6to6 | môtô | ngosen#1379 | not planned
+names and loanwords | V | o6to6 | ôtô | ngosen#1379 | not planned
+names and loanwords | T | ootoo | ôtô | ngosen#1379 | not planned
 
 # Informal spelling
 teencode | T | zaj | zạ | gonhanh#393 | closed
@@ -152,7 +153,7 @@ teencode | T | zaf | zà | VietTelex#214 | closed
 teencode | T | zoif | zòi | gonhanh#393 | closed
 teencode | T | zowx | zỡ | gonhanh#393 | closed
 teencode | T | zaayj | zậy | OpenKey#327 | open
-teencode | T | dzungx | dzũng | Funput#796 | closed | fails
+teencode | T | dzungx | dzũng | Funput#796 | closed
 teencode | V | za5 zo6 zoi2 zo7n4 | zạ zô zòi zỡn | gonhanh#393 | closed
 teencode | V | ko6ng ku7ng ka8ng | kông kưng kăng | gonhanh#393 | closed
 teencode | T | ddeso | đéo | gonhanh#48 | closed
@@ -179,15 +180,17 @@ free key order | T | duodwcj | được | gonhanh#124 | closed
 free key order | T | did | đi | PHTV#57 | closed
 free key order | T | dod | đo | PHTV#57 | closed
 free key order | T | tieengs | tiếng | VKey#206 | closed
-free key order | T | caamsw | cắm | VietTelex#149 | closed | fails
+free key order | T | caamsw | cắm | VietTelex#149 | closed
 free key order | T | nhuwgx | nhữg | bamboo-core#38 | closed | fails
-free key order | T | thuoww | thuow | xkey#137 | closed | fails
-free key order | T | dduowjcd | đượcd | ngosen#202 | closed | fails
+free key order | T | thuoww | thuow | xkey#137 | closed
+free key order | T | dduowjcd | đượcd | ngosen#202 | closed
 free key order | T | dda | đa | xkey#260 | closed
 free key order | V | minh2 | mình | xkey#127 | closed
 free key order | V | d9a8ng3 ca61p | đẳng cấp | xkey#127 | closed
 free key order | T | duowo | duô | VKey#270 | open | fails
 free key order | T | duowow | dươ | VKey#270 | open | fails
+free key order | T | luowngof | luồng | VKey#270 | open
+free key order | T | luoongwf | lường | VKey#270 | open
 free key order | T | luowngf | lường | VKey#270 | open
 free key order | T | Gisa | Giá | Funput#134 | closed
 
@@ -215,8 +218,8 @@ digits and symbols | T | loox@gmail.com | loox@gmail.com | Lotus#775 | open
 digits and symbols | V | tennguoi@gmail.com | tennguoi@gmail.com | xkey#192 | closed
 digits and symbols | V | so!@#$%&*( | so!@#$%&*( | xkey#192 | closed
 digits and symbols | V | d9ot87 | đot87 | OpenKey#344 | open | fails
-digits and symbols | V | a8n76 | ăn76 | OpenKey#344 | open | fails
-digits and symbols | V | pho6i87 | phôi87 | OpenKey#344 | open | fails
+digits and symbols | V | a8n76 | ăn76 | OpenKey#344 | open
+digits and symbols | V | pho6i87 | phôi87 | OpenKey#344 | open
 digits and symbols | V | o87 | o87 | OpenKey#344 | open
 digits and symbols | V | a76 | a76 | OpenKey#344 | open
 digits and symbols | V | a71 | a71 | OpenKey#344 | open

@@ -33,6 +33,8 @@ pub(super) struct TypedMarks {
     /// tone just removed by digit 0 in VNI. It is only a correction if the word with that tone is a real syllable,
     /// otherwise it is a number: win10
     pub dropped_tone: u8,
+    /// a circumflex was replaced by a horn or breve, or the other way round
+    pub swapped: bool,
     pub cost: f32,
 }
 
@@ -112,10 +114,12 @@ impl Search<'_> {
         let key = self.keys[i];
         match key {
             's' | 'f' | 'r' | 'x' | 'j' | 'z' => self.tone_letter(i, r, last_mark),
-            'a' | 'e' | 'o' => self.doubled_vowel(key, r, last_mark),
+            'a' | 'e' | 'o' => self.doubled_vowel(i, r, last_mark),
             'w' => {
                 let hit = r.marks.w < 2 && r.letters.iter().any(|c| matches!(c, 'a' | 'o' | 'u'));
                 if hit {
+                    // caamsw: no syllable has both â and a horn or breve, so w replaces the circumflex
+                    self.replace_circumflex(&mut r.marks);
                     r.marks.w += 1;
                     if r.marks.w == 1 {
                         r.marks.letters += 1;
@@ -167,7 +171,8 @@ impl Search<'_> {
         hit
     }
 
-    fn doubled_vowel(&self, key: char, r: &mut Reading, last_mark: Option<char>) -> bool {
+    fn doubled_vowel(&self, i: usize, r: &mut Reading, last_mark: Option<char>) -> bool {
+        let key = self.keys[i];
         let slot = match key {
             'a' => 0,
             'e' => 1,
@@ -176,12 +181,32 @@ impl Search<'_> {
         if r.marks.doubled[slot] > 0 || !r.letters.contains(&key) {
             return false;
         }
+        // cawma: the other way round, the circumflex replaces the breve. Only at the end of the word,
+        // where people notice the wrong mark: Darwan is a name
+        let at_end = self.keys[i + 1..].iter().all(|c| is_tone_letter(*c));
+        if slot != 1 && r.marks.w > 0 && at_end {
+            r.marks.w = 0;
+            r.marks.letters -= 1;
+            r.marks.swapped = true;
+            r.marks.cost += self.params.retype_mark;
+        }
         r.marks.doubled[slot] = 1;
         r.marks.letters += 1;
         if last_mark.is_none() && r.letters.last() != Some(&key) {
             r.marks.cost += self.params.distant_mark;
         }
         true
+    }
+
+    fn replace_circumflex(&self, marks: &mut TypedMarks) {
+        for slot in [0, 2] {
+            if marks.doubled[slot] > 0 {
+                marks.doubled[slot] = 0;
+                marks.letters -= 1;
+                marks.swapped = true;
+                marks.cost += self.params.retype_mark;
+            }
+        }
     }
 
     fn bar_letter(&self, i: usize, r: &mut Reading) -> bool {

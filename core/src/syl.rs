@@ -5,10 +5,10 @@ pub const ONSETS: [&str; 27] = [
     "b", "c", "ch", "d", "đ", "g", "gh", "gi", "h", "k", "kh", "l", "m", "n", "ng", "ngh", "nh",
     "p", "ph", "r", "s", "t", "th", "tr", "v", "x", "qu",
 ];
-/// Onsets of place names, ethnic group names and slang: Krông, Đrăk, zậy, Pleiku, Hmông.
-pub const ONSETS_EXTRA: [&str; 19] = [
+/// Onsets of place names, ethnic group names and slang: Krông, Đrăk, Kpăng, zậy, dzũng, Pleiku, Hmông.
+pub const ONSETS_EXTRA: [&str; 21] = [
     "kr", "đr", "br", "pl", "hr", "sr", "kl", "bl", "hm", "z", "j", "w", "f", "gr", "dr", "ch'",
-    "st", "cr", "pr",
+    "st", "cr", "pr", "kp", "dz",
 ];
 /// paper/experiments/information.py reads this line directly
 pub const RHYMES: &str = "a ac ach ai am an ang anh ao ap at au ay ăc ăm ăn ăng ăp ăt âc âm ân âng âp ât âu ây e ec em en eng eo ep et ê êch êm ên ênh êp êt êu i ia ich im in inh ip it iu iêc iêm iên iêng iêp iêt iêu yêm yên yêng yêt yêu o oc oi om on ong op ot oa oac oach oai oam oan oang oanh oao oap oat oay oăc oăm oăn oăng oăt oe oen oeo oet ooc oong ô ôc ôi ôm ôn ông ôp ôt ơ ơi ơm ơn ơp ơt u ua uc ui um un ung up ut uân uâng uât uây uê uêch uênh uơ uôc uôi uôm uôn uông uôt uy uya uych uyn uynh uyp uyt uyu uyên uyêt ư ưa ưc ưi ưm ưn ưng ưt ưu ươc ươi ươm ươn ương ươp ươt ươu y yt ynh ych";
@@ -160,7 +160,10 @@ impl Rules {
 
         // stop rhymes only go with sắc and nặng
         let stop = rhyme.ends_with(['c', 'p', 't', 'k']) || rhyme.ends_with("ch");
-        if stop && !matches!(tone, 1 | 5) {
+        // place names are also written without a tone: Đăk Lăk, Đrăk. Only after đ, because English has
+        // hawk
+        let place = tone == 0 && onset.starts_with('đ') && rhyme == "ăk";
+        if stop && !place && !matches!(tone, 1 | 5) {
             return 0;
         }
         let standard = onset.is_empty() || ONSETS.contains(&onset);

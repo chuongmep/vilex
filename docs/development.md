@@ -111,7 +111,15 @@ core/tests/phu.rs has 47,046 cases for areas the sets above do not cover: backsp
 
 desktop/src/app/tests.rs adds 3,000 cases at the desktop layer: Ctrl+Shift in the middle of a sentence, Pause and resume, Enter finishing a word, and changing the input method in the middle of a sentence. tests/web-bridge.mjs has 6,000 cases for the web page bridge, with emoji, Chinese characters and characters outside the BMP between Vietnamese words, and also checks the cursor position in UTF-16. Neither set has any failures. Vietnamese attached directly to letters of another language, such as ban5日本, is counted separately because it has two readings.
 
-core/tests/community.rs replays 203 cases taken from bug reports of 11 other input methods, listed with their reports in core/tests/community.txt. Each case runs in an input box and through the system layer. Of the 196 cases with one right answer, 173 are right and 23 are marked as failing: held letters such as vàooo, abbreviations such as ĐL, doubling a key to cancel a mark, and names or loanwords such as môtô typed as one word. The other 7 have two sensible answers and are only printed. The test fails when another case breaks, and also when a marked case starts working, so the marks stay true. To see the table: cargo test --test community -- --nocapture
+core/tests/community.rs replays 205 cases taken from bug reports of 11 other input methods, listed with their reports in core/tests/community.txt. Each case runs in an input box and through the system layer. Of the 198 cases with one right answer, 190 are right and 8 are marked as failing. The other 7 have two sensible answers and are only printed. The test fails when another case breaks, and also when a marked case starts working, so the marks stay true. To see the table: cargo test --test community -- --nocapture
+
+The 8 failing cases are left as they are, because a fix would cost more than it gives:
+
+- torr and sess: dropping the last letter would also break names such as Kerr and Voss. Press Shift to get tor and ses.
+- ww and cd ~/ww/: other input methods need ww to type w. In Vilex a single w already stays w.
+- duowo and duowow: these are unfinished words. Full words such as luồng and lường are right.
+- nhuwgx: nhữg is a slip for những and not a syllable, so the keys stay as typed.
+- d9ot87: đot is not a syllable. Words that are, such as phôi87 and tôi2024, are right.
 
 core/tests/typing.rs has 81 hard cases, 76 of them right today. The five that still fail are listed by name in the test, not hidden. Use plain cargo test, because cargo test --release fails to link when LTO is combined with cdylib.
 

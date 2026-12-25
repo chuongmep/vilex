@@ -130,7 +130,7 @@ pub(super) const MISSING_H: f32 = 4.0;
 pub(super) const RARER_THAN_ENGLISH: f32 = 3.0;
 /// Syllable that is not in the model but follows the spelling rules
 pub(super) const VALID_SYLLABLE: f32 = 9.0;
-/// Syllable not in the model but typed with both vowel mark and tone: loắt choắt
+/// Syllable not in the model but typed with two kinds of marks: loắt choắt, Đrăk
 pub(super) const FULLY_MARKED_RARE: f32 = 9.0;
 /// Penalty for text left as typed when the keys give a very common Vietnamese word: English (car, cả)
 pub(super) const TWIN_WORD: f32 = 4.0;
@@ -168,3 +168,11 @@ pub(super) const INITIALS: f32 = 5.0;
 pub(super) const NAME_INITIALS: f32 = 2.0;
 /// Last vowel pressed twice to cancel a mark: totoo
 pub(super) const CANCELLED_FAR_MARK: f32 = 1.0;
+/// Bonus for reading ww as a cancelled w
+pub(super) const DOUBLED_W: f32 = 3.0;
+/// One extra letter after a whole syllable with three marks or more: dduowjcd
+pub(super) const STRAY_LETTER: f32 = 4.0;
+/// Loanwords in JOINED_WORDS
+pub(super) const JOINED_WORD: f32 = 0.0;
+/// A number written right after a word with VNI marks: đot87
+pub(super) const NUMBER_TAIL: f32 = 2.0;
