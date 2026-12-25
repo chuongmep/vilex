@@ -376,8 +376,10 @@ impl Typer {
         let (show, guess) = self.preview(engine, &word);
         word.guess = guess;
         self.put(&mut word, &show);
-        let after = if word.rest.is_empty() {
-            0
+        let rest: Vec<char> = word.rest.chars().collect();
+        // the keys after the cursor stay as typed in abc|def, but def alone would count as dè
+        let after = if word.out.ends_with(&rest) {
+            rest.len()
         } else {
             let vni = self.method == Method::Vni;
             sim::classic(&word.rest, vni, false, &engine.rules)
