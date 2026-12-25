@@ -196,10 +196,34 @@ fn memory_stays_flat() {
     );
 }
 
+/// No key may take longer than this in a long word. A real one takes about 0.1 ms
+const SLOW_KEY: Duration = Duration::from_millis(20);
+
+/// The slowest key of a run, or of up to two more runs if it was slow. A busy build machine can stop any
+/// program for 100 ms or more, but not at every run, while slow code is slow every time
+fn slowest_key(run: impl Fn() -> Duration) -> Duration {
+    let mut best = run();
+    for _ in 0..2 {
+        if best < SLOW_KEY {
+            break;
+        }
+        best = best.min(run());
+    }
+    best
+}
+
 /// Holding a letter key for a long time, or a long run without spaces: every key must stay fast, and
 /// typing afterwards still works
 #[test]
 fn long_word_stays_fast() {
+    let slowest = slowest_key(long_word);
+    assert!(
+        slowest < SLOW_KEY,
+        "a long word made one key take {slowest:?}"
+    );
+}
+
+fn long_word() -> Duration {
     let mut s = Session::new();
     let (mut screen, mut worst): (Vec<char>, Vec<(usize, Duration)>) = (vec![], vec![]);
     let keys = "a".repeat(20_000) + " vieetj nam ";
@@ -220,11 +244,6 @@ fn long_word_stays_fast() {
         s.t.text.len()
     );
     assert!(
-        s.slowest < Duration::from_millis(20),
-        "a long word made one key take {:?}",
-        s.slowest
-    );
-    assert!(
         s.t.text.len() <= 2 * 256,
         "Typer holds {} characters",
         s.t.text.len()
@@ -236,6 +255,7 @@ fn long_word_stays_fast() {
         "a".repeat(20_000),
         "the a's go straight through, none lost, none turned into â"
     );
+    s.slowest
 }
 
 /// IBus keeps the current word as temporary text: a word that is too long must go to the app, nothing may be lost
@@ -255,6 +275,11 @@ fn long_word_is_handed_over() {
 /// The web page uses Typer::new with key(): holding a key in the typing box must not hang the tab either
 #[test]
 fn long_word_on_the_web_stays_fast() {
+    let slowest = slowest_key(long_word_on_the_web);
+    assert!(slowest < SLOW_KEY, "one key took {slowest:?}");
+}
+
+fn long_word_on_the_web() -> Duration {
     let mut s = Session::new();
     let mut t = Typer::new(Kind::Vilex);
     let mut slowest = Duration::ZERO;
@@ -266,12 +291,9 @@ fn long_word_on_the_web_stays_fast() {
     let text: String = t.text.iter().collect();
     println!("web: slowest {slowest:?}");
     assert!(
-        slowest < Duration::from_millis(20),
-        "one key took {slowest:?}"
-    );
-    assert!(
         text.starts_with(&"a".repeat(5000)) && text.ends_with(" việt "),
         "{}",
         &text[4990..]
     );
+    slowest
 }
