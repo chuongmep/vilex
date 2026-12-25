@@ -97,12 +97,23 @@ unsafe extern "C" fn on_event(proxy: Ptr, kind: u32, event: Ptr, _: Ptr) -> Ptr 
         }
         FLAGS_CHANGED => handle_modifier(proxy, event),
         TAP_DISABLED_BY_TIMEOUT | TAP_DISABLED_BY_USER => {
-            with(|a| a.typer.forget());
+            with(|a| {
+                a.diagnose(if kind == TAP_DISABLED_BY_TIMEOUT {
+                    "event tap paused: answered too slowly"
+                } else {
+                    "event tap paused: by the system or the user"
+                });
+                a.forgetting("event tap paused");
+                a.typer.forget();
+            });
             CGEventTapEnable(TAP.get(), true);
         }
         // mouse
         _ => {
-            with(|a| a.press(Key::Other));
+            with(|a| {
+                a.forgetting("mouse click");
+                a.press(Key::Other)
+            });
         }
     }
     event
@@ -166,6 +177,15 @@ unsafe fn handle_key(proxy: Ptr, event: Ptr) -> bool {
         keys::RETURN | keys::TAB | keys::KEYPAD_ENTER => Key::Close,
         _ => typed_char(event).map_or(Key::Other, Key::Char),
     };
+    if matches!(key, Key::Other) {
+        with(|a| {
+            a.forgetting(if shortcut {
+                "shortcut"
+            } else {
+                "arrow or other key"
+            })
+        });
+    }
     let close = matches!(key, Key::Close);
     let Some(edit) = with(|a| a.press(key)) else {
         return false;

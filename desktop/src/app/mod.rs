@@ -106,6 +106,7 @@ impl App {
         if self.dirty || self.config.stamp() == self.seen {
             return false;
         }
+        self.forgetting("settings file changed");
         self.config.reload();
         self.apply();
         self.typer.forget();
@@ -136,6 +137,19 @@ impl App {
         self.seen = self.config.stamp();
     }
 
+    /// Adds a line to the diagnostic log, if the user turned it on. Never pass keys or text here
+    pub fn diagnose(&self, line: &str) {
+        self.config.diagnose(line);
+    }
+
+    /// About to forget the text around the cursor. Only worth a line in the middle of a word:
+    /// va, forget, f leaves vaf on screen
+    pub fn forgetting(&self, reason: &str) {
+        if self.typer.cur.is_some() {
+            self.diagnose(&format!("forgot in the middle of a word: {reason}"));
+        }
+    }
+
     /// English interface
     pub fn english(&self) -> bool {
         self.config.english
@@ -157,6 +171,11 @@ impl App {
         if self.yielded == on {
             return false;
         }
+        self.diagnose(if on {
+            "input source: another input method"
+        } else {
+            "input source: plain keyboard"
+        });
         self.typer.forget();
         self.taps = Taps::default();
         self.yielded = on;
@@ -260,6 +279,9 @@ impl App {
             return None;
         }
         let edit = self.typer.edit_switch(&mut self.engine);
+        if edit.is_some() {
+            self.diagnose("word changed with the switch key");
+        }
         self.dirty |= edit.is_some();
         edit
     }
