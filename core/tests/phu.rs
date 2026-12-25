@@ -246,5 +246,5 @@ fn more_cases() {
     let (v, vn) = sum.get(VAGUE).copied().unwrap_or_default();
     println!("tổng: {} ca, sai {} trên {} ca có đáp án chắc chắn", all.len(), bad.len() - v, all.len() - vn);
     assert!(all.len() >= 41_000, "phải có ít nhất 41.000 ca, đang có {}", all.len());
-    assert!(bad.len() - v <= MOST_BAD, "sai {} ca, nhiều hơn mức cho phép {MOST_BAD}", bad.len() - v);
+    assert!(bad.len() - v == MOST_BAD, "sai {} ca, nhiều hơn mức cho phép {MOST_BAD}", bad.len() - v);
 }

@@ -6,7 +6,8 @@
 # Không có thì app chỉ được ký tạm, macOS sẽ chặn lần mở đầu (xem README)
 set -e
 cd "$(dirname "$0")/.."
-[ -d target/Vilex.app ] || ./macos/package-app.sh
+# luôn build lại, để .dmg không chứa app cũ sau khi sửa mã
+./macos/package-app.sh
 app=target/Vilex.app
 if [ -n "${VILEX_KY:-}" ]; then
   codesign --force --options runtime --timestamp --sign "$VILEX_KY" "$app"
