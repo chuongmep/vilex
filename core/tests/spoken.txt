@@ -1,0 +1,244 @@
+# Everyday spoken Vietnamese for tests/spoken.rs, hand-written: chat, family, work, shopping, food, travel, health, school, southern and northern words.
+# One sentence per line. Every word must be spelled the way it should come out.
+tiếng việt thiệt là phức tạp quá
+gõ tiếng việt thật là rối rắm quá chừng
+hôm nay trời mưa to quá, chắc em về trễ một chút
+anh ơi, tối nay mình ăn gì vậy
+để em nấu canh chua cá lóc với rau muống xào tỏi nha
+thôi khỏi nấu, ra ngoài ăn bún bò đi cho lẹ
+mẹ dặn con nhớ khóa cửa trước khi đi ngủ
+ủa sao giờ này còn chưa ngủ nữa
+tao nói rồi mà mày có chịu nghe đâu
+nhỏ đó dễ thương ghê, mà hình như có người yêu rồi
+trời ơi, cái áo này đẹp dữ thần luôn
+bữa nào rảnh ghé nhà mình chơi nghen
+mình quên mang chìa khóa nên phải đứng chờ ngoài cửa cả tiếng đồng hồ
+xe tự nhiên chết máy giữa đường, đẩy muốn xỉu
+con mèo nhà em cứ leo lên bàn phím nằm ngủ
+lâu quá không gặp, dạo này bạn khỏe không
+cũng bình thường à, công việc hơi bận rộn chút xíu
+chị cho em hỏi giá bao nhiêu một ký vậy
+bớt chút đi chị, em mua nhiều mà
+hàng này bán chạy lắm, còn có hai cái cuối cùng thôi
+giao hàng giúp em trước năm giờ chiều được không ạ
+shop ơi, em đặt màu đen mà sao giao màu trắng vậy
+đổi trả trong vòng bảy ngày nếu sản phẩm bị lỗi
+em chuyển khoản rồi, chị kiểm tra lại giúp em nhé
+tiền điện tháng này tăng gần gấp đôi, xót ruột quá
+sếp vừa nhắn là sáng mai họp sớm hơn nửa tiếng
+báo cáo tuần này em chưa làm xong, xin phép nộp trễ một ngày
+cuối tháng công ty mới trả lương, giờ hết sạch tiền rồi
+đồng nghiệp mới vui tính, hay kể chuyện cười cho cả phòng nghe
+khách hàng phàn nàn vì phải chờ đợi quá lâu
+anh sửa lại hợp đồng rồi gửi qua cho em ký nhé
+việc gấp lắm, làm ơn trả lời sớm giùm mình
+ngày mốt em nghỉ phép để về quê thăm ông bà
+bà nội năm nay đã ngoài tám mươi mà vẫn còn minh mẫn lắm
+ông ngoại thích uống trà và nghe cải lương mỗi buổi sáng
+thằng cu nhà chị mới biết đi, chạy lon ton khắp nhà
+bé bị sốt từ tối qua, giờ đỡ hơn rồi
+em đau đầu chóng mặt, chắc phải đi khám bác sĩ
+nhớ uống thuốc đúng giờ và ngủ đủ giấc nghe chưa
+cổ họng rát quá, nuốt nước miếng cũng đau
+bác sĩ bảo kiêng đồ cay nóng với nước đá một tuần
+chân bị trẹo nên đi khập khiễng mấy bữa nay
+thi cử xong hết rồi, giờ chỉ chờ kết quả thôi
+cô giáo cho bài tập nhiều quá, làm tới khuya chưa xong
+con được điểm mười môn toán, thưởng cho con đi mẹ
+sách giáo khoa năm nay lại thay đổi nữa rồi
+học ngoại ngữ khó nhất là phải kiên trì mỗi ngày
+trường mới cách nhà ba cây số, đạp xe chừng mười lăm phút
+tối qua đội nhà đá hay ghê, thắng ba không
+trọng tài thổi phạt đền oan uổng quá trời
+coi phim này xong khóc sưng cả mắt
+bài hát này nghe hoài không chán, giai điệu nhẹ nhàng dễ chịu
+cuối tuần rủ nhau đi cắm trại ngoài ngoại ô không
+vé máy bay dịp tết đắt khủng khiếp
+đường đèo quanh co, ai say xe nhớ uống thuốc trước
+biển hôm nay sóng lớn, đừng bơi ra xa quá nha
+khách sạn gần chợ đêm, đi bộ vài bước là tới
+kẹt xe từ cầu vượt tới tận ngã tư, nhích từng chút một
+rẽ trái ở đèn đỏ rồi chạy thẳng khoảng hai trăm mét
+quán này đông khách ghê, phải xếp hàng chờ cả buổi
+cho em một ly cà phê sữa đá ít đường
+tô phở này nước dùng ngọt thanh, thịt bò mềm rụng
+bánh mì thịt nướng ở đầu hẻm ngon hết sảy
+chè ba màu với bánh flan, mỗi thứ một phần nhé
+mùa này sầu riêng rẻ, mua về ăn cho đã thèm
+nhậu ít thôi, mai còn phải dậy sớm đi làm
+rượu vào lời ra, nói năng lung tung hết cả
+ngủ quên nên trễ chuyến xe buýt, phải bắt xe ôm
+trời nắng chang chang mà quên đội nón
+bão sắp vào, nhà nào cũng lo chằng chống cửa nẻo
+nước ngập tới đầu gối, xe cộ nằm la liệt
+cúp điện từ trưa, nóng chảy mỡ luôn
+mạng chập chờn hoài, gọi điện cho nhà mạng mà chẳng ai bắt máy
+điện thoại sắp hết pin, lát nữa mình gọi lại nha
+máy tính chạy chậm rì, chắc phải cài lại từ đầu
+bàn phím bị liệt vài phím, gõ chữ nào cũng thiếu
+mật khẩu là gì vậy, thử mấy lần đều sai hết
+gửi cho mình địa chỉ với số điện thoại nhé
+đừng tin mấy tin nhắn trúng thưởng, toàn lừa đảo không đó
+hàng xóm hát karaoke tới nửa đêm, ngủ không được
+chó sủa inh ỏi suốt đêm, chẳng ai chợp mắt nổi
+nhà dột mấy chỗ, phải lấy thau hứng nước
+ống nước bị vỡ, nước chảy lênh láng khắp sàn
+thợ sửa ống nước hẹn chín giờ mà giờ chưa thấy tới
+phòng trọ này rộng rãi, có gác lửng và cửa sổ thoáng mát
+chủ nhà đòi tăng tiền thuê từ tháng sau
+dọn nhà mệt bở hơi tai mà vẫn chưa xong
+tủ lạnh trống trơn, chẳng còn gì để ăn
+quần áo phơi ngoài sân, mưa rồi kìa, chạy ra lấy vô lẹ lên
+rửa chén xong nhớ lau bàn luôn nha con
+con trai lớn rồi mà còn mè nheo như con nít
+hai đứa nhỏ giành nhau đồ chơi, la hét om sòm
+vợ chồng cãi nhau vì chuyện không đâu
+em xin lỗi, lần sau em sẽ không như vậy nữa
+thôi bỏ qua đi, chuyện cũ nhắc lại làm gì
+nói thiệt, mình cũng không biết phải làm sao nữa
+nghĩ kỹ rồi hãy quyết định, đừng vội vàng
+chuyện nhỏ như con thỏ, để đó tui lo
+bình tĩnh, từ từ rồi khoai cũng nhừ
+có công mài sắt có ngày nên kim
+ăn quả nhớ kẻ trồng cây
+một con ngựa đau cả tàu bỏ cỏ
+gần mực thì đen, gần đèn thì sáng
+đi một ngày đàng học một sàng khôn
+nước chảy đá mòn, kiên nhẫn chút đi
+tốt gỗ hơn tốt nước sơn
+chúc mừng sinh nhật, chúc bạn luôn vui vẻ hạnh phúc
+chúc mừng năm mới, vạn sự như ý, sức khỏe dồi dào
+đám cưới tháng mười một, nhớ sắp xếp thời gian tới dự nha
+chia buồn cùng gia đình, mong mọi người sớm vượt qua
+cảm ơn anh chị đã giúp đỡ em trong thời gian qua
+không có chi, chuyện nên làm mà
+tạm biệt, hẹn gặp lại cuối tuần
+ngủ ngon nhé, mơ đẹp nha
+nhớ em nhiều lắm, chừng nào em mới về
+yêu xa khổ lắm, chỉ biết nhìn nhau qua màn hình
+người ta nói đúng, yêu là khổ mà không yêu là lỗ
+tui ế từ trong trứng, có ai thương đâu
+hồi nhỏ hay trèo cây hái ổi nhà hàng xóm
+hồi xưa nghèo khổ, cơm độn khoai sắn mà vẫn vui
+má gọi về ăn cơm kìa, trễ rồi đó
+ba đi câu cá từ sáng sớm, chưa thấy về
+dì bảy gửi cho mấy trái xoài cát với bịch bánh tráng
+cậu út lái xe tải đường dài, cả tháng mới về một lần
+mợ khéo tay lắm, may vá thêu thùa gì cũng giỏi
+trâu bò thả ngoài đồng, chiều mới lùa về chuồng
+lúa chín vàng ươm, tuần sau là gặt được rồi
+vườn nhà trồng toàn chuối, mít với bưởi
+gà đẻ được chục trứng, đem biếu hàng xóm một nửa
+phân bón tăng giá, nông dân méo mặt
+giá xăng lại tăng nữa rồi, đi đâu cũng thấy tốn kém
+vàng lên giá vùn vụt, ai mua sớm thì lời to
+chứng khoán đỏ rực, coi như mất toi cái xe máy
+để dành từng đồng mà mãi chưa đủ mua nhà
+thuế má giấy tờ rắc rối, chạy tới chạy lui mệt nghỉ
+hồ sơ thiếu chữ ký, phải quay về bổ sung
+công an phường yêu cầu mang theo căn cước với sổ hộ khẩu
+bằng lái hết hạn từ tháng trước mà không hay
+cẩn thận kẻo té, sàn nhà mới lau còn ướt
+coi chừng bỏng, nồi canh vừa bắc xuống
+tắt bếp chưa đó, coi chừng cháy nhà
+bật quạt lên giùm cái, nóng quá chịu hết nổi
+mở nhạc nhỏ thôi, em bé đang ngủ
+im lặng chút coi, tao đang nói chuyện điện thoại
+nói nhỏ nhỏ thôi, kẻo người ta nghe thấy
+đọc xong nhớ trả lời mình liền nha
+thấy hay thì chia sẻ cho mọi người cùng biết
+mình không đồng ý với ý kiến đó cho lắm
+theo mình nghĩ thì nên chờ thêm vài hôm nữa
+thật ra cũng chẳng có gì to tát
+đại khái là vậy, chi tiết để gặp rồi nói
+rốt cuộc thì ai mới là người chịu trách nhiệm
+tự dưng im re, chẳng nói chẳng rằng
+dù sao thì mọi chuyện cũng qua rồi
+nếu biết trước thì đâu đến nỗi như vầy
+càng nghĩ càng tức, ngủ không nổi
+vừa ăn vừa coi tivi nên chẳng để ý gì hết
+lỡ hẹn với bạn rồi nên không đi được, thông cảm nha
+gấp gáp quá nên quên trước quên sau
+chờ xíu, mình đang bận tay
+tới đâu rồi, sao chưa thấy mặt mũi đâu hết
+sắp tới rồi, còn chừng năm phút nữa thôi
+mới dậy, chưa kịp đánh răng rửa mặt nữa
+hôm bữa mượn cuốn sách mà quên trả hoài
+cây bút này hết mực rồi, có cây khác không
+kéo rèm lại giùm, chói mắt quá
+mắt kính bị gãy gọng, dán tạm băng keo xài đỡ
+đôi giày này hơi chật, có cỡ lớn hơn không chị
+váy ngắn quá, mẹ mà thấy là la cho coi
+tóc dài rồi, cuối tuần đi cắt cho gọn
+trang điểm nhẹ nhàng thôi, đậm quá nhìn già lắm
+mập lên ba ký rồi, phải nhịn ăn tối thôi
+chạy bộ mỗi sáng nên thấy khỏe hẳn ra
+tập được ba bữa là bỏ cuộc, đúng là lười
+mồ hôi nhễ nhại, tắm một phát cho mát
+lạnh run cầm cập, đắp hai cái mền còn chưa đủ ấm
+sương mù dày đặc, chạy xe phải bật đèn
+trăng rằm tháng tám, tụi nhỏ rước đèn khắp xóm
+giao thừa cả nhà quây quần bên nồi bánh chưng
+lì xì cho tụi nhỏ, đứa nào cũng cười tít mắt
+mùng một kiêng quét nhà, sợ mất lộc
+cúng ông táo xong thì dọn dẹp nhà cửa đón tết
+hoa mai nở rộ, vàng rực cả góc sân
+chợ hoa đông nghịt người, chen chân không lọt
+nghệ sĩ ưu tú, giọng hát nghe não nuột
+phóng viên phỏng vấn mấy câu mà run bắn cả người
+nhiễu nhương quá, chẳng biết đâu mà lần
+khuỷu tay bầm tím vì ngã cầu thang
+nguyệt thực tối nay, mọi người nhớ ngắm nha
+con ruồi cứ vo ve bên tai bực mình ghê
+lưỡi bị nhiệt miệng, ăn gì cũng xót
+đuổi hoài không đi, lì lợm dễ sợ
+quýt đường ngọt lịm, bóc ăn liền tay
+uống nước dừa tươi cho mát ruột
+khoẻ re như con bò kéo xe
+quỷ thần ơi, giật cả mình
+nghiêng người qua bên kia chút đi, che hết tầm nhìn rồi
+tuyệt vời ông mặt trời luôn
+chuyện tình cảm rắc rối lắm, người ngoài khó hiểu được
+thuở nhỏ hai đứa thân nhau như hình với bóng
+đừng khuấy mạnh quá, bột sẽ bị vón cục
+rượu thuốc ngâm chuối hột uống đỡ đau lưng
+xoong nồi chén bát chất đống trong bồn rửa
+mướp đắng nhồi thịt hầm nhừ, ăn mát lắm
+trứng vịt lộn chấm muối tiêu chanh với rau răm
+ghẹ hấp sả, ốc len xào dừa, mực nướng sa tế
+nhớ lấy thêm đũa với muỗng nghen em ơi
+tính tiền giùm, để anh trả cho
+hết bao nhiêu để mình chia đều ra
+ai cũng giành trả tiền, cuối cùng chủ quán cười trừ
+không cần thối lại đâu, giữ luôn đi
+xin lỗi, bên em hết hàng từ hôm qua rồi ạ
+dạ vâng, em ghi nhận và sẽ phản hồi anh trong hôm nay
+quý khách vui lòng giữ máy trong giây lát
+kỹ thuật viên sẽ liên hệ với anh trước buổi trưa
+bên mình có hỗ trợ trả góp không lãi suất không vậy
+giảm giá sập sàn, ai nhanh tay thì được
+nhìn vậy thôi chứ hiền khô à
+giỡn chút xíu mà giận dai dữ vậy
+hết giận chưa, để anh dắt đi ăn kem
+người gì đâu mà khó ưa khó chịu
+đứa nào lấy cục sạc của tui, trả đây mau
+bữa trước hứa rồi mà giờ lại nuốt lời
+lo xa quá, tới đâu hay tới đó
+mai mốt giàu rồi đừng quên bạn bè nghen
+buồn ngủ díp cả mắt mà vẫn phải ráng
+ráng lên, sắp tới cuối tuần rồi
+chiều nay tan làm sớm, đi uống gì không mấy má
+mưa vầy chỉ muốn cuộn tròn trong chăn
+gió lùa qua khe cửa nghe rít từng hồi
+sửa xe hết ba trăm rưỡi, coi như xong tiền chợ
+thủng lốp giữa trưa nắng, dắt bộ gần cả cây số
+trộm vô nhà lấy mất cái xe đạp với bình ga
+tụi nó quậy phá quá trời, dọn muốn gãy lưng
+đợi hoài chẳng thấy, chắc bị cho leo cây rồi
+cũng tại mình chủ quan, giờ hối hận thì đã muộn
+cố gắng thêm chút nữa, sắp hoàn thành rồi
+thua keo này ta bày keo khác
+hỏi thăm sức khỏe hai bác giùm con nha
+con chào cô chú, con mới đi học về
+thưa ông bà con đi học
+dạ con ăn rồi, bác cứ tự nhiên
