@@ -68,7 +68,7 @@ pub fn config_dir() -> Option<PathBuf> {
 }
 const SETTINGS: &str = "cai-dat.txt";
 const WORDS: &str = "tu-da-doi.txt";
-type Stamp = [Option<(SystemTime, u64)>; 2];
+type Stamp = [Option<(SystemTime, u64, u64)>; 2];
 
 impl Config {
     pub fn load() -> Config { Config::at(config_dir()) }
@@ -85,8 +85,10 @@ impl Config {
         c.words = words.lines().filter_map(|l| l.split_once('\t')).map(|(r, t)| (r.to_string(), t.to_string())).collect();
         c
     }
+    /// Hai lần ghi trong cùng một tích tắc đồng hồ, cùng cỡ tệp, thì thời gian sửa không đổi (Linux làm tròn tới vài ms).
+    /// Mỗi lần ghi là một tệp mới đổi tên đè lên, nên trên Linux và macOS số inode luôn đổi
     fn stamp(&self) -> Stamp {
-        [SETTINGS, WORDS].map(|f| { let m = fs::metadata(self.dir.as_ref()?.join(f)).ok()?; Some((m.modified().ok()?, m.len())) })
+        [SETTINGS, WORDS].map(|f| { let m = fs::metadata(self.dir.as_ref()?.join(f)).ok()?; Some((m.modified().ok()?, m.len(), file_id(&m))) })
     }
     pub fn toggle(&mut self, i: Item) {
         match i {
@@ -392,3 +394,6 @@ mod tests {
         t.down(Mod::Ctrl, 0); assert_eq!(t.up(Mod::Ctrl, 90, Mod::Shift), None);
     }
 }
+
+#[cfg(unix)] fn file_id(m: &fs::Metadata) -> u64 { std::os::unix::fs::MetadataExt::ino(m) }
+#[cfg(not(unix))] fn file_id(_: &fs::Metadata) -> u64 { 0 } // NTFS ghi thời gian sửa tới 100 ns
