@@ -1,13 +1,21 @@
 \documentclass[10pt]{article}
 \usepackage[a4paper,margin=1in]{geometry}
+\usepackage{iftex}
+\iftutex % XeLaTeX, LuaLaTeX, Tectonic
+\usepackage{fontspec}\setmainfont{lmroman10}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setmonofont{lmmono10}[Extension=.otf,UprightFont=*-regular,ItalicFont=*-italic]
+\newcommand{\vn}[1]{#1}
+\else % pdfLaTeX
 \usepackage[utf8]{inputenc}
 \usepackage[T5,T1]{fontenc}
-\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,graphicx,multirow,caption,enumitem}
+\usepackage{lmodern}
+\newcommand{\vn}[1]{{\fontencoding{T5}\selectfont #1}}
+\fi
+\usepackage{microtype,amsmath,amssymb,booktabs,graphicx,multirow,caption,enumitem}
 \usepackage{pgfplots}\pgfplotsset{compat=1.18}
 \usetikzlibrary{arrows.meta,positioning}
 \usepackage[hidelinks,colorlinks,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
 \captionsetup{font=small,labelfont=bf}
-\newcommand{\vn}[1]{{\fontencoding{T5}\selectfont #1}}
 \newcommand{\key}[1]{\texttt{#1}}
 \definecolor{brick}{RGB}{184,40,30}
 \hypersetup{pdftitle={Vilex: Modeless Vietnamese Text Entry with a Compact Noisy-Channel Decoder},pdfauthor={Chuong Ho},pdfkeywords={Vietnamese, input method, Telex, VNI, text entry, noisy channel, diacritic restoration}}
@@ -234,8 +242,9 @@ Real text rarely contains the awkward inputs that annoy users, so the repository
 \caption{Generated suites with the default settings. \emph{Wrong} counts cases, each a word, a sentence or a paragraph. The last two suites have five levels, from phrases to edited paragraphs.}\label{tab:suites}
 \begin{tabular}{lrrr}\toprule
 Suite & Cases & Wrong & Words correct (\%)\\\midrule
-Words, orders of marks, code, numbers & 93{,}008 & 28 & \\
+Words, orders of marks, code, numbers & 93{,}011 & 28 & \\
 Random keys, editing layer against text model & 12{,}000 & 0 & \\
+VNI tone changes and digits after words & 70{,}536 & 0 & \\
 Mixed Vietnamese and English sentences & 18{,}058 & 78 & 99.95\\
 Seven levels, including the mixed sentences & 59{,}801 & 105 & 99.987\\
 Vietnamese only & 25{,}000 & 31 & 99.993\\
@@ -243,6 +252,8 @@ English only & 25{,}000 & 75 & 99.976\\\bottomrule
 \end{tabular}\end{table}
 
 The last two suites were written after the English rules, from new sentences rich in collisions. Their first run is the more informative number: 99.803\% for Vietnamese and 99.921\% for English. It exposed \vn{mã} read as \key{max} after \vn{là}, VNI in capitals (\key{BA2} for \vn{BÀ}) and \key{These} at the start of a sentence. These causes were then fixed. A further 13{,}297 inputs that have more than one valid reading are counted separately.
+
+The VNI suite checks every fully marked syllable and, above all, changing a tone by typing another tone digit: \key{vi2} followed by \key{1} must give \vn{ví}, and \key{ma2} followed by \key{0} must give \vn{ma}. The change is tested once and twice, before the space, inside a word and a sentence, in capitals, after Backspace, in the default mode and through the system input layer. Before the fix, 27{,}448 of these cases failed. In the default mode a word followed by a number from 10 to 50, such as \key{win10}, \key{top10} or \key{ba10}, stays a number; 2{,}460 of the cases cover this. In the VNI mode \key{0} removes a tone only if the toned word is a known syllable, so \key{ba10} gives \vn{ba} while \key{win10} stays \key{win10}.
 
 A hand-written suite of 81 cases covers names, code, slang, rare rhymes, overlapping keys and English words that look like Vietnamese syllables. With guessing on, the decoder solves 76. English words that are also frequent Vietnamese key sequences remain wrong without helpful context: \key{own} yields \vn{ơn}, \key{car} yields \vn{cả}, and \key{cow} yields \vn{cơ}.
 
@@ -253,7 +264,7 @@ A hand-written suite of 81 cases covers names, code, slang, rare rhymes, overlap
 \item \textbf{Reimplemented baselines.} Commercial and open-source input methods contain heuristics that our baselines lack.
 \item \textbf{English test text.} The Web Treebank is one genre, and names written in capitals or without context are where Vilex still fails. We typed it without any Vietnamese in between, except for one fixed sentence in Table~\ref{tab:english}.
 \item \textbf{Normalized chat.} We use the normalized side of ViLexNorm. Raw messages with abbreviations and slang are harder.
-\item \textbf{Platform coverage.} The Windows version was tested under Wine and the Linux version with IBus and GTK~3 on X11. The macOS version has been compiled but not yet run on Apple hardware. On Windows and macOS, text is revised by deleting and retyping, which can conflict with autocompletion. For common browsers the application first types a narrow no-break space, which dismisses the inline suggestion; terminals and other autocompleting fields remain affected.
+\item \textbf{Platform coverage.} The Windows version was tested under Wine, and its window has been checked on one physical Windows machine; the Linux version was tested with IBus and GTK~3 on X11. The macOS version has been compiled but not yet run on Apple hardware. On Windows and macOS, text is revised by deleting and retyping, which can conflict with autocompletion. For common browsers the application first types a narrow no-break space, which dismisses the inline suggestion; terminals and other autocompleting fields remain affected.
 \end{itemize}
 
 \section{Conclusion and Future Work}
