@@ -299,7 +299,8 @@ impl Engine {
                 .get(&plain)
                 .map_or(&[][..], |v| v.as_slice());
             // a lone p with marks typed, where no syllable starting with p fits (pố and pía are real, so they
-            // stay): also read it as ph with a missing h. Without marks pan, pin, pass are still English
+            // stay): also read it as ph with a missing h. Without marks pan, pin, pass are still English,
+            // and common English words such as poor (pổ) are not read as phổ either
             let real_p = direct.iter().any(|&id| {
                 let s = &self.model.words[id as usize];
                 marks.tone.is_none_or(|t| t == s.tone) && marks.fit(&s.base).is_some()
@@ -307,8 +308,9 @@ impl Engine {
             let ph = (plain.starts_with('p')
                 && !plain.starts_with("ph")
                 && marks.letters + marks.digits > 0
-                && !real_p)
-                .then(|| format!("ph{}", &plain[1..]));
+                && !real_p
+                && !self.is_english(&keys.low, COMMON_ENGLISH))
+            .then(|| format!("ph{}", &plain[1..]));
             let ph_ids = ph
                 .as_ref()
                 .and_then(|p| self.model.by_plain.get(p))

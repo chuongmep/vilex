@@ -343,10 +343,29 @@ impl Engine {
             _ => candidates[i - 1].iter().map(|c| c.text.as_str()).collect(),
         };
         let alone = i == 0 && matches!(before.last, NONE | SENTENCE_START);
+        // a word whose table entry lists no words before it (this), standing after an English word
+        // that is more common than the Vietnamese syllable spelled the same (check this, I love
+        // this), stays English. A word that lists some (max) already follows the table: queen max
+        // số is still quên mã số
+        let english = |left: &str| {
+            let low = left.to_ascii_lowercase();
+            let id = self.model.word_id(&low);
+            left.is_ascii()
+                && self.model.en.get(low.as_str()).is_some_and(|e| {
+                    *e < COMMON_ENGLISH && (id == UNKNOWN || *e < self.model.uni(id))
+                })
+        };
         let mut scores = Vec::with_capacity(neighbours.len() * candidates[i].len());
         for left in neighbours {
             for c in &candidates[i] {
-                let here = this.map_or(0.0, |h| h.score_after(left, &c.text, alone));
+                let kept =
+                    this.is_some_and(|h| h.before.is_empty() && c.text.eq_ignore_ascii_case(h.raw));
+                let here = this.map_or(0.0, |h| h.score_after(left, &c.text, alone))
+                    + if kept && !alone && english(left) {
+                        HINT + 2.0
+                    } else {
+                        0.0
+                    };
                 let there = previous.map_or(0.0, |h| h.score_before(left, &c.text));
                 scores.push(here + there);
             }
