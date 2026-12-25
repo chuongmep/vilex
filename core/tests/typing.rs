@@ -592,3 +592,62 @@ fn english_words_inside_vietnamese() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+/// p đứng một mình gần như không mở đầu âm tiết Việt nào: gõ sót h thì vẫn ra ph. Chữ Anh, từ mượn và mã giữ nguyên
+#[test]
+fn missing_h_after_p() {
+    for guess in [false, true] {
+        for (keys, want) in [
+            ("mootj booj paanj ", "một bộ phận "),
+            ("mootj booj phaanj ", "một bộ phận "),
+            ("Paanj ", "Phận "),
+            ("PAANJ ", "PHẬN "),
+            ("mo6t5 bo65 pa6n5 ", "một bộ phận "),
+            ("paanf nayf ", "phần này "),
+            ("pair ", "pair "),
+            ("pais ", "phái "),
+            ("pin ", "pin "),
+            ("pan ", "pan "),
+            ("pass ", "pass "),
+            ("push code ", "push code "),
+            ("pizza ", "pizza "),
+            ("app ", "app "),
+            ("phaanj ", "phận "),
+            ("ppaanj ", "ppaanj "),
+        ] {
+            let mut e = plain();
+            e.guess = guess;
+            assert_eq!(
+                simulate(&mut e, Kind::Vilex, keys),
+                want,
+                "gõ {keys:?}, đoán dấu {guess}"
+            );
+        }
+    }
+}
+
+/// this vừa là chữ Anh vừa là cách gõ Telex của thí: nhìn chữ ngay sau mới biết
+#[test]
+fn this_or_thi() {
+    for guess in [false, true] {
+        for (keys, want) in [
+            ("this ddieemr ", "thí điểm "),
+            ("This ddieemr ", "Thí điểm "),
+            ("this sinh ", "thí sinh "),
+            ("this nghieemj ", "thí nghiệm "),
+            ("lamf this ddieemr ", "làm thí điểm "),
+            ("this is ", "this is "),
+            ("this file ", "this file "),
+            ("I like this ", "I like this "),
+            ("this ", "this "),
+        ] {
+            let mut e = plain();
+            e.guess = guess;
+            assert_eq!(
+                simulate(&mut e, Kind::Vilex, keys),
+                want,
+                "gõ {keys:?}, đoán dấu {guess}"
+            );
+        }
+    }
+}

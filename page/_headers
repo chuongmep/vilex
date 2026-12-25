@@ -12,9 +12,10 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Strict-Transport-Security: max-age=31536000
 
-# mô hình và từ điển nặng: trình duyệt giữ một ngày, sau đó hỏi lại (máy chủ trả 304 nếu chưa đổi)
+# mô hình và lõi gõ (loi.txt): trình duyệt giữ, nhưng mỗi lần mở trang hỏi lại bằng ETag. Chưa đổi thì máy
+# chủ trả 304 vài trăm byte, đổi rồi thì người dùng có ngay bản sửa, không phải chờ một ngày
 /*.txt
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  Cache-Control: public, max-age=0, must-revalidate
 # các module JS gọi lẫn nhau nên phải cùng một bản: trình duyệt luôn hỏi lại trước khi dùng bản đã lưu
 /*.js
   Cache-Control: public, max-age=0, must-revalidate
