@@ -22,7 +22,7 @@ pub use params::Params;
 
 use crate::model::{Model, NONE, SENTENCE_START, UNKNOWN};
 use crate::syl::Rules;
-use lexicon::{listed, LOAN_WORDS};
+use lexicon::{listed, DATABASE_WORDS, LOAN_WORDS};
 use params::{BASIC_ENGLISH, COMMON_ENGLISH, ENGLISH_STREAK_MAX, SHARED_WORD};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -136,6 +136,8 @@ pub struct Context {
     pub lang: Lang,
     /// number of English words right before
     pub english_run: u8,
+    /// the last word is one of DATABASE_WORDS. The model does not know SQL or script, so last cannot tell
+    pub database: bool,
 }
 
 impl Default for Context {
@@ -145,6 +147,7 @@ impl Default for Context {
             last: SENTENCE_START,
             lang: Lang::Neutral,
             english_run: 0,
+            database: false,
         }
     }
 }
@@ -254,6 +257,7 @@ impl Engine {
             last,
             lang,
             english_run: next_english_run(before.english_run, lang, token.lang, basic),
+            database: listed(DATABASE_WORDS, &low),
         }
     }
 

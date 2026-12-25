@@ -339,6 +339,7 @@ impl Engine {
                 compose(&w.base.iter().collect::<String>(), w.tone, false)
             });
         let neighbours: Vec<&str> = match i {
+            0 if before.last == UNKNOWN && before.database => vec!["sql"],
             0 => vec![&outside],
             _ => candidates[i - 1].iter().map(|c| c.text.as_str()).collect(),
         };
@@ -518,6 +519,8 @@ impl Engine {
             last,
             lang,
             english_run: next_english_run(before.english_run, lang, c.lang, slot.basic),
+            // only needed for the word before the group, see Engine::push
+            database: false,
         };
         (cost, context)
     }

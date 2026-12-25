@@ -857,6 +857,14 @@ fn vietnamese_initials() {
             "MacOS NextJS DocsVN GasTV SaaS",
         ),
         ("DDL^", "DDL"),
+        // the database term stays next to database words, also inside a Vietnamese sentence
+        ("vieets caau leenhj DDL", "viết câu lệnh DDL"),
+        ("guiwr file DDL nhes", "gửi file DDL nhé"),
+        ("SQL DDL", "SQL DDL"),
+        ("run DDL", "run DDL"),
+        ("tooi hocj DDL vaf DML", "tôi học ĐL và DML"),
+        ("DDL script nayf", "DDL script này"),
+        ("tooi leen DDL chowi", "tôi lên ĐL chơi"),
     ]);
 }
 
