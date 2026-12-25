@@ -170,9 +170,10 @@ On macOS, the Accessibility permission belongs to the exact build it was granted
 ## Full list of limits
 
 - All figures are simulated. No real people have tested Vilex yet.
-- The Windows version was tested on Wine and on one real Windows 11 computer, not on Windows 10. The Linux version was only tested with IBus and GTK 3 on X11, and the .deb package was installed as a test in Ubuntu 22.04. The macOS version is cross-built from Linux with an ad hoc signature and has not run on any Mac. Stepping aside for Chinese, Japanese and Korean input methods has not been tested with real ones.
+- The Windows version was tested on Wine and on one real Windows 11 computer, not on Windows 10. The Linux version was only tested with IBus and GTK 3 on X11, and the .deb package was installed as a test in Ubuntu 22.04. The macOS version has an ad hoc signature and has only run on one MacBook, from a local build. Stepping aside for Chinese, Japanese and Korean input methods has not been tested with real ones.
 - Windows and macOS fix text by deleting and retyping. In the browsers listed in is_browser in desktop/src/app/browser.rs, Vilex first types a narrow space so that the autofilled part disappears, and only then deletes, so cos no longer gives coó. Fields with autofill in other apps such as Excel, terminals and the new Windows 11 Notepad may still show garbled text. If that happens, press Ctrl+Shift to turn Vilex off for a while.
-- On Windows, the input method receives no keys in apps that run as administrator, and it cannot tell which fields are password fields. Turn it off when you type a password. Linux recognizes password fields when the app reports them.
+- On Windows, the input method receives no keys in apps that run as administrator. It finds password boxes through UI Automation, which Windows edit boxes, Edge, Chrome, Firefox and WinUI apps answer. In other places, such as a terminal, turn it off when you type a password. Linux recognizes password fields when the app reports them.
+- On Linux, IBus does not report mouse clicks. In apps that do not tell IBus about them either, such as xterm, a quick click while holding Ctrl+Shift also turns Vietnamese typing on or off.
 - There is no Fcitx5 version and no iPhone version. The desktop app does not include Japanese.
 - The page has not been viewed on a real iPhone. It has only been checked in a simulated browser, without images.
 - Without any marks, only about 77% of words in chat messages are right.

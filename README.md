@@ -93,7 +93,7 @@ To get a new version, click Update in the Vilex window or run the command again.
 
 ## Please note
 
-This is a beta. The macOS version has not run on a real Mac yet. The Windows version was tested on Wine and on one real Windows 11 computer, the Linux version with IBus on X11. On Windows, turn Vilex off when you type a password. See the [full list of limits](docs/development.md#full-list-of-limits).
+This is a beta. The macOS version has only run on one MacBook, from a local build. The Windows version was tested on Wine and on one real Windows 11 computer, the Linux version with IBus on X11. On Windows, Vilex steps aside in password boxes that the app reports as such. Turn it off when you type a password anywhere else, such as in a terminal. See the [full list of limits](docs/development.md#full-list-of-limits).
 
 ## Documentation
 
