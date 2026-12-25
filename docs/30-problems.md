@@ -43,12 +43,12 @@ Most of these happen because the input method deletes the old text and retypes i
 
 | No. | Problem | Evidence | Vilex |
 | --- | --- | --- | --- |
-| 22 | Browser address bars double letters | 147 reports in 12 months, the most of all | Reduced. Fixed for the common browsers on Windows and macOS. Not tested on a real Mac |
+| 22 | Browser address bars double letters | 147 reports in 12 months, the most of all | Reduced. Fixed for the common browsers on Windows and macOS. Hardly tested on a real Mac |
 | 23 | Garbled text in terminals and AI tools | 69 reports | Reduced. Linux sends only finished text, Windows and macOS still retype |
 | 24 | The new Windows 11 Notepad drops letters | [EVKey 85](https://github.com/lamquangminh/EVKey/issues/85): the Telex built into Windows is not affected | Open. Needs TSF |
 | 25 | Going back to add a mark after a space fails | [viettelex 40](https://github.com/ptrinh/viettelex/issues/40) | Reduced. Works on the web page, not on desktop yet |
 | 26 | Wayland does not reveal the text around the cursor | [text-input-v3](https://coral.googlesource.com/wayland-protocols-imx/+/refs/heads/4.14.98/unstable/text-input/text-input-unstable-v3.xml) makes it optional | Open. Not tested on Wayland |
-| 27 | The input method stops when macOS drops its permission | 35 reports | Open. Needs the Accessibility permission, has not run on any Mac |
+| 27 | The input method stops when macOS drops its permission | 35 reports | Open. Needs the Accessibility permission, which macOS can still take away |
 | 28 | iPhone reports the wrong current text | [dictus 530](https://github.com/getdictus/dictus-ios/issues/530) | Open. There is no iPhone version yet |
 | 29 | Remote desktops and virtual machines | 13 reports | Open |
 | 30 | Enter finishes the word and also sends the message | [Chrome guide](https://developer.chrome.com/docs/modern-web-guidance/guides/forms/ime-safe-enter-submit) | Reduced. The desktop app finishes the word first, not tested with chat apps |
