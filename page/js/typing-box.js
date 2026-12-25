@@ -141,7 +141,29 @@ function syncFromInput() {
   return false;
 }
 
+// chữ của một từ, khớp với is_word ở core/src/typer/word.rs
+const ONE_WORD = /^[\p{Alphabetic}\u0300-\u036f0-9']+$/u;
+
+// Đưa con trỏ của lõi tới từ đang chọn để đổi, không xoá gì. Trả về false nếu đoạn chọn không nằm gọn trong một từ
+function moveToSelectedWord() {
+  const { value, selectionStart: start, selectionEnd } = input;
+  // bấm đúp trên Windows chọn luôn dấu cách sau từ
+  const selected = value.slice(start, selectionEnd).trimEnd();
+  if (!ONE_WORD.test(selected)) return false;
+  const end = start + selected.length;
+  // từ đang gõ hay vừa gõ thì lõi còn nhớ phím thô, đừng dời con trỏ kẻo mất
+  const word = value === typer.text && typer.choices()?.word;
+  const isTarget = word && word.a <= start && end <= word.a + word.out.length;
+  if (!isTarget) typer.setText(value, end);
+  return true;
+}
+
 function applyKey(key) {
+  if (key === Key.SWITCH && input.selectionStart !== input.selectionEnd) {
+    if (moveToSelectedWord()) switchWord();
+    else showMessage(t('Hãy chọn một từ thôi để đổi.'));
+    return;
+  }
   const selectionRemoved = syncFromInput();
   if (key.length === 1 && typer.text.length >= MAX_LENGTH) {
     showTooLong();

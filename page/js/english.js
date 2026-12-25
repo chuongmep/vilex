@@ -25,6 +25,7 @@ export const ENGLISH = {
   'Gõ một câu bất kỳ, xen tiếng Anh cũng được.': 'Type any sentence, English words are fine too.',
   'Đã đổi thành {0}. Chạm nữa để xem cách khác.': 'Changed to {0}. Tap again for the next reading.',
   'Chưa có từ nào để đổi.': 'There is no word to change yet.',
+  'Hãy chọn một từ thôi để đổi.': 'Select just one word to change.',
   'Khung gõ thử giữ tối đa {0} ký tự.': 'The typing box holds at most {0} characters.',
   'Bộ gõ của máy đang bật. Hãy chuyển sang bàn phím tiếng Anh, hoặc bật bàn phím trên trang.':
     'Your own input method is on. Switch to an English keyboard, or turn on the on-screen keyboard.',
