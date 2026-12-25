@@ -766,6 +766,8 @@ fn missing_h_after_p() {
             ("app ", "app "),
             ("phaanj ", "phận "),
             ("ppaanj ", "ppaanj "),
+            ("tooi thaays poor rooif ", "tôi thấy poor rồi "),
+            ("the poor man ", "the poor man "),
         ] {
             let mut e = plain();
             e.guess = guess;
@@ -792,6 +794,9 @@ fn this_or_thi() {
             ("this file ", "this file "),
             ("I like this ", "I like this "),
             ("this ", "this "),
+            ("check this ddieemr ", "check this điểm "),
+            ("I love this ddieemr ", "I love this điểm "),
+            ("tooi this ddieemr ", "tôi thí điểm "),
         ] {
             let mut e = plain();
             e.guess = guess;

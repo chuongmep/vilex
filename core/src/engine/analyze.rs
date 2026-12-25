@@ -299,7 +299,8 @@ impl Engine {
                 .get(&plain)
                 .map_or(&[][..], |v| v.as_slice());
             // p đứng một mình mà đã gõ dấu, và không có âm tiết p nào khớp (pố, pía có thật thì
-            // giữ): đọc thêm như ph gõ sót h. Chưa gõ dấu thì pan, pin, pass vẫn là chữ Anh
+            // giữ): đọc thêm như ph gõ sót h. Chưa gõ dấu thì pan, pin, pass vẫn là chữ Anh, và
+            // từ Anh hay gặp như poor (pổ) cũng không đọc thành phổ
             let real_p = direct.iter().any(|&id| {
                 let s = &self.model.words[id as usize];
                 marks.tone.is_none_or(|t| t == s.tone) && marks.fit(&s.base).is_some()
@@ -307,8 +308,9 @@ impl Engine {
             let ph = (plain.starts_with('p')
                 && !plain.starts_with("ph")
                 && marks.letters + marks.digits > 0
-                && !real_p)
-                .then(|| format!("ph{}", &plain[1..]));
+                && !real_p
+                && !self.is_english(&keys.low, COMMON_ENGLISH))
+            .then(|| format!("ph{}", &plain[1..]));
             let ph_ids = ph
                 .as_ref()
                 .and_then(|p| self.model.by_plain.get(p))
