@@ -1,10 +1,10 @@
-//! 10.000 câu viết hằng ngày: nhắn tin, việc nhà, công việc, hẹn hò, mua bán, có xen chữ Anh như người Việt hay viết.
-//! Đáp án là chính câu gốc viết đúng chính tả. Phím gõ được suy ra từ câu gốc bằng bảng chữ ở dưới, không dùng hàm nào của Vilex.
-//! Mỗi câu gõ bốn cách: Telex và VNI, dấu thanh ở cuối từ hoặc ngay sau nguyên âm. Chạy cả khi tắt và bật Đoán dấu còn thiếu.
-//! Xem từng chữ sai: VILEX_LOI=loi.txt cargo test --test everyday -- --nocapture
+//! 10,000 everyday sentences: messages, housework, work, dates, shopping, mixed with English the way Vietnamese people write.
+//! The answer is the original correctly spelled sentence. The keys come from it through the letter table below, without any Vilex function.
+//! Each sentence is typed four ways: Telex and VNI, tone at the end of the word or right after the vowel. Runs with Guess missing marks off and on.
+//! To see every wrong word: VILEX_LOI=loi.txt cargo test --test everyday -- --nocapture
 use vilex_core::{engine::Engine, model::Model, typer::*};
 
-/// mỗi hàng: nguyên âm không thanh, rồi huyền, sắc, hỏi, ngã, nặng
+/// each row: the vowel without a tone, then huyền, sắc, hỏi, ngã, nặng
 const TONES: [&str; 12] = [
     "aàáảãạ",
     "ăằắẳẵặ",
@@ -20,11 +20,11 @@ const TONES: [&str; 12] = [
     "yỳýỷỹỵ",
 ];
 
-/// Phím Telex hoặc VNI cho một từ: chữ mang dấu mũ, móc, gạch gõ ngay sau chữ đó.
-/// Dấu thanh gõ ở cuối từ, hoặc ngay sau nguyên âm mang thanh nếu inline
+/// Telex or VNI keys of a word: a letter with a circumflex, horn or bar gets its key right after it.
+/// The tone goes at the end of the word, or right after the vowel that carries it if inline
 fn keys(word: &str, vni: bool, inline: bool) -> String {
     let letters: Vec<char> = word.chars().filter(|c| c.is_alphabetic()).collect();
-    // chữ hoa cả từ thì phím dấu cũng hoa: VIỆT gõ là VIEETJ. Chỉ hoa chữ đầu thì phím dấu thường: Đường là Dduwowngf
+    // when the whole word is in capitals the mark keys are too: VIỆT is VIEETJ. With only a leading capital they are lowercase: Đường is Dduwowngf
     let all_up = letters.len() > 1 && letters.iter().all(|c| c.is_uppercase());
     let up = |s: &str| {
         if all_up {
@@ -80,7 +80,7 @@ fn keys(word: &str, vni: bool, inline: bool) -> String {
     }
     out
 }
-/// Cả câu: từ nào có chữ Việt thì đổi sang phím, chữ Anh, số, dấu câu giữ nguyên
+/// The whole sentence: Vietnamese words become keys, English, numbers and punctuation stay
 fn sentence_keys(s: &str, vni: bool, inline: bool) -> String {
     let mut out = String::new();
     let mut word = String::new();
@@ -100,7 +100,7 @@ fn sentence_keys(s: &str, vni: bool, inline: bool) -> String {
     out
 }
 
-// Các mảnh câu. Câu ghép từ một mảnh mỗi nhóm, nên mỗi mảnh phải tự đúng ngữ pháp
+// Sentence pieces. A sentence takes one piece from each group, so each piece must be grammatical on its own
 const WHO: [&str; 24] = [
     "Tôi",
     "Mình",
@@ -243,7 +243,7 @@ const END: [&str; 16] = [
     " nhỉ?",
     "!",
 ];
-/// chữ Anh người Việt hay chen vào câu, không có từ nào trùng phím với chữ Việt
+/// English that Vietnamese people often mix in, none of it shares keys with a Vietnamese word
 const EN: [&str; 16] = [
     "meeting", "deadline", "email", "online", "laptop", "update", "feedback", "project", "report",
     "weekend", "coffee", "team", "file", "slide", "check", "booking",
@@ -263,7 +263,7 @@ const TAIL: [&str; 12] = [
     "Tối nay em làm nốt {}.",
 ];
 
-/// 10.000 câu khác nhau, cố định từ lần chạy này sang lần chạy khác
+/// 10,000 different sentences, the same on every run
 fn sentences() -> Vec<String> {
     let mut r: u64 = 2026;
     let mut next = |n: usize| {
@@ -276,7 +276,7 @@ fn sentences() -> Vec<String> {
     let mut out = vec![];
     while out.len() < 10_000 {
         let s = match next(10) {
-            // một phần mười có thêm câu xen chữ Anh
+            // one in ten gets an extra sentence with English
             0 => {
                 let t = TAIL[next(TAIL.len())].replace("{}", EN[next(EN.len())]);
                 format!(
@@ -289,7 +289,7 @@ fn sentences() -> Vec<String> {
                     t
                 )
             }
-            // đôi khi đặt thời gian lên đầu câu
+            // sometimes put the time at the start of the sentence
             1 | 2 => {
                 let w = WHEN[next(WHEN.len())];
                 let mut c = w.chars();
@@ -323,7 +323,7 @@ fn sentences() -> Vec<String> {
     }
     out
 }
-/// Tôi, Mình... giữa câu viết thường. Tên riêng như Đà Lạt nằm trong mảnh khác nên không bị đụng
+/// Tôi, Mình... are lowercase inside a sentence. Names such as Đà Lạt are in other pieces, so they are not affected
 fn lower_first(s: &str) -> String {
     let mut c = s.chars();
     c.next()
@@ -335,10 +335,10 @@ fn lower_first(s: &str) -> String {
 fn ten_thousand_everyday_sentences() {
     let all = sentences();
     let ways = [
-        (false, false, "Telex, thanh cuối từ"),
-        (false, true, "Telex, thanh sau nguyên âm"),
-        (true, false, "VNI, thanh cuối từ"),
-        (true, true, "VNI, thanh sau nguyên âm"),
+        (false, false, "Telex, tone at the end of the word"),
+        (false, true, "Telex, tone right after the vowel"),
+        (true, false, "VNI, tone at the end of the word"),
+        (true, true, "VNI, tone right after the vowel"),
     ];
     let (mut bad, mut guessed, mut n, mut log, mut words) = (
         0usize,
@@ -347,16 +347,16 @@ fn ten_thousand_everyday_sentences() {
         vec![],
         std::collections::BTreeMap::<String, usize>::new(),
     );
-    // gõ đủ dấu thì bật hay tắt Đoán dấu còn thiếu cũng phải ra đúng câu đó
+    // with all marks typed, Guess missing marks on or off must both give exactly that sentence
     for guess in [false, true] {
         let mut e =
             Engine::new(Model::load_static(include_bytes!("../../model/ship.bin")).unwrap());
         e.guess = guess;
         for (vni, inline, way) in ways {
-            let way = format!("{way}{}", if guess { ", đoán dấu" } else { "" });
+            let way = format!("{way}{}", if guess { ", guessing" } else { "" });
             for s in &all {
                 let k = sentence_keys(s, vni, inline);
-                // mỗi câu là một ô nhập mới. Thói quen học được thì giữ qua các câu, như khi dùng thật
+                // each sentence is a new input box. Learned habits carry over between sentences, as in real use
                 let got = simulate(&mut e, Kind::Vilex, &k);
                 n += 1;
                 if got == *s {
@@ -369,35 +369,35 @@ fn ten_thousand_everyday_sentences() {
                 }
                 for (a, b) in got.split(' ').zip(s.split(' ')) {
                     if a != b {
-                        *words.entry(format!("{b} ra {a} ({way})")).or_default() += 1;
+                        *words.entry(format!("{b} gives {a} ({way})")).or_default() += 1;
                     }
                 }
                 if log.len() < 30 {
-                    log.push(format!("{way}: {k:?}\n  cần {s}\n  ra  {got}"));
+                    log.push(format!("{way}: {k:?}\n  expected {s}\n  got      {got}"));
                 }
             }
         }
     }
     let mut worst: Vec<_> = words.into_iter().collect();
     worst.sort_by(|a, b| b.1.cmp(&a.1));
-    println!("câu thường ngày: sai {bad} lần khi tắt đoán dấu, {guessed} lần khi bật, trên {n} lần gõ\nhay sai nhất: {:?}\n{}", &worst[..worst.len().min(20)], log.join("\n"));
+    println!("everyday sentences: {bad} wrong with guessing off, {guessed} with it on, out of {n} typed\nmost often wrong: {:?}\n{}", &worst[..worst.len().min(20)], log.join("\n"));
     if let Ok(p) = std::env::var("VILEX_LOI") {
         let _ = std::fs::write(p, format!("{worst:#?}"));
     }
     assert_eq!((all.len(), n), (10_000, 80_000));
-    // gõ đủ dấu với cài đặt mặc định thì phải ra đúng từng chữ
+    // all marks typed with the default settings must give every word exactly
     assert!(
         bad == 0,
-        "tắt đoán dấu mà sai {bad} lần, xem phần in ra ở trên"
+        "{bad} wrong with guessing off, see the output above"
     );
-    // bật đoán dấu thì còn vài ca nhập nhằng thật: xóm đạo với xóm dạo, quán quen với quên mất. Chỉ được giảm
+    // with guessing on a few truly ambiguous cases remain: xóm đạo and xóm dạo, quán quen and quên mất. This may only go down
     assert!(
         guessed <= 26,
-        "bật đoán dấu sai {guessed} lần, nhiều hơn trước"
+        "{guessed} wrong with guessing on, more than before"
     );
 }
 
-/// Bảng chữ của bài này phải đúng luật Telex và VNI, không thì bài trên chẳng đo được gì
+/// The letter table of this test must follow the Telex and VNI rules, otherwise the test above measures nothing
 #[test]
 fn keys_follow_the_spelling_rules() {
     for (w, telex, vni) in [

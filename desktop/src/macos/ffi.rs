@@ -1,5 +1,5 @@
-//! Các hàm của macOS mà Vilex dùng, và cách gọi Objective-C từ Rust.
-//! Tên hàm và hằng số giữ đúng như tài liệu của Apple.
+//! The macOS functions Vilex uses, and how to call Objective-C from Rust.
+//! Function and constant names are the same as in Apple's documentation.
 
 use std::{
     ffi::{c_char, c_void, CStr, CString},
@@ -97,8 +97,8 @@ extern "C" {
     pub fn objc_autoreleasePoolPop(p: Ptr);
 }
 
-/// Gọi một phương thức Objective-C, kiểu tham số ghi rõ vì ABI phụ thuộc vào đó.
-/// Gọi vào nil thì trả về nil
+/// Calls an Objective-C method, with explicit parameter types because the ABI depends on them.
+/// A call to nil returns nil
 macro_rules! msg {
     ($object:expr, $selector:literal $(, $arg:expr => $type:ty)* $(,)?) => {
         std::mem::transmute::<
@@ -113,8 +113,8 @@ pub unsafe fn class(name: &CStr) -> Ptr {
     objc_getClass(name.as_ptr())
 }
 
-/// Tạo lớp con của NSObject với các phương thức cho sẵn, rồi tạo một đối tượng của lớp đó.
-/// Mỗi phương thức gồm tên, hàm, và chuỗi mô tả kiểu của Objective-C
+/// Creates a subclass of NSObject with the given methods, then one object of that class.
+/// Each method has a name, a function and an Objective-C type string
 pub unsafe fn new_object(name: &CStr, methods: &[(&CStr, *const c_void, &CStr)]) -> Ptr {
     let class = objc_allocateClassPair(class(c"NSObject"), name.as_ptr(), 0);
     for (selector, method, types) in methods {
@@ -125,13 +125,13 @@ pub unsafe fn new_object(name: &CStr, methods: &[(&CStr, *const c_void, &CStr)])
     msg!(class, c"new")
 }
 
-/// Đối tượng NSString của macOS
+/// A macOS NSString object
 pub unsafe fn string(s: &str) -> Ptr {
     let s = CString::new(s).unwrap_or_default();
     msg!(class(c"NSString"), c"stringWithUTF8String:", s.as_ptr() => *const c_char)
 }
 
-/// Chữ trong một NSString. Rỗng nếu là nil
+/// The text in an NSString. Empty for nil
 pub unsafe fn text(string: Ptr) -> String {
     let s = msg!(string, c"UTF8String") as *const c_char;
     if s.is_null() {
@@ -144,7 +144,7 @@ pub unsafe fn application() -> Ptr {
     msg!(class(c"NSApplication"), c"sharedApplication")
 }
 
-/// Gọi f sau delay giây, rồi cứ every giây một lần
+/// Calls f after delay seconds, then again every every seconds
 pub unsafe fn add_timer(delay: f64, every: f64, f: TimerProc) {
     let at = CFAbsoluteTimeGetCurrent() + delay;
     let timer = CFRunLoopTimerCreate(null_mut(), at, every, 0, 0, f, null_mut());

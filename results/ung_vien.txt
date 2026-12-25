@@ -1,8 +1,8 @@
-chat.test Go Tam phim/am tiet co dau (gom phim ket) 5.546 ra dung 99.9 khong go duoc 4 n 4805
-chat.test Go Ket phim/am tiet co dau (gom phim ket) 4.398 ra dung 99.9 khong go duoc 4 n 4805
-Go Thuan bo mu, gom phim cach 5.043
-chat.test Telex gom phim cach 5.673
-tat_vi.test Go Tam phim/am tiet co dau (gom phim ket) 5.516 ra dung 99.9 khong go duoc 4 n 3727
-tat_vi.test Go Ket phim/am tiet co dau (gom phim ket) 4.363 ra dung 99.9 khong go duoc 4 n 3727
-Go Thuan bo mu, gom phim cach 4.991
-tat_vi.test Telex gom phim cach 5.659
+chat.test Gõ Tâm keys per marked syllable (including the ending key) 5.546 right 99.9 cannot be typed 4 n 4805
+chat.test Gõ Kết keys per marked syllable (including the ending key) 4.398 right 99.9 cannot be typed 4 n 4805
+Vilex without vowel marks, including the space key 5.043
+chat.test Telex including the space key 5.673
+tat_vi.test Gõ Tâm keys per marked syllable (including the ending key) 5.516 right 99.9 cannot be typed 4 n 3727
+tat_vi.test Gõ Kết keys per marked syllable (including the ending key) 4.363 right 99.9 cannot be typed 4 n 3727
+Vilex without vowel marks, including the space key 4.991
+tat_vi.test Telex including the space key 5.659

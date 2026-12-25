@@ -1,5 +1,5 @@
-// So số phím và chữ ra đúng của các phương án trên cùng văn bản. Gõ Tâm và Gõ Kết dùng lõi cũ trong nhat-loi-cu.wasm.
-// Chạy: node tests/other-methods.mjs tep-van-ban.txt ...
+// Compares keys and correct output of the options on the same text. Gõ Tâm and Gõ Kết use the old core in nhat-loi-cu.wasm.
+// Run: node tests/other-methods.mjs text-file.txt ...
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadWasm, percent, root } from './helpers/core.mjs';
@@ -10,7 +10,7 @@ const TONES = /[\u0300\u0301\u0303\u0309\u0323]/g;
 
 const wasm = await loadWasm(new URL('model/nhat-loi-cu.wasm', root));
 
-// lõi cũ dùng tên hàm fz_ thay vì gt_, còn cách truyền chữ thì giống
+// the old core names its functions fz_ instead of gt_, but text is passed the same way
 function call(fn, text, ...args) {
   const bytes = new TextEncoder().encode(text);
   const pointer = wasm.fz_alloc(bytes.length);
@@ -21,7 +21,7 @@ function call(fn, text, ...args) {
   return new TextDecoder().decode(wasm.memory.buffer.slice(start, start + length));
 }
 
-// encode: chữ ra phím, gồm cả phím kết. decode: phím về chữ
+// encode: text to keys, including the ending key. decode: keys to text
 const METHODS = [
   {
     name: 'Gõ Tâm',
@@ -51,12 +51,12 @@ function measure(words, { encode, decode }) {
     if (decode(keys).trim() === word) right++;
   }
   const perWord = (keyCount / typed).toFixed(3);
-  return `${perWord} phím, ra đúng ${percent(right, typed, 1)}, không gõ được ${impossible}, n ${typed}`;
+  return `${perWord} keys, ${percent(right, typed, 1)} right, ${impossible} cannot be typed, n ${typed}`;
 }
 
 const hasTone = word => word.normalize('NFD').search(TONES) >= 0;
 
-// số phím tính theo luật, gồm một phím cách
+// number of keys by the rules, including one space key
 const toneOnlyKeys = word => word.length + (hasTone(word) ? 1 : 0) + 1;
 function telexKeys(word) {
   const letters = word.normalize('NFD').replace(TONES, '').normalize('NFC').replace('ươ', 'uow');
@@ -66,7 +66,7 @@ function telexKeys(word) {
 const average = (words, count) =>
   (words.reduce((sum, word) => sum + count(word), 0) / words.length).toFixed(3);
 
-console.log('Số phím mỗi âm tiết có dấu, gồm phím kết');
+console.log('Keys per marked syllable, including the ending key');
 for (const file of process.argv.slice(2)) {
   const text = fs.readFileSync(file, 'utf8').split('\n').slice(0, LINES).join(' ');
   const words = text
@@ -75,6 +75,6 @@ for (const file of process.argv.slice(2)) {
     .map(word => word.toLowerCase());
   const name = path.basename(file);
   for (const method of METHODS) console.log(name, method.name, measure(words, method));
-  console.log(name, 'Vilex bỏ mũ', average(words, toneOnlyKeys), 'phím');
-  console.log(name, 'Telex', average(words, telexKeys), 'phím');
+  console.log(name, 'Vilex without vowel marks', average(words, toneOnlyKeys), 'keys');
+  console.log(name, 'Telex', average(words, telexKeys), 'keys');
 }

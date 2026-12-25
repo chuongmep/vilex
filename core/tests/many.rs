@@ -1,6 +1,6 @@
-//! Hơn mười nghìn ca kiểm tra sinh tự động. Đáp án lấy từ luật chính tả hoặc từ chính chuỗi đem gõ,
-//! không lấy từ Vilex.
-//! Xem từng ca sai: VILEX_LOI=loi.txt cargo test --test many. Thêm câu thật, mỗi dòng một câu:
+//! More than ten thousand generated cases. The answers come from the spelling rules or from the typed text itself,
+//! not from Vilex.
+//! To see every wrong case: VILEX_LOI=loi.txt cargo test --test many. To add real sentences, one per line:
 //! VILEX_CAU=cau.txt
 use std::collections::{BTreeMap, HashSet};
 use vilex_core::{
@@ -17,7 +17,7 @@ fn engine() -> Engine {
 
 const BACK: char = '\u{8}';
 const SHIFT: char = '\u{e}';
-/// Gõ trong một ô nhập
+/// Types in an input box
 fn typed(e: &mut Engine, keys: &str) -> String {
     e.reset();
     let mut t = Typer::new(Kind::Vilex);
@@ -39,7 +39,7 @@ struct Case {
     want: String,
 }
 
-/// Các cách gõ đủ dấu cùng một âm tiết
+/// Ways to type the same syllable with all marks
 #[derive(Clone, Copy, PartialEq)]
 enum How {
     TelexEnd,
@@ -52,14 +52,17 @@ enum How {
     HatLetterToneDigit,
 }
 const HOWS: [(How, &str); 8] = [
-    (How::TelexEnd, "Telex, thanh cuối từ"),
-    (How::TelexInline, "Telex, thanh ngay sau nguyên âm"),
-    (How::TelexToneFirst, "Telex, thanh trước dấu mũ"),
-    (How::TelexHatLast, "Telex, mũ cuối từ rồi thanh"),
-    (How::VniEnd, "VNI, thanh cuối từ"),
-    (How::VniInline, "VNI, thanh ngay sau nguyên âm"),
-    (How::VniHatLast, "VNI, mũ cuối từ rồi thanh"),
-    (How::HatLetterToneDigit, "Mũ bằng chữ, thanh bằng số"),
+    (How::TelexEnd, "Telex, tone at the end of the word"),
+    (How::TelexInline, "Telex, tone right after the vowel"),
+    (How::TelexToneFirst, "Telex, tone before the vowel mark"),
+    (How::TelexHatLast, "Telex, vowel mark at the end, then tone"),
+    (How::VniEnd, "VNI, tone at the end of the word"),
+    (How::VniInline, "VNI, tone right after the vowel"),
+    (How::VniHatLast, "VNI, vowel mark at the end, then tone"),
+    (
+        How::HatLetterToneDigit,
+        "Vowel marks as letters, tones as digits",
+    ),
 ];
 fn type_word(base: &str, tone: u8, how: How) -> String {
     use How::*;
@@ -74,7 +77,7 @@ fn type_word(base: &str, tone: u8, how: How) -> String {
     let (mut o, mut late) = (String::new(), String::new());
     for (i, &c) in v.iter().enumerate() {
         o.push(plain(c));
-        let pair = c == 'ư' && v.get(i + 1) == Some(&'ơ'); // uow, uo7 cho cả hai chữ
+        let pair = c == 'ư' && v.get(i + 1) == Some(&'ơ'); // uow, uo7 for both letters
         let hat = match c {
             _ if pair => None,
             'â' | 'ê' | 'ô' => Some(if vni { '6' } else { plain(c) }),
@@ -84,7 +87,7 @@ fn type_word(base: &str, tone: u8, how: How) -> String {
             _ => None,
         };
         let here = Some(i) == at;
-        // oo thật, như xoong: Telex gõ ba chữ o
+        // a real oo, as in xoong: Telex types three o's
         if c == 'o' && i > 0 && v[i - 1] == 'o' && !vni {
             o.push('o');
         }
@@ -128,14 +131,14 @@ impl Rnd {
     }
 }
 
-/// Nhóm đếm riêng, đề có nhiều đáp án
-const VAGUE: &str = "(Nhập nhằng, không tính)";
+/// A group counted separately, where the task has several answers
+const VAGUE: &str = "(Ambiguous, not counted)";
 struct Data {
-    /** âm tiết trong mô hình, hay gặp trước */
+    /** syllables in the model, common ones first */
     syl: Vec<(String, u8)>,
-    /** từ Anh, hay gặp trước */
+    /** English words, common ones first */
     en: Vec<&'static str>,
-    /** mọi chuỗi phím Telex đủ dấu */
+    /** every Telex key sequence with all marks */
     telex: HashSet<String>,
 }
 fn data(e: &Engine) -> Data {
@@ -180,9 +183,9 @@ fn cases(e: &Engine) -> Vec<Case> {
     let mut r = Rnd(7);
     let word = |b: &str, t: u8| compose(b, t, false);
     let is_en = |k: &str| e.model.en.contains_key(k);
-    // Đề không có một đáp án duy nhất: chữ không gõ dấu nào, hoặc gõ đúng thanh mà có một từ khác
-    // hay gặp hơn chỉ thêm mũ hay gạch của đ.
-    // Vilex cố ý đoán ở đây, nên đếm riêng, không tính là đúng hay sai
+    // Tasks without a single answer: a word typed with no marks, or with the right tone where another more
+    // common word only adds a vowel mark or the bar of đ.
+    // Vilex guesses here on purpose, so they are counted separately, neither right nor wrong
     let mut by: BTreeMap<(String, u8), Vec<(String, f32)>> = BTreeMap::new();
     for ((b, t), id) in &e.model.ids {
         by.entry((b.chars().map(plain).collect(), *t))
@@ -208,7 +211,7 @@ fn cases(e: &Engine) -> Vec<Case> {
                     && (hats(b) == 0 || hats(x) > hats(b))
             })
     };
-    // 1. mọi âm tiết, đủ dấu, đứng một mình. Trùng từ Anh thì để riêng vì cả hai cách hiểu đều đúng
+    // 1. every syllable, all marks, on its own. Those that match English are kept apart, both readings are right
     for (h, name) in HOWS {
         for (b, t) in &d.syl {
             let k = type_word(b, *t, h);
@@ -227,7 +230,7 @@ fn cases(e: &Engine) -> Vec<Case> {
             });
         }
     }
-    // 2. chữ hoa
+    // 2. capitals
     for (b, t) in &d.syl {
         let (k, w) = (type_word(b, *t, How::TelexEnd), word(b, *t));
         if is_en(&k) {
@@ -237,13 +240,13 @@ fn cases(e: &Engine) -> Vec<Case> {
             continue;
         }
         o.push(Case {
-            group: "Viết hoa chữ đầu",
+            group: "Leading capital",
             keys: title(&k) + " ",
             want: title(&w) + " ",
         });
         if b.chars().count() > 1 {
             o.push(Case {
-                group: "Viết hoa cả từ",
+                group: "Whole word in capitals",
                 keys: k.to_uppercase() + " ",
                 want: w.to_uppercase() + " ",
             });
@@ -255,36 +258,36 @@ fn cases(e: &Engine) -> Vec<Case> {
         .filter(|(b, t)| !is_en(&type_word(b, *t, How::TelexEnd)) && !vague(b, *t))
         .collect();
     let both = |x: &(String, u8), h: How| (type_word(&x.0, x.1, h), word(&x.0, x.1));
-    // 3. sửa giữa chừng: gõ dư một chữ rồi xoá, xoá hết gõ lại, quay lại sau dấu cách
+    // 3. fixing midway: an extra letter deleted, all deleted and retyped, going back after a space
     for x in &safe {
         let (k, w) = both(x, How::TelexEnd);
         let n = w.chars().count();
         o.push(Case {
-            group: "Gõ dư một chữ rồi xoá",
+            group: "Extra letter, then deleted",
             keys: format!("{k}q\u{8} "),
             want: format!("{w} "),
         });
         o.push(Case {
-            group: "Xoá hết rồi gõ lại",
+            group: "All deleted, then retyped",
             keys: format!("{k}{}{k} ", "\u{8}".repeat(n)),
             want: format!("{w} "),
         });
         o.push(Case {
-            group: "Xoá dấu cách rồi cách lại",
+            group: "Space deleted, then typed again",
             keys: format!("{k} \u{8} "),
             want: format!("{w} "),
         });
-        // xoá một chữ rồi gõ lại đúng chữ đó, dấu đã có vẫn phải còn
+        // delete a letter and type the same one again, existing marks must stay
         let last = w.chars().last().unwrap();
         if last.is_ascii() {
             o.push(Case {
-                group: "Xoá chữ cuối rồi gõ lại",
+                group: "Last letter deleted, then retyped",
                 keys: format!("{k}\u{8}{last} "),
                 want: format!("{w} "),
             });
         }
     }
-    // 4. dấu câu dính liền
+    // 4. attached punctuation
     for x in &safe {
         let (k, w) = both(x, [How::TelexEnd, How::VniEnd][r.next(2)]);
         for (a, z) in [
@@ -305,25 +308,25 @@ fn cases(e: &Engine) -> Vec<Case> {
         ] {
             if r.next(4) == 0 {
                 o.push(Case {
-                    group: "Dấu câu dính liền",
+                    group: "Attached punctuation",
                     keys: format!("{a}{k}{z} "),
                     want: format!("{a}{w}{z} "),
                 });
             }
         }
     }
-    // 5. hai từ ghép bằng gạch nối, gạch chéo
+    // 5. two words joined by a hyphen or a slash
     for _ in 0..1200 {
         let (x, y) = (*r.pick(&safe), *r.pick(&safe));
         let ((a, b), (c, f)) = (both(x, How::TelexEnd), both(y, How::TelexEnd));
         let s = *r.pick(&["-", "/", ", ", ". ", " - ", " + ", " & "]);
         o.push(Case {
-            group: "Hai từ, có dấu ở giữa",
+            group: "Two words joined by punctuation",
             keys: format!("{a}{s}{c} "),
             want: format!("{b}{s}{f} "),
         });
     }
-    // 6. tiếng Anh hay gặp
+    // 6. common English
     let plain_en: Vec<&str> =
         d.en.iter()
             .take(6000)
@@ -331,17 +334,17 @@ fn cases(e: &Engine) -> Vec<Case> {
             .filter(|w| !d.telex.contains(*w))
             .collect();
     for w in &plain_en {
-        // hat, rap, gap: cũng là chữ Việt chưa gõ dấu
+        // hat, rap, gap: also Vietnamese words without marks
         if by.keys().any(|k| k.0 == **w) {
             continue;
         }
         o.push(Case {
-            group: "Từ Anh một mình",
+            group: "English word on its own",
             keys: format!("{w} "),
             want: format!("{w} "),
         });
         o.push(Case {
-            group: "Từ Anh viết hoa",
+            group: "English word in capitals",
             keys: format!("{} ", title(w)),
             want: format!("{} ", title(w)),
         });
@@ -362,7 +365,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         ]);
         if a.is_ascii() {
             o.push(Case {
-                group: "Từ Anh sau chữ Việt",
+                group: "English word after Vietnamese",
                 keys: format!("{a}{w} "),
                 want: format!("{b}{w} "),
             });
@@ -370,40 +373,43 @@ fn cases(e: &Engine) -> Vec<Case> {
         let x = *r.pick(&safe);
         let (k, v) = both(x, How::TelexEnd);
         o.push(Case {
-            group: "Chữ Việt sau từ Anh",
+            group: "Vietnamese word after English",
             keys: format!("{w} {k} "),
             want: format!("{w} {v} "),
         });
     }
-    // 7. mã, địa chỉ, tên tệp, số
+    // 7. codes, addresses, file names, numbers
     let en = |r: &mut Rnd| few[r.next(few.len().min(1200))];
     let vn = |r: &mut Rnd| r.pick(&safe).0.chars().map(plain).collect::<String>();
     for _ in 0..350 {
         let (a, b, c, n) = (en(&mut r), en(&mut r), en(&mut r), r.next(9999));
         let v = vn(&mut r);
         for (g, s) in [
-            ("Địa chỉ thư", format!("{a}.{b}{n}@{c}.com")),
-            ("Địa chỉ thư", format!("{v}{n}@gmail.com")),
-            ("Địa chỉ web", format!("https://{a}.com/{b}/{c}?id={n}")),
-            ("Địa chỉ web", format!("www.{a}{b}.vn/{v}-{c}")),
-            ("Địa chỉ web", format!("{a}.com.vn")),
-            ("Tên tệp, đường dẫn", format!("/home/{a}/{b}.txt")),
-            ("Tên tệp, đường dẫn", format!("C:\\{a}\\{b}\\{c}.docx")),
-            ("Tên tệp, đường dẫn", format!("{a}_{b}.json")),
-            ("Tên tệp, đường dẫn", format!("./{a}/{b}.rs")),
-            ("Tên biến, lệnh", format!("{a}{}{}", title(b), title(c))),
-            ("Tên biến, lệnh", format!("{a}_{b}_{c}")),
-            ("Tên biến, lệnh", format!("{a}.{b}({c})")),
-            ("Tên biến, lệnh", format!("--{a}-{b}")),
+            ("Email address", format!("{a}.{b}{n}@{c}.com")),
+            ("Email address", format!("{v}{n}@gmail.com")),
+            ("Web address", format!("https://{a}.com/{b}/{c}?id={n}")),
+            ("Web address", format!("www.{a}{b}.vn/{v}-{c}")),
+            ("Web address", format!("{a}.com.vn")),
+            ("File name, path", format!("/home/{a}/{b}.txt")),
+            ("File name, path", format!("C:\\{a}\\{b}\\{c}.docx")),
+            ("File name, path", format!("{a}_{b}.json")),
+            ("File name, path", format!("./{a}/{b}.rs")),
             (
-                "Tên biến, lệnh",
+                "Variable name, command",
+                format!("{a}{}{}", title(b), title(c)),
+            ),
+            ("Variable name, command", format!("{a}_{b}_{c}")),
+            ("Variable name, command", format!("{a}.{b}({c})")),
+            ("Variable name, command", format!("--{a}-{b}")),
+            (
+                "Variable name, command",
                 format!("{}_{}", a.to_uppercase(), b.to_uppercase()),
             ),
-            ("Tên biến, lệnh", format!("{a}[{}]", n % 10)),
-            ("Tên biến, lệnh", format!("<{a}>{b}</{a}>")),
-            ("Tên biến, lệnh", format!("${a}={b};")),
-            ("Thẻ và nhắc tên", format!("#{a}{b}")),
-            ("Thẻ và nhắc tên", format!("@{a}{n}")),
+            ("Variable name, command", format!("{a}[{}]", n % 10)),
+            ("Variable name, command", format!("<{a}>{b}</{a}>")),
+            ("Variable name, command", format!("${a}={b};")),
+            ("Tags and mentions", format!("#{a}{b}")),
+            ("Tags and mentions", format!("@{a}{n}")),
         ] {
             o.push(Case {
                 group: g,
@@ -431,7 +437,7 @@ fn cases(e: &Engine) -> Vec<Case> {
             _ => format!("+84{}", 900000000 + c),
         };
         o.push(Case {
-            group: "Số, ngày giờ, đơn vị",
+            group: "Numbers, dates, times, units",
             keys: s.clone() + " ",
             want: s + " ",
         });
@@ -442,7 +448,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         for n in 0..60 {
             let s = format!("{a}{n}");
             o.push(Case {
-                group: "Mã chữ và số (A4, B12)",
+                group: "Letter and digit codes (A4, B12)",
                 keys: s.clone() + " ",
                 want: s + " ",
             });
@@ -457,12 +463,12 @@ fn cases(e: &Engine) -> Vec<Case> {
         .split(' ')
     {
         o.push(Case {
-            group: "Viết tắt, tên máy móc",
+            group: "Abbreviations, device names",
             keys: format!("{s} "),
             want: format!("{s} "),
         });
     }
-    // 8. cụm hai âm tiết hay đi với nhau, đủ dấu, nhiều kiểu gõ
+    // 8. pairs of syllables that often go together, all marks, many styles
     for _ in 0..4000 {
         let mut k = String::new();
         let mut w = String::new();
@@ -479,12 +485,12 @@ fn cases(e: &Engine) -> Vec<Case> {
             continue;
         }
         o.push(Case {
-            group: "Ba từ, mỗi từ một kiểu gõ",
+            group: "Three words, each in its own style",
             keys: k,
             want: w,
         });
     }
-    // các kiểu gõ lạ hơn
+    // less usual styles
     for x in &safe {
         let (b, t) = (&x.0, x.1);
         let w = word(b, t);
@@ -492,7 +498,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         let v = type_word(b, t, How::VniEnd);
         if v.bytes().filter(|c| c.is_ascii_digit()).count() > 0 && b.chars().count() > 2 {
             o.push(Case {
-                group: "VNI viết hoa cả từ",
+                group: "VNI, whole word in capitals",
                 keys: v.to_uppercase() + " ",
                 want: w.to_uppercase() + " ",
             });
@@ -504,7 +510,7 @@ fn cases(e: &Engine) -> Vec<Case> {
             let z = format!("{k0}{bad}{good}");
             if !b.ends_with(['c', 'p', 't', 'h']) && !is_en(&z) {
                 o.push(Case {
-                    group: "Gõ nhầm thanh rồi gõ đè thanh đúng",
+                    group: "Wrong tone, then the right one typed over it",
                     keys: z + " ",
                     want: format!("{w} "),
                 });
@@ -513,7 +519,7 @@ fn cases(e: &Engine) -> Vec<Case> {
         if b.contains("ươ") {
             let z = k.replacen("uow", "uwow", 1);
             o.push(Case {
-                group: "Gõ w hai lần cho ươ",
+                group: "w typed twice for ươ",
                 keys: format!("{z} "),
                 want: format!("{w} "),
             });
@@ -523,7 +529,7 @@ fn cases(e: &Engine) -> Vec<Case> {
                 let z = k.replacen("uw", "w", 1);
                 if !is_en(&z) {
                     o.push(Case {
-                        group: "w một mình là ư (tw, nhw)",
+                        group: "A lone w is ư (tw, nhw)",
                         keys: format!("{z} "),
                         want: format!("{w} "),
                     });
@@ -538,14 +544,14 @@ fn cases(e: &Engine) -> Vec<Case> {
             };
             if q != "ban" {
                 o.push(Case {
-                    group: "Sau một từ đủ dấu",
+                    group: "After a word with all marks",
                     keys: format!("{q} {k} "),
                     want: format!("{a} {w} "),
                 });
             }
         }
     }
-    // gõ đôi phím dấu để huỷ, theo quy ước Telex
+    // double the mark key to cancel, following the Telex convention
     for w in &plain_en {
         let b = w.as_bytes();
         if w.len() > 3
@@ -553,13 +559,13 @@ fn cases(e: &Engine) -> Vec<Case> {
             && b[b.len() - 2] != b[b.len() - 1]
         {
             o.push(Case {
-                group: "Gõ đôi phím cuối để huỷ dấu",
+                group: "Last key doubled to cancel the mark",
                 keys: format!("{w}{} ", b[b.len() - 1] as char),
                 want: format!("{w} "),
             });
         }
     }
-    // 9. câu thật do người chạy đưa vào
+    // 9. real sentences supplied by whoever runs this
     if let Ok(t) = std::env::var("VILEX_CAU").map(|f| std::fs::read_to_string(f).unwrap()) {
         for (i, l) in t.lines().enumerate() {
             let h = HOWS[[0, 1, 4][i % 3]].0;
@@ -585,7 +591,7 @@ fn cases(e: &Engine) -> Vec<Case> {
                 .join(" ");
             if k.is_ascii() {
                 o.push(Case {
-                    group: "Câu thật, đủ dấu",
+                    group: "Real sentences, all marks",
                     keys: k + " ",
                     want: l.to_string() + " ",
                 });
@@ -595,7 +601,7 @@ fn cases(e: &Engine) -> Vec<Case> {
     o
 }
 
-/// Câu lẫn Anh Việt từ anh_viet.txt. Trả về (mục, câu đúng, phím)
+/// Mixed English and Vietnamese sentences from anh_viet.txt. Returns (item, correct sentence, keys)
 fn mixed() -> Vec<(bool, &'static str, String, String)> {
     let src = include_str!("anh_viet.txt");
     let rules = Rules::new();
@@ -614,7 +620,7 @@ fn mixed() -> Vec<(bool, &'static str, String, String)> {
             continue;
         }
         for n in 0..180 {
-            // {nhóm} là chỗ của từ Anh, phần còn lại là tiếng Việt đủ dấu
+            // {group} is where the English word goes, the rest is Vietnamese with all marks
             let (mut want, mut keys, mut rest) = (String::new(), String::new(), l);
             let how = [How::TelexEnd, How::TelexInline, How::VniEnd][n % 3];
             let viet = |s: &str| {
@@ -664,7 +670,11 @@ fn mixed() -> Vec<(bool, &'static str, String, String)> {
             if seen.insert(keys.clone()) {
                 o.push((
                     part,
-                    ["Telex cuối từ", "Telex giữa từ", "VNI"][n % 3],
+                    [
+                        "Telex, tone at the end",
+                        "Telex, tone inside the word",
+                        "VNI",
+                    ][n % 3],
                     want,
                     keys,
                 ));
@@ -708,7 +718,10 @@ fn mixed_english_vietnamese() {
         let (p, h, w, k) = &all[*i];
         let s = sum.get_mut(&(*p, *h)).unwrap();
         s[0] += 1;
-        log += &format!("{}\t{k:?}\t{g:?}\t{w:?}\n", if *p { "giữ" } else { "sửa" });
+        log += &format!(
+            "{}\t{k:?}\t{g:?}\t{w:?}\n",
+            if *p { "held out" } else { "for fixing" }
+        );
         for ((a, b), k) in g
             .split_whitespace()
             .zip(w.split_whitespace())
@@ -717,7 +730,7 @@ fn mixed_english_vietnamese() {
             if a != b {
                 s[2] += 1;
                 *wrong
-                    .entry((*p, format!("{k} ra {a}, đúng là {b}")))
+                    .entry((*p, format!("{k} gives {a}, should be {b}")))
                     .or_default() += 1;
             }
         }
@@ -727,17 +740,21 @@ fn mixed_english_vietnamese() {
     }
     for ((p, h), [a, b, c, d]) in &sum {
         println!(
-            "Anh Việt, mẫu {}, {h}: câu sai {a} trên {b}, từ sai {c} trên {d}",
-            if *p { "giữ kín" } else { "để sửa" }
+            "Mixed, templates {}, {h}: {a} of {b} sentences wrong, {c} of {d} words wrong",
+            if *p { "held out" } else { "for fixing" }
         );
     }
     let mut w: Vec<_> = wrong.into_iter().filter(|x| !x.0 .0).collect();
     w.sort_by_key(|x| std::cmp::Reverse(x.1));
     for ((_, x), n) in w.iter().take(90) {
-        println!("  {n} lần: {x}");
+        println!("  {n} times: {x}");
     }
-    println!("Anh Việt: tổng câu sai {} trên {}", bad.len(), all.len());
-    // bật đoán dấu thì sai nhiều hơn một chút: son ra sơn, nha ra nhà
+    println!(
+        "Mixed: {} of {} sentences wrong in total",
+        bad.len(),
+        all.len()
+    );
+    // with guessing on a few more are wrong: son gives sơn, nha gives nhà
     let on: usize = std::thread::scope(|s| {
         let hs: Vec<_> = (0..n)
             .map(|k| {
@@ -754,20 +771,23 @@ fn mixed_english_vietnamese() {
             .collect();
         hs.into_iter().map(|h| h.join().unwrap()).sum()
     });
-    println!("Anh Việt, bật đoán dấu: câu sai {on} trên {}", all.len());
-    assert!(bad.len() <= 80 && on <= 110, "nhiều câu sai hơn trước");
+    println!("Mixed, guessing on: {on} of {} sentences wrong", all.len());
+    assert!(
+        bad.len() <= 80 && on <= 110,
+        "more wrong sentences than before"
+    );
 }
 
 const LEVELS: [&str; 7] = [
-    "Cấp 1, cụm từ",
-    "Cấp 2, câu tiếng Việt",
-    "Cấp 3, câu tiếng Việt ghép",
-    "Cấp 4, câu tiếng Anh",
-    "Cấp 5, câu trộn Anh Việt",
-    "Cấp 6, đoạn văn hai thứ tiếng",
-    "Cấp 7, gõ nhầm rồi sửa giữa đoạn",
+    "Level 1, phrases",
+    "Level 2, Vietnamese sentences",
+    "Level 3, combined Vietnamese sentences",
+    "Level 4, English sentences",
+    "Level 5, mixed sentences",
+    "Level 6, paragraphs in two languages",
+    "Level 7, typos fixed inside a paragraph",
 ];
-/// Phím để gõ một câu có đủ dấu. en: chữ không dấu nào cũng giữ nguyên
+/// Keys for a sentence with all marks. en: words without marks stay as they are
 fn keys_of(rules: &Rules, s: &str, how: How) -> String {
     s.split_inclusive(|c: char| !c.is_alphabetic())
         .map(|w| {
@@ -790,7 +810,7 @@ fn keys_of(rules: &Rules, s: &str, how: How) -> String {
         })
         .collect()
 }
-/// Hơn 50.000 ca từ dễ tới khó, ghép từ cap_do.txt và anh_viet.txt. Trả về (cấp, câu đúng, phím)
+/// More than 50,000 cases from easy to hard, built from cap_do.txt and anh_viet.txt. Returns (level, correct sentence, keys)
 fn levels() -> Vec<(usize, String, String)> {
     let rules = Rules::new();
     let mut r = Rnd(50000);
@@ -914,7 +934,7 @@ fn levels() -> Vec<(usize, String, String)> {
     for (_, _, w, k) in mixed() {
         add(4, w, k);
     }
-    // đoạn văn: hai tới bốn câu, cùng một người gõ, xen số, giờ, thư điện tử và địa chỉ web
+    // paragraph: two to four sentences by the same typist, with numbers, times, email and web addresses
     let raw = [
         "10:30",
         "25/12/2026",
@@ -942,7 +962,7 @@ fn levels() -> Vec<(usize, String, String)> {
                 };
                 let mut k = keys_of(&rules, &s, how);
                 if lv == 6 {
-                    // gõ dư vài chữ ở một chỗ bất kỳ rồi xoá, tiếp tục gõ
+                    // type a few extra letters somewhere, delete them, and go on typing
                     let spots: Vec<usize> = k
                         .char_indices()
                         .filter(|c| c.1 == ' ')
@@ -1033,7 +1053,7 @@ fn fifty_thousand_by_level() {
     let mut w: Vec<_> = wrong.into_iter().collect();
     w.sort_by_key(|x| std::cmp::Reverse(x.1));
     println!(
-        "theo cấp, hay sai nhất: {}",
+        "by level, most often wrong: {}",
         w.iter()
             .take(60)
             .map(|x| format!("{} ({})", x.0, x.1))
@@ -1042,25 +1062,25 @@ fn fifty_thousand_by_level() {
     );
     for (l, [a, b, c, d]) in LEVELS.iter().zip(sum) {
         println!(
-            "{l}: câu sai {a} trên {b}, từ sai {c} trên {d}, đúng {:.2}%",
+            "{l}: {a} of {b} sentences wrong, {c} of {d} words wrong, {:.2}% right",
             100.0 - 100.0 * c as f32 / d as f32
         );
     }
     let (c, d) = sum.iter().fold((0, 0), |a, s| (a.0 + s[2], a.1 + s[3]));
     println!(
-        "Theo cấp: {} ca, câu sai {}, từ đúng {:.3}%",
+        "By level: {} cases, {} sentences wrong, {:.3}% of words right",
         all.len(),
         bad.len(),
         100.0 - 100.0 * c as f64 / d as f64
     );
     assert!(
         all.len() > 50000 && c * 1000 < d,
-        "phải đúng từ 99,9% số từ trở lên"
+        "at least 99.9% of words must be right"
     );
 }
 
-/// Câu toàn tiếng Việt và câu toàn tiếng Anh từ thuan.txt, mỗi thứ tiếng 25.000 ca chia năm cấp.
-/// Trả về (tiếng Anh, cấp, câu đúng, phím)
+/// All-Vietnamese and all-English sentences from thuan.txt, 25,000 cases per language in five levels.
+/// Returns (English, level, correct sentence, keys)
 fn pure() -> Vec<(bool, usize, String, String)> {
     let rules = Rules::new();
     let mut r = Rnd(2027);
@@ -1107,8 +1127,8 @@ fn pure() -> Vec<(bool, usize, String, String)> {
             while n < 5000 {
                 let how = *r.pick(&hows);
                 let (mut want, mut keys) = (String::new(), String::new());
-                // cấp 5 là đoạn ba tới năm câu, có gõ dư vài chữ rồi xoá. Cấp dưới có câu viết
-                // thường, viết hoa chữ đầu và viết hoa hết
+                // level 5 is a paragraph of three to five sentences, with extra letters that are deleted. Lower levels have
+                // lowercase sentences, a leading capital, and all capitals
                 for _ in 0..if lv == 5 { r.next(3) + 3 } else { 1 } {
                     let from = if lv == 5 { r.next(3) + 2 } else { lv };
                     let s = fill(&mut r, en, from);
@@ -1209,7 +1229,7 @@ fn whole_vietnamese_and_whole_english() {
     let mut w: Vec<_> = wrong.into_iter().collect();
     w.sort_by_key(|x| std::cmp::Reverse(x.1));
     println!(
-        "thuần, hay sai nhất: {}",
+        "single language, most often wrong: {}",
         w.iter()
             .take(70)
             .map(|x| format!("{} ({})", x.0, x.1))
@@ -1218,8 +1238,8 @@ fn whole_vietnamese_and_whole_english() {
     );
     for ((en, l), [a, b, c, d]) in &sum {
         println!(
-            "Thuần {}, cấp {l}: câu sai {a} trên {b}, từ sai {c} trên {d}, đúng {:.3}%",
-            if *en { "Anh" } else { "Việt" },
+            "Only {}, level {l}: {a} of {b} sentences wrong, {c} of {d} words wrong, {:.3}% right",
+            if *en { "English" } else { "Vietnamese" },
             100.0 - 100.0 * *c as f64 / *d as f64
         );
     }
@@ -1229,16 +1249,16 @@ fn whole_vietnamese_and_whole_english() {
             .filter(|x| x.0 .0 == en)
             .fold((0, 0), |a, s| (a.0 + s.1[2], a.1 + s.1[3]));
         println!(
-            "Toàn tiếng {}: từ sai {c} trên {d}, đúng {:.3}%",
-            if en { "Anh" } else { "Việt" },
+            "All {}: {c} of {d} words wrong, {:.3}% right",
+            if en { "English" } else { "Vietnamese" },
             100.0 - 100.0 * c as f64 / d as f64
         );
-        assert!(c * 1000 < d, "phải đúng từ 99,9% số từ trở lên");
+        assert!(c * 1000 < d, "at least 99.9% of words must be right");
     }
 }
 
-/// Chọn hẳn Telex hoặc VNI: gõ đúng kiểu thì đủ dấu, dấu của kiểu kia và câu tiếng Anh thì giữ
-/// nguyên
+/// Telex or VNI chosen on its own: the right method gives all marks, marks of the other method and English stay
+/// as typed
 #[test]
 fn one_method_at_a_time() {
     let e = engine();
@@ -1268,7 +1288,7 @@ fn one_method_at_a_time() {
                     if g != w {
                         bad[i] += 1;
                         if bad[i] < 40 {
-                            log.push(format!("{i} {k} ra {g}, cần {w}").replace('\n', " "));
+                            log.push(format!("{i} {k} gives {g}, expected {w}").replace('\n', " "));
                         }
                     }
                 };
@@ -1295,14 +1315,14 @@ fn one_method_at_a_time() {
                         }
                     }
                 }
-                let counts = ["âm tiết", "dấu kiểu kia", "câu Việt", "câu Anh"]
+                let counts = ["syllables", "other method's marks", "Vietnamese", "English"]
                     .iter()
                     .zip(bad.iter().zip(&n))
-                    .map(|(name, (bad, n))| format!("{name} sai {bad} trên {n}"))
+                    .map(|(name, (bad, n))| format!("{name} {bad} of {n} wrong"))
                     .collect::<Vec<_>>();
                 println!("{m:?}: {}\n{}", counts.join(", "), log.join("\n"));
-                // Telex còn vài ca hai cách hiểu: queen, max, cow, car.
-                // VNI không trùng phím với tiếng Anh nên phải đúng hết
+                // Telex still has a few words with two readings: queen, max, cow, car.
+                // VNI shares no keys with English, so everything must be right
                 let most = if m == Method::Vni {
                     [0; 4]
                 } else {
@@ -1310,19 +1330,19 @@ fn one_method_at_a_time() {
                 };
                 assert!(
                     bad.iter().zip(most).all(|(b, m)| *b <= m),
-                    "kiểu {m:?} sai nhiều hơn trước: {bad:?}"
+                    "{m:?} has more failures than before: {bad:?}"
                 );
             });
         }
     });
 }
 
-/// phím cũng là một từ tiếng Anh thì đứng một mình có hai cách hiểu
+/// keys that are also an English word have two readings on their own
 fn e_has(d: &Data, k: &str) -> bool {
     d.en.contains(&k)
 }
 
-/// Gõ qua lớp bộ gõ hệ thống: chỉ có xoá lùi và chèn
+/// Types through the system input layer: only backspace and insert
 fn through_edits(e: &mut Engine, keys: &str) -> String {
     e.reset();
     let (mut t, mut app) = (Typer::tail(), Vec::<char>::new());
@@ -1334,7 +1354,7 @@ fn through_edits(e: &mut Engine, keys: &str) -> String {
         };
         match r {
             Some(r) => {
-                assert!(r.delete <= app.len(), "xoá quá đầu: {keys:?}");
+                assert!(r.delete <= app.len(), "deleted past the start: {keys:?}");
                 app.truncate(app.len() - r.delete);
                 app.extend(r.insert.chars());
             }
@@ -1391,13 +1411,13 @@ fn many_cases() {
         std::fs::write(f, log).unwrap();
     }
     for (g, (b, n)) in &sum {
-        println!("{g}: sai {b} trên {n}");
+        println!("{g}: {b} of {n} wrong");
     }
     let (v, vn) = sum.remove(VAGUE).unwrap();
-    println!("tổng: sai {} trên {}", bad.len() - v, all.len() - vn);
-    // chỉ được giảm. Các ca còn lại là chữ có hai cách hiểu, như ddeen (đên hay đến), dad, co2
-    let real = sum.get("Câu thật, đủ dấu").map_or(0, |x| x.0);
-    assert!(bad.len() - v - real <= 40, "nhiều ca sai hơn trước");
+    println!("total: {} of {} wrong", bad.len() - v, all.len() - vn);
+    // may only go down. The remaining cases have two readings, such as ddeen (đên or đến), dad, co2
+    let real = sum.get("Real sentences, all marks").map_or(0, |x| x.0);
+    assert!(bad.len() - v - real <= 40, "more failures than before");
 }
 
 #[test]
@@ -1438,7 +1458,7 @@ fn random_keys_never_break() {
                         .filter_map(|k| {
                             let a = typed(&mut e, k);
                             let b = through_edits(&mut e, k);
-                            (a != b).then(|| format!("{k:?} ô nhập {a:?} hệ thống {b:?}"))
+                            (a != b).then(|| format!("{k:?} input box {a:?} system {b:?}"))
                         })
                         .collect::<Vec<_>>()
                 })
@@ -1446,7 +1466,7 @@ fn random_keys_never_break() {
             .collect();
         hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
-    println!("ngẫu nhiên: lệch {} trên {}", bad.len(), lines.len());
+    println!("random: {} of {} differ", bad.len(), lines.len());
     for b in bad.iter().take(12) {
         println!("  {b}");
     }

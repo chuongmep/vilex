@@ -1,11 +1,11 @@
-//! Kiểm tra lớp gõ bằng đúng mô hình đi kèm. Trong chuỗi phím, < là xoá lùi và ^ là chạm Shift.
+//! Tests the typing layer with the bundled model. In key sequences, < is backspace and ^ is a tap on Shift.
 use vilex_core::{
     engine::{Engine, Method},
     model::Model,
     typer::*,
 };
 
-/// Bật tự thêm dấu, để thử được cả phần đoán. Mặc định của bộ gõ là tắt, xem plain()
+/// Turns on adding missing marks, to test guessing too. The input method has it off by default, see plain()
 fn engine() -> Engine {
     let mut e = plain();
     e.guess = true;
@@ -53,7 +53,7 @@ fn everyday_typing() {
     }
 }
 
-/// Dấu nháy đơn ở hai đầu từ là dấu câu, giữa hai chữ cái thì thuộc về từ
+/// Single quotes at the ends of a word are punctuation, between two letters they belong to the word
 #[test]
 fn single_quotes() {
     for guess in [false, true] {
@@ -75,17 +75,17 @@ fn single_quotes() {
             ("'don't' ", "'don't' "),
             ("the boss' car is ", "the boss' car is "),
             ("' '' '5' ", "' '' '5' "),
-            // từ bên cạnh vẫn giúp chọn chữ
+            // neighbouring words still help to choose
             ("quets 'max' ", "quét 'mã' "),
             ("this 'ddieemr' ", "thí 'điểm' "),
-            // xoá lùi rồi gõ tiếp
+            // backspace, then keep typing
             ("'vieetj'< ", "'việt "),
             ("'vieetj'<' ", "'việt' "),
             ("'vieetj' <' ", "'việt'' "),
             ("'vieetj'<<c' ", "'việc' "),
             ("don'<t ", "dont "),
             ("don't<<'t ", "don't "),
-            // đổi từ
+            // change a word
             ("'vieetj'^ ", "'vieetj' "),
             ("'vieetj' ^", "'vieetj' "),
             ("'ma4' ", "'mã' "),
@@ -93,12 +93,12 @@ fn single_quotes() {
             let mut e = plain();
             e.guess = guess;
             let got = simulate(&mut e, Kind::Vilex, keys);
-            assert_eq!(got, want, "gõ {keys:?}, đoán dấu {guess}");
+            assert_eq!(got, want, "keys {keys:?}, guessing {guess}");
         }
     }
 }
 
-/// Mặc định: chỉ ra những dấu đã gõ, không đoán thêm
+/// Default: only the typed marks appear, nothing is guessed
 #[test]
 fn only_typed_marks_by_default() {
     let mut e = plain();
@@ -117,13 +117,13 @@ fn only_typed_marks_by_default() {
         ("CO2 ", "CO2 "),
         ("ddaay laf max giamr gias ", "đây là mã giảm giá "),
     ] {
-        assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "gõ {keys:?}");
+        assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "keys {keys:?}");
         e.reset();
     }
 }
 
-/// Kiểu Mix: đang gõ dấu bằng chữ thì a4, co2, top1 là số thật. Gõ dấu bằng số, hoặc chưa biết gõ
-/// kiểu nào, thì số vẫn là dấu
+/// Mix: when marks are typed as letters, a4, co2, top1 are real digits. When marks are typed as digits, or the
+/// style is not known yet, digits are still marks
 #[test]
 fn real_numbers_after_letters() {
     for (keys, want) in [
@@ -139,12 +139,12 @@ fn real_numbers_after_letters() {
         ("khoois a1, a2 ", "khối a1, a2 "),
         ("ddangs top1 ", "đáng top1 "),
         ("ddwngs top1 theem laanf nuwax ", "đứng top1 thêm lần nữa "),
-        // gõ mũ bằng chữ, gõ thanh bằng số
+        // vowel marks as letters, tones as digits
         ("tooi ddi hoc5 ", "tôi đi học "),
         ("tooi yeeu me5 ", "tôi yêu mẹ "),
         ("tooi vi21 ", "tôi ví "),
         ("kyx o73 hamaf ", "kỹ ở hầm "),
-        // gõ dấu bằng số
+        // marks as digits
         ("d9e61n a2 ", "đến à "),
         ("the61 a2 box a2 ", "thế à box à "),
         ("con co2 ", "con cò "),
@@ -157,17 +157,17 @@ fn real_numbers_after_letters() {
         assert_eq!(
             simulate(&mut plain(), Kind::Vilex, keys),
             want,
-            "gõ {keys:?}"
+            "keys {keys:?}"
         );
     }
-    // người dùng đã tự đổi thì theo ý họ
+    // words the user changed follow the user's choice
     let mut e = plain();
     e.fix("a2", "à");
     let before = ["trinhf", "a2"];
     assert_eq!(e.decode(&before, &[], Default::default())[1].text, "à");
 }
 
-/// Người dùng chọn hẳn một kiểu gõ
+/// The user picks a single method
 #[test]
 fn one_method_only() {
     use Method::*;
@@ -204,11 +204,11 @@ fn one_method_only() {
             "tooi vie6t5 box test cos ",
             "tooi vie6t5 box test cos ",
         ),
-        // lùi vào sửa một từ đã có dấu thì phím thô phải theo đúng kiểu đang dùng
+        // going back into a word with marks, the raw keys must follow the method in use
         (Vni, "vie6t5 <<c ", "việc "),
         (Vni, "ma4 <i ", "mãi "),
         (Telex, "vieetj <<c ", "việc "),
-        // phím đổi từ vẫn chạy
+        // the switch key still works
         (Vni, "to6i^ ", "to6i "),
         (English, "box^ ", "box "),
     ] {
@@ -222,7 +222,7 @@ fn one_method_only() {
     }
 }
 
-/// Câu toàn tiếng Anh phải giữ nguyên, kể cả khi bật đoán dấu và vừa gõ tiếng Việt không dấu xong
+/// All-English sentences must stay as typed, even with guessing on and right after Vietnamese without marks
 #[test]
 fn whole_english_is_left_alone() {
     const TEXT: [&str; 12] = [
@@ -245,14 +245,14 @@ fn whole_english_is_left_alone() {
             e.guess = guess;
             for t in TEXT {
                 let got = simulate(&mut e, Kind::Vilex, &format!("{before}{t}"));
-                assert!(got.ends_with(t), "đoán {guess}, {t:?} ra {got:?}");
+                assert!(got.ends_with(t), "guessing {guess}, {t:?} gives {got:?}");
                 e.reset();
             }
         }
     }
 }
 
-/// Giữa câu tiếng Anh, chữ đang gõ dở không nhảy thành chữ Việt
+/// Inside an English sentence, the unfinished word does not jump to Vietnamese
 #[test]
 fn english_does_not_flicker() {
     let mut e = plain();
@@ -273,8 +273,8 @@ fn english_does_not_flicker() {
     }
 }
 
-/// Đã gõ thanh và ra một từ có nghĩa thì giữ đúng như phím. Chỉ thêm dấu mũ khi từ phía trước cho
-/// biết rõ
+/// A typed tone that already gives a meaningful word stays exactly as typed. Vowel marks are only added when the previous word
+/// makes it clear
 #[test]
 fn typed_tone_is_kept_as_typed() {
     let mut e = engine();
@@ -310,7 +310,7 @@ fn old_telex_and_vni() {
     }
 }
 
-/// Con trỏ quay lại giữa văn bản
+/// The cursor goes back into the text
 #[test]
 fn cursor_inside_text() {
     let mut e = engine();
@@ -327,8 +327,8 @@ fn cursor_inside_text() {
     assert_eq!((text(&t).as_str(), t.pos), ("được roi", 2));
 }
 
-/// Bộ gõ hệ thống: ghép các lần xoá và chèn phải ra đúng chữ, và phần đã giao cho ứng dụng không bị
-/// sửa
+/// System input method: the deletes and inserts must add up to the right text, and the part handed to the app must not be
+/// changed
 #[test]
 fn edits_rebuild_the_same_text() {
     let mut e = engine();
@@ -363,7 +363,11 @@ fn edits_rebuild_the_same_text() {
                 None => {}
             }
         }
-        assert_eq!(app.iter().collect::<String>(), want, "xoá rồi chèn: {keys}");
+        assert_eq!(
+            app.iter().collect::<String>(),
+            want,
+            "delete then insert: {keys}"
+        );
         e.reset();
         let (mut t, mut sent, mut pre) = (Typer::tail(), String::new(), String::new());
         for c in keys.chars() {
@@ -384,7 +388,7 @@ fn edits_rebuild_the_same_text() {
             sent += &ready;
             pre = rest;
         }
-        assert_eq!(sent + &pre, want, "chữ tạm: {keys}");
+        assert_eq!(sent + &pre, want, "temporary text: {keys}");
     }
 }
 
@@ -414,8 +418,8 @@ fn unknown_text_is_left_alone() {
     assert_eq!(t.edit_switch(&mut e), None);
 }
 
-/// Các ca cố ý làm khó. Năm ca còn sai được ghi tên ở đây, không che. Sửa được ca nào thì bỏ khỏi
-/// danh sách.
+/// Cases made hard on purpose. The five that still fail are named here, not hidden. When one is fixed, remove it from
+/// the list.
 #[test]
 fn hard_cases() {
     const KNOWN: [&str; 5] = [
@@ -441,7 +445,7 @@ fn hard_cases() {
             if got.trim() == want {
                 b += 1
             } else {
-                println!("{group}: {keys} ra {} (muốn {want})", got.trim());
+                println!("{group}: {keys} gives {} (expected {want})", got.trim());
                 wrong.push(keys);
             }
         }
@@ -449,12 +453,12 @@ fn hard_cases() {
         ok += b;
         all += a;
     }
-    println!("tổng {ok}/{all}");
+    println!("total {ok}/{all}");
     assert_eq!(wrong, KNOWN);
 }
 const CASES: [(&str, &str); 6] = [
     (
-        "Tên riêng, địa danh",
+        "Names and places",
         r#"DDawks Lawks|Đắk Lắk
 Krông Buks|Krông Búk
 Bawcs Kanj|Bắc Kạn
@@ -469,7 +473,7 @@ Taylor Swift|Taylor Swift
 anh Tuaans|anh Tuấn"#,
     ),
     (
-        "Mã, đường dẫn, số",
+        "Code, paths, numbers",
         r#"useEffect|useEffect
 git push origin main|git push origin main
 npm run dev|npm run dev
@@ -490,7 +494,7 @@ return res.json(err)|return res.json(err)
 class Foo extends Bar|class Foo extends Bar"#,
     ),
     (
-        "Anh trùng âm tiết Việt",
+        "English that matches Vietnamese",
         r#"mix ddoof|mix đồ
 box nayf|box này
 sex vaf cos|sẽ và có
@@ -509,7 +513,7 @@ her booster|her booster
 as you wish|as you wish"#,
     ),
     (
-        "Tiếng lóng, viết tắt",
+        "Slang, abbreviations",
         r#"ko dc|ko dc
 vkl|vkl
 zaayj har|zậy hả
@@ -522,7 +526,7 @@ hihi haha|hihi haha
 okie nha|okie nha"#,
     ),
     (
-        "Vần hiếm",
+        "Rare rhymes",
         r#"loongf ngwcj|lồng ngực
 xooong nooif|xoong nồi
 huow tay|huơ tay
@@ -537,7 +541,7 @@ quoocs|quốc
 gioongs|giống"#,
     ),
     (
-        "Gõ chồng phím, bỏ dấu muộn",
+        "Overlapping keys, late marks",
         r#"vieejt|việt
 vietje|việt
 vietej|việt
@@ -554,7 +558,7 @@ tuyeen|tuyên"#,
     ),
 ];
 
-/// Lỗi tìm ra nhờ tests/many.rs
+/// Bugs found with tests/many.rs
 #[test]
 fn found_by_many_cases() {
     let mut e = engine();
@@ -587,11 +591,11 @@ fn found_by_many_cases() {
         ("U23 ", "U23 "),
         ("NASA ", "NASA "),
     ] {
-        assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "gõ {keys:?}");
+        assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "keys {keys:?}");
     }
 }
 
-/// Sau dấu chấm vẫn có thể là chữ Việt: tên sau chữ viết tắt, mục đánh số, câu quên dấu cách
+/// After a period there can still be Vietnamese: names after abbreviations, numbered items, sentences missing a space
 #[test]
 fn vietnamese_after_a_dot() {
     for guess in [false, true] {
@@ -611,7 +615,7 @@ fn vietnamese_after_a_dot() {
             ("ddi hocj.rooif veef ", "đi học.rồi về "),
             ("TP.Ho62 ", "TP.Hồ "),
             ("TS.Nguye64n ", "TS.Nguyễn "),
-            // xoá lùi, đổi từ rồi gõ tiếp
+            // backspace, change a word, then keep typing
             ("TP.Hoof<oof ", "TP.Hồ "),
             ("TP.Hoof <n ", "TP.Hồn "),
             ("TP.Hoofn< ", "TP.Hồ "),
@@ -622,12 +626,12 @@ fn vietnamese_after_a_dot() {
             let mut e = plain();
             e.guess = guess;
             let got = simulate(&mut e, Kind::Vilex, keys);
-            assert_eq!(got, want, "gõ {keys:?}, đoán dấu {guess}");
+            assert_eq!(got, want, "keys {keys:?}, guessing {guess}");
         }
     }
 }
 
-/// Địa chỉ, tên tệp và mã thì vẫn để nguyên phím, kể cả khi trùng phím với một chữ Việt
+/// Addresses, file names and code keep their raw keys, even when they match a Vietnamese word
 #[test]
 fn code_after_a_dot() {
     for guess in [false, true] {
@@ -644,12 +648,12 @@ fn code_after_a_dot() {
             let mut e = plain();
             e.guess = guess;
             let got = simulate(&mut e, Kind::Vilex, keys);
-            assert_eq!(got, keys, "đoán dấu {guess}");
+            assert_eq!(got, keys, "guessing {guess}");
         }
     }
 }
 
-/// max và mã gõ cùng một dãy phím trong Telex, chỉ từ bên cạnh mới phân biệt được
+/// max and mã share the same Telex keys, only the neighbouring words can tell them apart
 #[test]
 fn max_or_ma() {
     let mut e = engine();
@@ -670,13 +674,13 @@ fn max_or_ma() {
         ("ma4 ", "mã "),
         ("tooi xem hamf(x) ", "tôi xem hàm(x) "),
     ] {
-        assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "gõ {keys:?}");
+        assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "keys {keys:?}");
     }
 }
 
-/// Từ Anh trùng phím với một chữ Việt chỉ đi với vài từ quen (docs và dóc, best và bét): đứng cạnh
-/// từ lạ thì giữ từ Anh, đứng cạnh từ quen thì phải ra chữ Việt. Từ đầu câu được sửa lại khi gõ
-/// xong từ sau
+/// English words that share keys with a Vietnamese word used only with a few familiar words (docs and dóc, best and bét): next to an
+/// unfamiliar word keep the English, next to a familiar one it must be Vietnamese. The first word is revised after
+/// the next word is typed
 #[test]
 fn english_words_inside_vietnamese() {
     const ENGLISH: [&str; 13] = [
@@ -688,7 +692,7 @@ fn english_words_inside_vietnamese() {
     let mut check = |keys: &str, want: &str| {
         let got = simulate(&mut e, Kind::Vilex, keys);
         if got != want {
-            wrong.push(format!("gõ {keys:?} ra {got:?}, cần {want:?}"));
+            wrong.push(format!("{keys:?} gives {got:?}, expected {want:?}"));
         }
     };
     for w in ENGLISH {
@@ -699,7 +703,7 @@ fn english_words_inside_vietnamese() {
             ("em chuwa hieeru {} ", "em chưa hiểu {} "),
             ("{} nayf hay ddaays ", "{} này hay đấy "),
         ] {
-            // ải này, lơ này đầu câu vẫn có thể là chữ Việt
+            // ải này, lơ này at the start can still be Vietnamese
             if keys.starts_with('{') && matches!(w, "air" | "low" | "last") {
                 continue;
             }
@@ -731,7 +735,7 @@ fn english_words_inside_vietnamese() {
         ("cuwar air ", "cửa ải "),
         ("xe row mooocs ", "xe rơ moóc "),
         ("sum see ", "sum sê "),
-        // chữ Việt đứng một mình được thì không đổi: gõ như cũ
+        // Vietnamese words that can stand alone do not change: type as before
         ("ddoor cats ", "đổ cát "),
         ("mootj too phowr ", "một tô phở "),
         ("car nhaf ", "cả nhà "),
@@ -745,7 +749,7 @@ fn english_words_inside_vietnamese() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// p đứng một mình gần như không mở đầu âm tiết Việt nào: gõ sót h thì vẫn ra ph. Chữ Anh, từ mượn và mã giữ nguyên
+/// p alone starts almost no Vietnamese syllable: with a missing h it still gives ph. English, loanwords and codes stay as typed
 #[test]
 fn missing_h_after_p() {
     for guess in [false, true] {
@@ -774,13 +778,13 @@ fn missing_h_after_p() {
             assert_eq!(
                 simulate(&mut e, Kind::Vilex, keys),
                 want,
-                "gõ {keys:?}, đoán dấu {guess}"
+                "keys {keys:?}, guessing {guess}"
             );
         }
     }
 }
 
-/// this vừa là chữ Anh vừa là cách gõ Telex của thí: nhìn chữ ngay sau mới biết
+/// this is both English and the Telex keys of thí: only the next word can tell
 #[test]
 fn this_or_thi() {
     for guess in [false, true] {
@@ -803,7 +807,7 @@ fn this_or_thi() {
             assert_eq!(
                 simulate(&mut e, Kind::Vilex, keys),
                 want,
-                "gõ {keys:?}, đoán dấu {guess}"
+                "keys {keys:?}, guessing {guess}"
             );
         }
     }

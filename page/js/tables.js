@@ -1,4 +1,4 @@
-// Vẽ các ví dụ, biểu đồ và bảng của trang từ content.js.
+// Draws the examples, charts and tables of the page from content.js.
 import { ACCURACY, CHARTS, COMPARISON, EXAMPLES, ISSUES, OPTIONS, Status } from './content.js';
 import { byId, create } from './dom.js';
 import { translatePage } from './i18n.js';
@@ -9,7 +9,7 @@ const STATUS_CLASS = {
   [Status.OPEN]: 'state open',
 };
 
-// onPick(phím, có bật đoán dấu không) được gọi khi người dùng bấm một ví dụ
+// onPick(keys, whether guessing is on) is called when the user clicks an example
 export function renderExamples(onPick) {
   const createExample = (keys, result, guessMarks) => {
     const button = create(
@@ -60,7 +60,7 @@ function renderCharts() {
   byId('charts').append(...charts);
 }
 
-// Màn hình hẹp không hiện hàng tiêu đề, nên mỗi ô mang theo tên cột của nó
+// Narrow screens hide the header row, so each cell carries the name of its column
 function createTable(id) {
   const table = byId(id);
   const labels = [...table.tHead.rows[0].cells].map(cell => cell.textContent);

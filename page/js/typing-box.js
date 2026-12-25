@@ -1,15 +1,15 @@
-// Khung gõ thử ở đầu trang: gõ, đổi từ, hoàn tác, nhớ từ đã đổi và gõ mẫu.
+// The typing box at the top of the page: typing, changing words, undo, remembering changed words and playing examples.
 import { Typer } from './core.js';
 import { byId, create, readStorage, showMessage, writeStorage } from './dom.js';
 import { t } from './i18n.js';
 import { captureKeys, Key, MAX_LENGTH, showTooLong } from './key-capture.js';
 
-// tên khoá cũ được giữ để không mất các từ người dùng đã đổi
+// the old key name is kept so that the user's changed words are not lost
 const LEARNED_KEY = 'go-thuan-nho-1';
 const MAX_LEARNED = 300;
 const MAX_CHOICES = 4;
 const DEMO_KEY_MS = 95;
-// trong câu mẫu, dấu này là một lần chạm Shift
+// in an example, this character is one tap on Shift
 const DEMO_SWITCH = '^';
 
 export const input = byId('typing-box');
@@ -21,22 +21,22 @@ const classicResult = byId('classic-result');
 let core = null;
 let typer = null;
 let japanese = null;
-// các phím đã gõ, để cho thấy Telex cũ ra gì. Chỉ giữ khi người dùng gõ nối ở cuối
+// the keys typed, to show what classic Telex would give. Only kept while the user types at the end
 let rawKeys = '';
-// các lần người dùng đổi từ, mỗi lần là [phím, chữ], để lần sau mở trang vẫn nhớ
+// the words the user changed, each one is [keys, text], so the next visit remembers them
 const learned = [];
-// chữ còn lại sau mỗi lần gõ đè lên đoạn chọn. Lõi giữ cả bước này, nên lúc hoàn tác phải bỏ qua nó
+// the text left after typing over a selection. The core keeps this step too, so undo must skip it
 const typedOver = [];
-// đợt xoá lùi gần nhất: chữ và con trỏ trước khi xoá, chữ còn lại, và đã xoá hết từ nào chưa
+// the latest run of backspaces: text and cursor before it, the text left, and whether a whole word is gone yet
 let erased = null;
-// câu mẫu có chỗ gõ thiếu dấu, đừng để máy tưởng đó là thói quen của người dùng
+// examples have places with missing marks, do not let the machine take that as the user's habit
 let afterDemo = false;
 let demoTimer = 0;
 let placeholder = 'Đang nạp bộ gõ';
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-// ---- vẽ
+// ---- drawing
 
 export function render() {
   if (!typer) return;
@@ -45,7 +45,7 @@ export function render() {
   renderHints();
 }
 
-// phần quanh ô nhập: gạch chân, gợi ý đổi từ, chữ theo Telex cũ
+// around the input box: underline, suggestions, the classic Telex text
 function renderHints() {
   renderMarks();
   renderChoices();
@@ -55,7 +55,7 @@ function renderHints() {
     .join('');
 }
 
-// lớp chữ trong suốt nằm dưới ô nhập, chỉ để gạch chân từ đang gõ và từ vừa gõ
+// a layer of transparent text under the input box, only to underline the current word and the last one
 function renderMarks() {
   const { text, last, cur } = typer;
   const isShown = word => word?.out && text.slice(word.a, word.a + word.out.length) === word.out;
@@ -99,7 +99,7 @@ function renderChoices() {
 
 function createChoiceButton({ text, index }) {
   const button = create('button', { textContent: text });
-  button.onmousedown = event => event.preventDefault(); // không lấy mất con trỏ của ô nhập
+  button.onmousedown = event => event.preventDefault(); // does not take the cursor away from the input box
   button.onclick = () => {
     stopDemo();
     switchWord({ index });
@@ -119,16 +119,16 @@ export function setPlaceholder(text) {
   input.placeholder = t(text);
 }
 
-// gọi sau khi đổi thứ tiếng của trang
+// called after the page changes language
 export function refreshLanguage() {
   input.setAttribute('aria-label', t('Khung gõ thử'));
   setPlaceholder(placeholder);
   render();
 }
 
-// ---- phím
+// ---- keys
 
-// Đưa lõi về đúng chữ và con trỏ đang có trong ô. Trả về true nếu có đoạn đang chọn, và đoạn đó bị xoá.
+// Brings the core to the text and cursor in the box. Returns true if there was a selection, which is deleted.
 function syncFromInput() {
   const { value, selectionStart: start, selectionEnd: end } = input;
   if (start !== end) {
@@ -141,17 +141,17 @@ function syncFromInput() {
   return false;
 }
 
-// chữ của một từ, khớp với is_word ở core/src/typer/word.rs
+// the letters of a word, matching is_word in core/src/typer/word.rs
 const ONE_WORD = /^[\p{Alphabetic}\u0300-\u036f0-9']+$/u;
 
-// Đưa con trỏ của lõi tới từ đang chọn để đổi, không xoá gì. Trả về false nếu đoạn chọn không nằm gọn trong một từ
+// Moves the core's cursor to the word selected for changing, deletes nothing. Returns false if the selection is not inside one word
 function moveToSelectedWord() {
   const { value, selectionStart: start, selectionEnd } = input;
-  // bấm đúp trên Windows chọn luôn dấu cách sau từ
+  // a double click on Windows also selects the space after the word
   const selected = value.slice(start, selectionEnd).trimEnd();
   if (!ONE_WORD.test(selected)) return false;
   const end = start + selected.length;
-  // từ đang gõ hay vừa gõ thì lõi còn nhớ phím thô, đừng dời con trỏ kẻo mất
+  // the core still remembers the raw keys of the current or last word, do not move the cursor or they are lost
   const word = value === typer.text && typer.choices()?.word;
   const isTarget = word && word.a <= start && end <= word.a + word.out.length;
   if (!isTarget) typer.setText(value, end);
@@ -184,7 +184,7 @@ function applyKey(key) {
   render();
 }
 
-// Một phím của người dùng, từ bàn phím máy hay bàn phím trên trang
+// One key from the user, from the computer's keyboard or the on-screen one
 export function pressKey(key) {
   stopDemo();
   if (!typer) return;
@@ -199,7 +199,7 @@ export function pressKey(key) {
   applyKey(key);
 }
 
-// index là cách hiểu người dùng chọn, bỏ trống thì sang cách kế tiếp
+// index is the reading the user picked, leave it out for the next one
 function switchWord({ index, remember = true } = {}) {
   const word = typer.switchWord(index);
   if (!word) {
@@ -211,13 +211,13 @@ function switchWord({ index, remember = true } = {}) {
   showMessage(t('Đã đổi thành {0}. Chạm nữa để xem cách khác.', word.out));
 }
 
-// Lõi không nhớ gì khi setText, nên gọi hàm này trước khi thay chữ
+// The core remembers nothing on setText, so call this before replacing the text
 function saveUndo() {
   typer.saveUndo();
   erased = null;
 }
 
-// Lõi không giữ chữ khi xoá lùi hết một từ, nên nhớ lại ở đây chữ trước khi bắt đầu xoá
+// The core does not keep the text when a whole word is deleted, so remember here the text before deleting began
 function backspace() {
   const { text, pos, cur } = typer;
   const start = erased?.after === text ? erased : { text, pos, wordGone: false };
@@ -242,7 +242,7 @@ function undoOnce() {
 function undo() {
   const { text } = typer;
   undoOnce();
-  // chữ vừa lấy ra có thể giống hệt chữ đang có
+  // the text just taken back may be identical to the current one
   if (typer.text === text) undoOnce();
   rawKeys = '';
   render();
@@ -255,7 +255,7 @@ function clear() {
   render();
 }
 
-// ---- nhớ từ đã đổi
+// ---- remembering changed words
 
 function rememberWord(keys, word) {
   const old = learned.findIndex(([learnedKeys]) => learnedKeys === keys);
@@ -269,19 +269,19 @@ function restoreLearned() {
   try {
     learned.push(...JSON.parse(readStorage(LEARNED_KEY) || '[]'));
   } catch {
-    // dữ liệu cũ hỏng thì bắt đầu lại từ đầu
+    // if the old data is broken, start over
   }
 }
 
 const teachLearned = () => learned.forEach(([keys, word]) => core.learn(keys, word));
 
-// lõi học cả câu mẫu, nên quên hết rồi dạy lại các từ của người dùng
+// the core also learns from examples, so forget everything and teach the user's words again
 export function forgetDemo() {
   core.reset();
   teachLearned();
 }
 
-// ---- gõ mẫu
+// ---- playing examples
 
 export function stopDemo() {
   clearInterval(demoTimer);
@@ -310,7 +310,7 @@ export function playDemo(keys) {
   else demoTimer = setInterval(pressNext, DEMO_KEY_MS);
 }
 
-// ---- tuỳ chọn
+// ---- options
 
 export function applyOptions(options) {
   if (!typer) return;
@@ -319,15 +319,15 @@ export function applyOptions(options) {
   renderHints();
 }
 
-// convert là hàm đổi romaji, hoặc null để tắt tiếng Nhật
+// convert is the function that converts romaji, or null to turn Japanese off
 export function setJapanese(convert) {
   japanese = convert;
   if (typer) typer.japanese = convert;
 }
 
-// ---- bắt đầu
+// ---- start
 
-// Gọi khi lõi đã nạp xong
+// Called when the core has loaded
 export function start(loadedCore, options) {
   core = loadedCore;
   restoreLearned();
@@ -345,7 +345,7 @@ export function showText(text) {
   render();
 }
 
-// câu chào có sẵn trong khung, gõ xong ngay chứ không gõ từng phím như playDemo
+// the greeting already in the box, typed all at once instead of key by key like playDemo
 export function showWelcome(keys) {
   for (const char of keys) {
     typer.pressKey(char);
@@ -357,7 +357,7 @@ export function showWelcome(keys) {
 
 captureKeys(input, pressKey, () => typer !== null);
 
-// chữ vào ô mà không qua phím: dán, kéo thả, tự sửa lỗi của trình duyệt
+// text that enters the box without keys: paste, drag and drop, the browser's autocorrect
 input.addEventListener('input', () => {
   if (input.value.length > MAX_LENGTH) {
     input.value = input.value.slice(0, MAX_LENGTH);

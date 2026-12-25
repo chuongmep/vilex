@@ -1,21 +1,21 @@
-tep | kieu | dung % | Anh bi doi % | phim/am tiet
+file | method | right % | English changed % | keys/syllable
 tat_vi.test | telex | 98.73 | 56.76 | 4.443
-tat_vi.test | telex+luat | 99.56 | 19.16 | 4.443
+tat_vi.test | telex+check | 99.56 | 19.16 | 4.443
 tat_vi.test | vni | 99.99 | 0.00 | 4.443
-tat_vi.test | vni+luat | 99.99 | 0.00 | 4.443
+tat_vi.test | vni+check | 99.99 | 0.00 | 4.443
 tat_en.test | telex | 54.94 | 59.65 | 2.191
-tat_en.test | telex+luat | 86.56 | 18.06 | 2.191
+tat_en.test | telex+check | 86.56 | 18.06 | 2.191
 tat_en.test | vni | 100.00 | 0.00 | 2.191
-tat_en.test | vni+luat | 100.00 | 0.00 | 2.191
+tat_en.test | vni+check | 100.00 | 0.00 | 2.191
 tat_mix.test | telex | 81.89 | 58.90 | 4.198
-tat_mix.test | telex+luat | 95.11 | 16.09 | 4.198
+tat_mix.test | telex+check | 95.11 | 16.09 | 4.198
 tat_mix.test | vni | 100.00 | 0.00 | 4.198
-tat_mix.test | vni+luat | 100.00 | 0.00 | 4.198
+tat_mix.test | vni+check | 100.00 | 0.00 | 4.198
 chat.test | telex | 99.27 | 17.79 | 4.459
-chat.test | telex+luat | 99.82 | 4.26 | 4.459
+chat.test | telex+check | 99.82 | 4.26 | 4.459
 chat.test | vni | 99.98 | 0.39 | 4.459
-chat.test | vni+luat | 99.99 | 0.00 | 4.459
+chat.test | vni+check | 99.99 | 0.00 | 4.459
 wiki.test | telex | 91.55 | 64.88 | 4.646
-wiki.test | telex+luat | 98.92 | 8.21 | 4.646
+wiki.test | telex+check | 98.92 | 8.21 | 4.646
 wiki.test | vni | 100.00 | 0.00 | 4.646
-wiki.test | vni+luat | 100.00 | 0.00 | 4.646
+wiki.test | vni+check | 100.00 | 0.00 | 4.646

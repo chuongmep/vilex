@@ -1,10 +1,10 @@
-// Cầu nối từ trang tới lõi Rust. Toàn bộ logic gõ nằm ở core/src/typer, tệp này chỉ chuyển chữ qua lại.
+// The bridge from the page to the Rust core. All typing logic is in core/src/typer, this file only passes text back and forth.
 
-// Lệnh của gt_type, khớp với core/src/api.rs
+// Commands of gt_type, matching core/src/api.rs
 const Op = { KEY: 0, BACKSPACE: 1, UNDO: 2, SAVE_UNDO: 3, DISMISS: 4, END_WORD: 5 };
 const KINDS = ['vilex', 'telex', 'vni'];
 
-// Bọc các hàm wasm (nhận con trỏ và độ dài) thành hàm nhận chuỗi
+// Wraps the wasm functions (which take a pointer and a length) as functions that take strings
 export function createCore(exports) {
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
@@ -37,34 +37,34 @@ export function createCore(exports) {
       exports.gt_free(pointer, model.length);
       return ok;
     },
-    // nhớ một từ người dùng đã đổi
+    // remembers a word the user changed
     learn: (keys, word) => void call(exports.gt_fix, `${keys}\t${word}`),
-    // quên mọi từ đã nhớ
+    // forgets every remembered word
     reset: () => exports.gt_reset(),
     setOptions({ modernTone = false, guessMarks = false, method = 0 } = {}) {
       exports.gt_opts((modernTone ? 1 : 0) | (guessMarks ? 2 : 0) | (method << 2));
     },
-    // chữ về phím Telex: việt thành vieetj
+    // text back to Telex keys: việt becomes vieetj
     toKeys: text => call(exports.gt_keys, text),
-    // một từ gõ theo luật Telex cũ. flags 2 là có kiểm tra âm tiết
+    // one word typed with the classic Telex rules. flags 2 means with syllable check
     classic: (keys, flags = 0) => call(exports.gt_classic, keys, flags),
   };
 }
 
-// Một ô đang gõ. Sau mỗi lệnh, lõi trả về trạng thái mới và được chép thẳng vào đây:
-//   text, pos   chữ trong ô và vị trí con trỏ, đếm theo UTF-16
-//   cur, last   từ đang gõ và từ vừa gõ, hoặc null. Mỗi từ gồm:
-//               a vị trí đầu, out chữ hiện ra, se chữ sẽ ra khi hết từ
-//               raw và r là phím trước và sau con trỏ
-//               noi: chỉ cách từ kế tiếp đúng một dấu cách, nên máy còn sửa lùi được
-// kind: 'vilex' là kiểu mới, 'telex' và 'vni' là luật cũ, dùng để so.
+// A box being typed in. After each command the core returns the new state, copied straight into here:
+//   text, pos   text of the box and the cursor position, counted in UTF-16
+//   cur, last   the word being typed and the word just typed, or null. Each word has:
+//               a start position, out text shown, se text once the word ends
+//               raw and r are the keys before and after the cursor
+//               noi: exactly one space from the next word, so it can still be revised
+// kind: 'vilex' is the new method, 'telex' and 'vni' are the classic rules, for comparison.
 export class Typer {
   text = '';
   pos = 0;
   cur = null;
   last = null;
   counts = { keys: 0, backspaces: 0, switches: 0 };
-  // hàm đổi romaji ra các cách viết tiếng Nhật, đặt vào khi người dùng bật tiếng Nhật
+  // function that turns romaji into Japanese spellings, set when the user turns on Japanese
   japanese = null;
 
   constructor(core, kind = 'vilex') {
@@ -77,7 +77,7 @@ export class Typer {
     Object.assign(this, JSON.parse(this.core.read(length)));
   }
 
-  // từ điển Nhật nằm ở một wasm khác, nên hỏi trước rồi đưa kết quả cho lõi
+  // the Japanese dictionary is in another wasm, so ask it first and pass the result to the core
   #askJapanese() {
     if (!this.japanese) return;
     const { exports, read, call } = this.core;
@@ -108,12 +108,12 @@ export class Typer {
     this.#run(Op.UNDO);
   }
 
-  // giữ chữ hiện tại để lần undo sau quay về được
+  // keeps the current text so that the next undo can return to it
   saveUndo() {
     this.#run(Op.SAVE_UNDO);
   }
 
-  // quên từ đang gõ, gọi khi đổi tuỳ chọn
+  // forgets the word being typed, called when options change
   dismiss() {
     this.#run(Op.DISMISS);
   }
@@ -123,7 +123,7 @@ export class Typer {
     this.#run(Op.END_WORD, separator.codePointAt(0));
   }
 
-  // từ có thể đổi và các cách hiểu của nó, hoặc null
+  // the word that can be changed and its readings, or null
   choices() {
     this.#askJapanese();
     const json = this.core.read(this.core.exports.gt_choices(this.id));
@@ -132,7 +132,7 @@ export class Typer {
     return { word, words, typing: source === 0 };
   }
 
-  // đổi cả từ sang cách hiểu kế tiếp, hoặc cách thứ index. Trả về từ sau khi đổi, hoặc null
+  // changes the whole word to its next reading, or to number index. Returns the new word, or null
   switchWord(index = -1) {
     this.#askJapanese();
     const json = this.core.read(this.core.exports.gt_switch(this.id, index));
@@ -143,7 +143,7 @@ export class Typer {
     return word;
   }
 
-  // ô nhập bỏ đi: trả bộ nhớ của nó cho lõi
+  // the box is discarded: gives its memory back to the core
   dispose() {
     this.core.exports.gt_drop?.(this.id);
   }

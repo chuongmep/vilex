@@ -1,15 +1,15 @@
-//! Khai báo Vilex với IBus và với danh sách bàn phím của GNOME.
+//! Registers Vilex with IBus and with the GNOME keyboard list.
 
 use super::IBUS_NAME;
 use crate::app::config_dir;
 use std::process::Command;
 
-/// Khoá của GNOME chứa danh sách bàn phím và bộ gõ đang dùng
+/// The GNOME key that holds the list of keyboards and input methods in use
 const SOURCES: [&str; 2] = ["org.gnome.desktop.input-sources", "sources"];
 
-/// Cài bằng gói .deb thì không có setup.sh chạy dưới tên người dùng. Lần đầu mở Vilex, hoặc lần đăng
-/// nhập đầu sau khi cài (tệp tự chạy trong /etc/xdg/autostart), Vilex tự thêm mình vào danh sách bàn
-/// phím GNOME. Chỉ làm một lần cho mỗi người dùng: ai đã tự bỏ Vilex khỏi danh sách thì không bị thêm lại
+/// A .deb install has no setup.sh running as the user. On the first launch of Vilex, or the first
+/// login after installing (autostart file in /etc/xdg/autostart), Vilex adds itself to the GNOME
+/// keyboard list. Only once per user: whoever removed Vilex from the list does not get it back
 pub fn register() {
     let Some(dir) = config_dir() else {
         return;
@@ -22,9 +22,9 @@ pub fn register() {
     let _ = std::fs::write(mark, "");
 }
 
-/// true: Vilex đã có trong danh sách
+/// true: Vilex is already in the list
 fn add_to_gnome() -> bool {
-    // không phải GNOME thì người dùng tự thêm trong cài đặt bàn phím
+    // outside GNOME the user adds it in the keyboard settings
     let Some(sources) = read_sources() else {
         return false;
     };
@@ -39,11 +39,11 @@ fn add_to_gnome() -> bool {
         .args(SOURCES)
         .arg(new)
         .status();
-    // gsettings báo thành công cả khi không lưu được (chưa có D-Bus), nên đọc lại mới tin
+    // gsettings reports success even when it could not save (no D-Bus yet), so read again to be sure
     if !read_sources().is_some_and(|saved| saved.contains("'vilex'")) {
         return false;
     }
-    // IBus đang chạy chưa biết tệp khai báo mới của gói vừa cài
+    // the running IBus does not know the component file of the package just installed
     let _ = Command::new("ibus").arg("restart").status();
     true
 }
@@ -54,7 +54,7 @@ fn read_sources() -> Option<String> {
     Some(String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
-/// Thêm Vilex vào cuối danh sách. None: danh sách có dạng lạ
+/// Adds Vilex to the end of the list. None: the list has an unknown form
 fn with_vilex(sources: &str) -> Option<String> {
     if sources.ends_with(")]") {
         let items = &sources[..sources.len() - 1];
@@ -66,7 +66,7 @@ fn with_vilex(sources: &str) -> Option<String> {
     }
 }
 
-/// Khai báo để IBus biết bộ gõ này nằm ở đâu
+/// Tells IBus where this input method is
 pub fn component() -> String {
     let exe = std::env::current_exe()
         .map(|path| path.display().to_string())

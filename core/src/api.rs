@@ -1,8 +1,8 @@
-//! Cổng gọi từ trang web (wasm). Vào ra đều là UTF-8, kết quả phức tạp thì là JSON.
+//! Entry points for the web page (wasm). Everything in and out is UTF-8, complex results are JSON.
 //!
-//! Hàm nào trả về độ dài thì chữ nằm ở gt_out. Mọi hàm nhận con trỏ đều cần vùng nhớ do gt_alloc
-//! cấp.
-//! wasm chạy một luồng, nên trạng thái nằm trong một biến toàn cục.
+//! When a function returns a length, the text is in gt_out. Every function that takes a pointer
+//! needs memory from gt_alloc.
+//! wasm runs on one thread, so the state lives in one global variable.
 #![allow(clippy::missing_safety_doc)]
 use crate::engine::{to_keys, Context, Engine, Lang, Method, Token};
 use crate::model::Model;
@@ -10,18 +10,18 @@ use crate::sim;
 use crate::syl::Rules;
 use crate::typer::{Kind, Typer, Word};
 
-/// Từ Anh hay gặp hơn mức này được báo cho trang là từ quen
+/// English words more common than this are reported to the page as familiar
 const COMMON_ENGLISH: f32 = 13.0;
 
 struct State {
     engine: Option<Engine>,
-    /// chữ trả về của lần gọi gần nhất
+    /// text returned by the latest call
     out: String,
-    /// kết quả của lần gt_decode gần nhất
+    /// result of the latest gt_decode
     decoded: Vec<Token>,
-    /// mỗi ô nhập một số hiệu, là chỗ của nó trong danh sách này
+    /// each input box has a number, which is its place in this list
     typers: Vec<Typer>,
-    /// số hiệu đã trả lại, dùng lại cho ô nhập sau
+    /// numbers that were given back, reused for later input boxes
     free: Vec<usize>,
 }
 
@@ -54,7 +54,7 @@ unsafe fn read<'a>(p: *const u8, n: usize) -> &'a str {
 
 // ---- JSON
 
-/// control: cách viết ký tự điều khiển
+/// control: how to write control characters
 fn quote_with(text: &str, control: impl Fn(char) -> String) -> String {
     let mut out = String::from("\"");
     for c in text.chars() {
@@ -69,12 +69,12 @@ fn quote_with(text: &str, control: impl Fn(char) -> String) -> String {
     out
 }
 
-/// Một từ thì không có xuống dòng, ký tự điều khiển thành dấu cách
+/// A word has no line breaks, so control characters become spaces
 fn quote(text: &str) -> String {
     quote_with(text, |_| " ".into())
 }
 
-/// Giữ xuống dòng và tab
+/// Keeps line breaks and tabs
 fn quote_all(text: &str) -> String {
     quote_with(text, |c| format!("\\u{:04x}", c as u32))
 }
@@ -92,7 +92,7 @@ fn lang_code(lang: Lang) -> u8 {
 }
 
 fn token_json(engine: &Engine, token: &Token) -> String {
-    // 0: không có trong từ điển Anh, 1: có, 2: hay gặp
+    // 0: not in the English dictionary, 1: in it, 2: common
     let known = match engine.model.en.get(token.raw.to_lowercase().as_str()) {
         Some(cost) if *cost < COMMON_ENGLISH => 2,
         Some(_) => 1,
@@ -112,7 +112,7 @@ fn token_json(engine: &Engine, token: &Token) -> String {
     )
 }
 
-/// Trình duyệt đếm vị trí theo UTF-16
+/// Browsers count positions in UTF-16
 fn utf16_len(chars: &[char]) -> usize {
     chars.iter().map(|c| c.len_utf16()).sum()
 }
@@ -144,7 +144,7 @@ fn typer_json(typer: &Typer) -> String {
     )
 }
 
-// ---- bộ nhớ
+// ---- memory
 
 #[no_mangle]
 pub extern "C" fn gt_alloc(n: usize) -> *mut u8 {
@@ -152,7 +152,7 @@ pub extern "C" fn gt_alloc(n: usize) -> *mut u8 {
     buffer.as_mut_ptr()
 }
 
-/// p phải do gt_alloc(n) trả về
+/// p must come from gt_alloc(n)
 #[no_mangle]
 pub unsafe extern "C" fn gt_free(p: *mut u8, n: usize) {
     drop(Vec::from_raw_parts(p, 0, n.max(1)));
@@ -163,9 +163,9 @@ pub unsafe extern "C" fn gt_out() -> *const u8 {
     state().out.as_ptr()
 }
 
-// ---- bộ đoán chữ
+// ---- word guessing
 
-/// Nạp mô hình. 1: được, 0: tệp hỏng
+/// Loads the model. 1: done, 0: broken file
 #[no_mangle]
 pub unsafe extern "C" fn gt_load(p: *const u8, n: usize) -> i32 {
     let Some(model) = Model::load(std::slice::from_raw_parts(p, n)) else {
@@ -175,7 +175,7 @@ pub unsafe extern "C" fn gt_load(p: *const u8, n: usize) -> i32 {
     1
 }
 
-/// Vào: dòng đầu là ngữ cảnh "từ\ttiếng\ttừ\ttiếng", mỗi dòng sau là "phím\tchữ đã khoá". Ra: JSON
+/// In: first line is the context "word\tlanguage\tword\tlanguage", then "keys\tlocked text". Out: JSON
 #[no_mangle]
 pub unsafe extern "C" fn gt_decode(p: *const u8, n: usize) -> usize {
     let state = state();
@@ -208,7 +208,7 @@ pub unsafe extern "C" fn gt_decode(p: *const u8, n: usize) -> usize {
     state.reply(format!("[{json}]"))
 }
 
-/// Học thói quen từ từ thứ i của lần giải mã gần nhất
+/// Learns the typing habit from word i of the latest decode
 #[no_mangle]
 pub unsafe extern "C" fn gt_learn(i: usize) {
     let state = state();
@@ -217,7 +217,7 @@ pub unsafe extern "C" fn gt_learn(i: usize) {
     }
 }
 
-/// Nhớ một từ người dùng đã đổi: "phím\tchữ"
+/// Remembers a word the user changed: "keys\ttext"
 #[no_mangle]
 pub unsafe extern "C" fn gt_fix(p: *const u8, n: usize) {
     if let (Some(engine), Some((raw, text))) = (&mut state().engine, read(p, n).split_once('\t')) {
@@ -232,7 +232,7 @@ pub unsafe extern "C" fn gt_reset() {
     }
 }
 
-/// 1: đặt dấu kiểu mới (hoà), 2: tự thêm dấu còn thiếu, 4: chỉ Telex, 8: chỉ VNI, 12: chỉ tiếng Anh
+/// 1: new tone placement (hoà), 2: add missing marks, 4: Telex only, 8: VNI only, 12: English only
 #[no_mangle]
 pub unsafe extern "C" fn gt_opts(flags: u32) {
     if let Some(engine) = &mut state().engine {
@@ -247,22 +247,22 @@ pub unsafe extern "C" fn gt_opts(flags: u32) {
     }
 }
 
-/// Chữ về phím: "việ" thành "vieej"
+/// Text back to keys: "việ" becomes "vieej"
 #[no_mangle]
 pub unsafe extern "C" fn gt_keys(p: *const u8, n: usize) -> usize {
     state().reply(to_keys(read(p, n), false))
 }
 
-/// Telex hoặc VNI theo luật cũ, để so. flags: 1 VNI, 2 có kiểm tra âm tiết
+/// Classic Telex or VNI, for comparison. flags: 1 VNI, 2 with syllable check
 #[no_mangle]
 pub unsafe extern "C" fn gt_classic(p: *const u8, n: usize, flags: u32) -> usize {
     let (vni, check) = (flags & 1 != 0, flags & 2 != 0);
     state().reply(sim::classic(read(p, n), vni, check, &Rules::new()))
 }
 
-// ---- lớp gõ. Vị trí tính theo UTF-16 như trình duyệt
+// ---- typing layer. Positions count in UTF-16, as in the browser
 
-/// Mở một ô nhập, trả về số hiệu của nó. kind: 0 Vilex, 1 Telex cũ, 2 VNI cũ
+/// Opens an input box and returns its number. kind: 0 Vilex, 1 classic Telex, 2 classic VNI
 #[no_mangle]
 pub unsafe extern "C" fn gt_typer(kind: u32) -> usize {
     let state = state();
@@ -279,7 +279,7 @@ pub unsafe extern "C" fn gt_typer(kind: u32) -> usize {
     state.typers.len() - 1
 }
 
-/// Ô nhập không dùng nữa: trả lại bộ nhớ, kể cả các bản hoàn tác
+/// The input box is no longer used: gives back its memory, undo copies included
 #[no_mangle]
 pub unsafe extern "C" fn gt_drop(id: usize) {
     let state = state();
@@ -289,8 +289,8 @@ pub unsafe extern "C" fn gt_drop(id: usize) {
     }
 }
 
-/// op: 0 gõ ký tự arg, 1 xoá lùi, 2 hoàn tác, 3 nhớ để hoàn tác, 4 quên từ đang gõ,
-/// 5 chốt từ bằng ký tự arg. Ra: trạng thái JSON
+/// op: 0 type character arg, 1 backspace, 2 undo, 3 save for undo, 4 forget the current word,
+/// 5 finish the word with character arg. Out: the state as JSON
 #[no_mangle]
 pub unsafe extern "C" fn gt_type(id: usize, op: u32, arg: u32) -> usize {
     let Some((engine, typer)) = state().engine_and_typer(id) else {
@@ -310,7 +310,7 @@ pub unsafe extern "C" fn gt_type(id: usize, op: u32, arg: u32) -> usize {
     state().reply(json)
 }
 
-/// Ô nhập đổi chữ hoặc con trỏ mà không qua bộ gõ
+/// The text or cursor of the box changed without going through the input method
 #[no_mangle]
 pub unsafe extern "C" fn gt_set(id: usize, p: *const u8, n: usize, pos: usize) -> usize {
     let state = state();
@@ -329,7 +329,7 @@ pub unsafe extern "C" fn gt_set(id: usize, p: *const u8, n: usize, pos: usize) -
     state.reply(json)
 }
 
-/// Phím thô của từ cần hỏi từ điển Nhật
+/// Raw keys of the word to look up in the Japanese dictionary
 #[no_mangle]
 pub unsafe extern "C" fn gt_target(id: usize) -> usize {
     let state = state();
@@ -338,7 +338,7 @@ pub unsafe extern "C" fn gt_target(id: usize) -> usize {
     state.reply(keys)
 }
 
-/// Đưa vào các cách viết tiếng Nhật, cách nhau bằng tab, cho lần gọi kế tiếp
+/// Passes in Japanese spellings, separated by tabs, for the next call
 #[no_mangle]
 pub unsafe extern "C" fn gt_ja(id: usize, p: *const u8, n: usize) {
     if let Some(typer) = state().typers.get_mut(id) {
@@ -347,7 +347,7 @@ pub unsafe extern "C" fn gt_ja(id: usize, p: *const u8, n: usize) {
     }
 }
 
-/// Các cách hiểu khác: {"o": 0 đang gõ, 1 vừa gõ, 2 từ cũ, "w": từ, "ds": [...]}
+/// Other readings: {"o": 0 being typed, 1 just typed, 2 older word, "w": word, "ds": [...]}
 #[no_mangle]
 pub unsafe extern "C" fn gt_choices(id: usize) -> usize {
     let Some((engine, typer)) = state().engine_and_typer(id) else {
@@ -365,7 +365,7 @@ pub unsafe extern "C" fn gt_choices(id: usize) -> usize {
     state().reply(json)
 }
 
-/// Đổi từ. pick âm: cách kế tiếp. Ra: {"w": từ đã đổi, "s": trạng thái}
+/// Changes a word. Negative pick: next reading. Out: {"w": the new word, "s": state}
 #[no_mangle]
 pub unsafe extern "C" fn gt_switch(id: usize, pick: i32) -> usize {
     let Some((engine, typer)) = state().engine_and_typer(id) else {

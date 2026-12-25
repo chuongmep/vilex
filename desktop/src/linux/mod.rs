@@ -1,5 +1,5 @@
-//! Linux: một engine IBus, chạy trên cả X11 lẫn Wayland.
-//! Từ đang gõ nằm trong vùng chữ tạm nên không cần xoá lùi trong ứng dụng.
+//! Linux: an IBus engine that runs on both X11 and Wayland.
+//! The current word stays in the temporary text area, so nothing has to be deleted in the app.
 
 mod engine;
 mod ffi;
@@ -33,7 +33,7 @@ pub fn run(arg: Option<&str>) {
     }
 }
 
-// ---- Cửa sổ: Linux mượn cửa sổ của trình duyệt, nên khung do trình duyệt vẽ
+// ---- Window: Linux borrows a browser window, so the browser draws the frame
 
 pub fn window(_: &str) -> bool {
     false
@@ -49,7 +49,7 @@ pub fn minimize() {}
 
 pub fn resize(_: bool) {}
 
-// ---- Mở cùng máy và cấp quyền: IBus tự lo, nên không có hai mục này
+// ---- Open at login and permissions: IBus handles both, so these two items do not exist
 
 pub fn login() -> Option<bool> {
     None
@@ -63,5 +63,5 @@ pub fn allowed() -> Option<bool> {
 
 pub fn ask_permission() {}
 
-/// Bộ gõ tự thấy tệp đổi ở phím kế tiếp
+/// The input method notices the file change at the next key
 pub fn changed() {}

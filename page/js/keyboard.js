@@ -1,11 +1,11 @@
-// Bàn phím trên trang, để điện thoại gõ được mà không qua bộ gõ của máy.
+// The on-screen keyboard, so that phones can type without their own input method.
 import { byId, create } from './dom.js';
 import { t } from './i18n.js';
 import { Key } from './key-capture.js';
 
 const LETTERS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 const DIGITS = ['1234567890', '-/:;()&@"', ".,?!'_#"];
-// phím chỉ đổi mặt bàn phím, không gửi đi
+// keys that only change the keyboard face and are not sent
 const CAPS = 'caps';
 const LAYOUT = 'layout';
 
@@ -60,7 +60,7 @@ function press(key) {
   } else {
     sendKey(key);
     if (capital && key.length === 1) {
-      capital = false; // chỉ viết hoa một chữ
+      capital = false; // capital for one letter only
       render();
     }
   }
@@ -82,7 +82,7 @@ function stopRepeat() {
 keyboard.addEventListener('pointerdown', event => {
   const button = event.target.closest('button');
   if (!button) return;
-  event.preventDefault(); // con trỏ ở lại trong ô nhập
+  event.preventDefault(); // the cursor stays in the input box
   button.classList.add('active');
   setTimeout(() => button.classList.remove('active'), FLASH_MS);
   const { key } = button.dataset;
@@ -92,13 +92,13 @@ keyboard.addEventListener('pointerdown', event => {
 for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
   keyboard.addEventListener(type, stopRepeat);
 }
-// trình đọc màn hình bấm nút mà không có pointerdown
+// screen readers press the button without a pointerdown
 keyboard.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (button && event.detail === 0) press(button.dataset.key);
 });
 
-// Bật bàn phím này thì tắt bàn phím của điện thoại ở các ô nhập, và ngược lại
+// Turning this keyboard on turns off the phone's keyboard in the input boxes, and the other way round
 export function setVisible(visible) {
   keyboard.hidden = !visible;
   toggle.setAttribute('aria-pressed', visible);
@@ -109,12 +109,12 @@ export function setVisible(visible) {
 
 export const inputMode = () => (isVisible() ? 'none' : 'text');
 
-// Đưa bàn phím xuống cuối một khối khác, ví dụ ngay dưới ô nhập của bài tự đo
+// Moves the keyboard to the end of another block, for example right under the self-test input
 export function moveInto(parent) {
   if (keyboard.parentNode !== parent) parent.append(keyboard);
 }
 
-// Về chỗ cũ, dưới khung gõ thử
+// Back to its old place, under the typing box
 export function moveHome() {
   if (home.nextElementSibling !== keyboard) home.after(keyboard);
 }

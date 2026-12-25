@@ -1,9 +1,9 @@
-// Chữ của cửa sổ cài đặt ở hai thứ tiếng. settings.js đọc từ đây, và mọi khoá phải có ở cả hai.
+// Text of the settings window in both languages. settings.js reads it, and every key must exist in both.
 
-// biến toàn cục, settings.js dùng
+// global variable, used by settings.js
 const TEXT = {
   vi: {
-    // chữ của các phần tử có data-text
+    // text of the elements with data-text
     allow: 'Cho phép Vilex nhận phím',
     tabTyping: 'Cách gõ',
     tabWords: 'Từ đã đổi',
@@ -16,7 +16,7 @@ const TEXT = {
     login: 'Mở cùng máy',
     loginDetail: 'Bật máy lên là gõ được ngay',
 
-    // nút của cửa sổ
+    // window buttons
     minimize: 'Thu xuống thanh tác vụ',
     close: 'Đóng cửa sổ, Vilex vẫn chạy',
     pause: 'Tạm dừng, dùng bộ gõ của máy',
@@ -24,7 +24,7 @@ const TEXT = {
     expand: 'Chỉnh cách gõ',
     collapse: 'Thu nhỏ',
 
-    // công tắc chính
+    // main switch
     power: 'Gõ tiếng Việt',
     stateOn: 'Đang gõ tiếng Việt',
     stateOff: 'Đang gõ tiếng Anh',
@@ -34,7 +34,7 @@ const TEXT = {
     hintPaused: 'Mọi phím đi thẳng tới bộ gõ của máy.',
     hintAllow: 'macOS cần bạn cho phép một lần, rồi gõ được ngay.',
 
-    // phần Cách gõ
+    // the Typing tab
     tryBox: 'Ô gõ thử',
     placeholder: {
       mix: 'tooi ddang hocj, hoặc to6i d9ang hoc5',
@@ -56,7 +56,7 @@ const TEXT = {
       linux: 'Thêm Tiếng Việt (Vilex) trong cài đặt bàn phím rồi chọn nó.',
     },
 
-    // phần Từ đã đổi
+    // the Changed words tab
     wordsHint: 'Vilex nhớ các từ này và lần sau ra đúng ngay.',
     noWords: key => `Chưa có từ nào. Chạm ${key} để đổi một từ, Vilex sẽ nhớ và ghi ở đây.`,
     typed: word => 'gõ ' + word,
@@ -84,7 +84,7 @@ const TEXT = {
     replaced: 'Vilex đã mở ở một cửa sổ mới. Bạn đóng cửa sổ này được rồi.',
   },
   en: {
-    // chữ của các phần tử có data-text
+    // text of the elements with data-text
     allow: 'Let Vilex receive keys',
     tabTyping: 'Typing',
     tabWords: 'Changed words',
@@ -97,7 +97,7 @@ const TEXT = {
     login: 'Open at login',
     loginDetail: 'Ready to type as soon as the computer starts',
 
-    // nút của cửa sổ
+    // window buttons
     minimize: 'Minimize',
     close: 'Close window, Vilex keeps running',
     pause: 'Pause, use the system input',
@@ -105,7 +105,7 @@ const TEXT = {
     expand: 'Typing settings',
     collapse: 'Collapse',
 
-    // công tắc chính
+    // main switch
     power: 'Type Vietnamese',
     stateOn: 'Typing Vietnamese',
     stateOff: 'Typing English',
@@ -115,7 +115,7 @@ const TEXT = {
     hintPaused: 'Every key goes straight to the system input.',
     hintAllow: 'macOS needs your permission once, then you can type.',
 
-    // phần Cách gõ
+    // the Typing tab
     tryBox: 'Try typing here',
     placeholder: {
       mix: 'tooi ddang hocj, or to6i d9ang hoc5',
@@ -137,7 +137,7 @@ const TEXT = {
       linux: 'Add Vietnamese (Vilex) in your keyboard settings, then select it.',
     },
 
-    // phần Từ đã đổi
+    // the Changed words tab
     wordsHint: 'Vilex remembers these words and gets them right next time.',
     noWords: key =>
       `No words yet. When you tap ${key} to change a word, Vilex remembers it and lists it here.`,

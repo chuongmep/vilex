@@ -1,6 +1,6 @@
-// Bản tiếng Anh của trang. Khoá là đúng câu tiếng Việt trên trang, {0} là chỗ điền số hay từ.
+// English version of the page. The key is the exact Vietnamese sentence on the page, {0} is filled with a number or word.
 export const ENGLISH = {
-  // đầu trang và khung gõ
+  // top of the page and typing box
   'Gõ Telex, VNI hay trộn cả hai, xen tiếng Anh thoải mái. Máy hiểu sai từ nào, chạm Shift để đổi từ đó.':
     'Type Vietnamese with Telex, VNI or a mix of both, with English in between. If a word comes out wrong, tap Shift to change it.',
   'Khung gõ thử': 'Typing box',
@@ -44,7 +44,7 @@ export const ENGLISH = {
   Đổi: 'Change',
   Dòng: 'Enter',
 
-  // cách gõ
+  // how to type
   'Không phải học lại, chỉ thêm một phím': 'Nothing to relearn, just one extra key',
   'Bấm vào từng ví dụ để xem máy gõ trong khung ở trên.':
     'Click an example to watch it typed in the box above.',
@@ -58,7 +58,7 @@ export const ENGLISH = {
   'Chạm Shift, hoặc phím Đổi trên điện thoại, để đổi cả từ vừa gõ. Chạm tiếp để xem cách khác. Tiếng Anh xen giữa thường không cần chạm.':
     'Tap Shift, or the Change key on a phone, to change the whole last word. Tap again for the next reading. English words usually need no tap.',
 
-  // số đo
+  // figures
   'Tiếng Anh gần như không còn bị biến dạng': 'English words almost never get mangled',
   'Đo bằng máy trên văn bản giữ riêng, chưa có người thật nào gõ thử. Telex và VNI ở đây là bản viết lại theo luật cũ, không phải UniKey hay Gõ Nhanh.':
     'Measured by simulation on held-out text. No real people have tested it yet. Telex and VNI here are rewritten from the classic rules, not UniKey or Gõ Nhanh.',
@@ -88,7 +88,7 @@ export const ENGLISH = {
   'VNI vẫn hơn ở hai chỗ: không đổi từ tiếng Anh nào, và ra đúng gần như 100% khi gõ đủ dấu. Cái giá của VNI là khoảng 28% số phím nằm trên hàng số.':
     'VNI is still better in two ways: it changes no English words, and it is almost 100% correct when all marks are typed. The price is that about 28% of its keys sit on the number row.',
 
-  // gõ thiếu dấu
+  // typing with missing marks
   'Càng gõ thiếu dấu, máy càng dễ sai': 'The more marks you skip, the more mistakes',
   'Tỷ lệ chữ ra đúng, khi máy chỉ được nhìn các từ phía trước và sửa lùi đúng một từ. Muốn chắc thì cứ gõ đủ dấu như cũ.':
     'Share of syllables that come out right when Vilex sees only the words before and may correct just one word back. To be safe, keep typing all marks as before.',
@@ -104,7 +104,7 @@ export const ENGLISH = {
   'Khi sai, một lần chạm Shift sửa được khoảng 92% số từ nếu gõ đủ dấu, và 55% nếu gõ không dấu.':
     'When a word is wrong, one tap on Shift fixes about 92% of them if you type all marks, and 55% if you type none.',
 
-  // 30 vấn đề
+  // 30 problems
   '30 vấn đề, 9 đã xong, 12 bớt được, 9 còn nguyên':
     '30 problems: 9 solved, 12 reduced, 9 still open',
   'Bấm vào từng ô để lọc. Phần lớn chỗ còn nguyên nằm ở hệ điều hành và ứng dụng, kiểu gõ nào cũng không tự chữa được.':
@@ -200,7 +200,7 @@ export const ENGLISH = {
   'Bản cài chốt chữ trước rồi mới chuyển Enter đi. Chưa thử với ứng dụng nhắn tin.':
     'The installed app finishes the word first, then passes Enter on. Not yet tried in chat apps.',
 
-  // phương án
+  // options considered
   'Vì sao chọn cách không phải học lại': 'Why we chose a method with nothing to relearn',
   'Các nghiên cứu về gõ phím cho thấy đổi vài phím quen cũng làm người ta chậm đi, còn máy đoán sai một từ mất khoảng 5,5 giây để sửa. Nên kiểu gõ mới giữ phím cũ, và dồn sức vào chỗ sửa sai cho nhanh.':
     'Typing studies show that changing even a few familiar keys slows people down, and a wrongly guessed word takes about 5.5 seconds to fix. So Vilex keeps the old keys and focuses on making fixes fast.',
@@ -218,7 +218,7 @@ export const ENGLISH = {
   '1 phím': '1 key',
   'Được chọn': 'Chosen',
 
-  // tự đo
+  // self-test
   'Tự đo trong khoảng năm phút': 'Test yourself in about five minutes',
   'Bạn gõ 5 câu bằng luật cũ và 5 câu bằng Vilex, thứ tự do máy bốc. Trang chỉ tính trên máy bạn và không gửi gì đi.':
     'You type 5 sentences with the classic rules and 5 with Vilex, in random order. Everything is computed on your device and nothing is sent.',
@@ -248,7 +248,7 @@ export const ENGLISH = {
   'Mười câu của một người chỉ cho cảm nhận ban đầu. Đo lại vào ngày khác, nhất là khi lần đầu bạn còn lạ phím Đổi.':
     'Ten sentences from one person only give a first impression. Test again another day, especially if the Change key was new to you.',
 
-  // bản cài
+  // installed app
   'Tải về': 'Download',
   'Tải Vilex cho máy tính': 'Download Vilex for your computer',
   'Miễn phí, mã nguồn mở. Tải tệp cho máy bạn rồi mở là cài, không cần gõ lệnh. Vilex chạy trên máy bạn và không gửi chữ đi đâu.':

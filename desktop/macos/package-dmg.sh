@@ -1,12 +1,12 @@
 #!/bin/sh
-# Đóng gói vilex-macos.dmg: mở ra là thấy Vilex và thư mục Applications, kéo Vilex sang là xong.
-# Có chứng chỉ Developer ID thì ký và gửi Apple công chứng, để máy mở được ngay không cảnh báo:
-#   VILEX_KY="Developer ID Application: Tên (MÃNHÓM)"   tên chứng chỉ trong Keychain
-#   VILEX_CONG_CHUNG=hồ-sơ                              hồ sơ đã lưu bằng: xcrun notarytool store-credentials
-# Không có thì app chỉ được ký tạm, macOS sẽ chặn lần mở đầu (xem README)
+# Packages vilex-macos.dmg: it opens to Vilex and the Applications folder, drag Vilex across to install.
+# With a Developer ID certificate it signs and sends the app to Apple for notarization, so it opens without a warning:
+#   VILEX_KY="Developer ID Application: Name (TEAMID)"  certificate name in the Keychain
+#   VILEX_CONG_CHUNG=profile                            profile saved with: xcrun notarytool store-credentials
+# Without one the app only gets an ad hoc signature and macOS blocks the first launch (see README)
 set -e
 cd "$(dirname "$0")/.."
-# luôn build lại, để .dmg không chứa app cũ sau khi sửa mã
+# always build again, so the .dmg never holds an old app after code changes
 ./macos/package-app.sh
 app=target/Vilex.app
 if [ -n "${VILEX_KY:-}" ]; then
