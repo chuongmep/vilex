@@ -95,9 +95,9 @@ core/tests/many.rs generates more than 93,000 cases with a certain answer and 12
 
 The same file also has these sets of sentences. The source text is in core/tests/anh_viet.txt, cap_do.txt and thuan.txt, and each added line gives hundreds of new cases:
 
-- 18,058 sentences that mix English and Vietnamese, 78 still wrong. With guessing on, 107 are wrong.
-- 59,801 cases in seven levels, from two-syllable phrases to paragraphs in both languages with typos that are then fixed. This set includes the 18,058 sentences above. 99.987% of words are right, and the test fails if this drops below 99.9%.
-- 50,000 cases in a single language: 25,000 all Vietnamese and 25,000 all English, each in five levels from two-word phrases to paragraphs with typos that are then deleted. The first run got 99.803% and 99.921% of words right, and after the fixes it is 99.993% and 99.976%. The remaining failures are mostly cow, car and hair at the start of a sentence or on their own, and mã read as max.
+- 18,058 sentences that mix English and Vietnamese, 85 still wrong. With guessing on, 114 are wrong. It was 78 and 107 before theme could be read as thêm: a few sentences here do mean a theme.
+- 59,801 cases in seven levels, from two-syllable phrases to paragraphs in both languages with typos that are then fixed. This set includes the 18,058 sentences above. 99.989% of words are right, and the test fails if this drops below 99.9%.
+- 50,000 cases in a single language: 25,000 all Vietnamese and 25,000 all English, each in five levels from two-word phrases to paragraphs with typos that are then deleted. The first run got 99.803% and 99.921% of words right, and after the fixes it is 99.993% and 99.978%. The remaining failures are mostly cow, car and hair at the start of a sentence or on their own, and mã read as max.
 - 68,441 cases for the Telex and VNI methods when chosen on their own: typing in the chosen method must give all marks, while marks of the other method and English sentences must stay as typed. VNI has no failures. Telex still fails 30 cases, all of them keys with two readings such as queen, max and cow.
 
 These sets run in the default mode, which means guessing off and the Mix method, except for the last one.
@@ -122,13 +122,17 @@ core/tests/spoken.rs types 84,540 cases of everyday conversation in about a minu
 - One letter too many, then Backspace (now fixed): khoasm gave khoá, tranhh gave tảnh, contactlessv gave contactles. Deleting a letter that is no mark key now brings back the exact keys before it.
 - Other words (41), such as ua3 alo and a single aj or af after an English word.
 
-Another 553 words are Telex keys that are also an English word, such as these (thế) and theme (thêm). They are counted apart. To see every wrong word: VILEX_LOI=loi.txt cargo test --test spoken -- --nocapture. To try your own sentences: VILEX_CAU=file.txt.
+Another 230 words are Telex keys that are also an English word, such as max (mã) and queen (quên). It was 556 before these, there and theme were read as thế, thể and thêm next to Vietnamese words. They are counted apart. To see every wrong word: VILEX_LOI=loi.txt cargo test --test spoken -- --nocapture. To try your own sentences: VILEX_CAU=file.txt.
 
 desktop/src/app/tests.rs replays 14 more reports about Enter, mouse clicks, Backspace, Shift and English mode. All of them pass. Bugs inside other apps and operating systems cannot be tested here.
 
+Deleting a wrong letter after a very common English word gives that word back: Thisk and Backspace gives This, not Thí. Each Backspace still removes one letter on screen, and the word is decided when it ends. After a common Vietnamese word the text shown is kept, so nowi and Backspace is still nơ.
+
+Acronyms such as GIF, URI and UPS stay as typed next to a word in small letters, see ACRONYMS_BESIDE_SMALL in lexicon.rs. On their own or in a line of capitals they are still GÌ, ỦI and ÚP.
+
 Short forms with đ from that round now work: ddc, ddt, sddt, d9c, D9T, HDDLDD and amounts of money such as 10.000d9. English next to them (the ddc file, install ddt, dd if=) and dates keep their letters. The word lists are SHORT_FORMS, ENGLISH_SHORT_FORMS and BEFORE_ENGLISH_NOUN in core/src/engine/lexicon.rs.
 
-The single reports of that round work too: looongf, hijc, khphas, qcaos, horoo, nheree, a0 followed by Backspace, and codes such as e3e and e2e. Acronyms with the keys of a rare syllable, such as IMS and POS, are in ENGLISH_ACRONYMS. GIF, UPS and AIS are not, because gì, úp and ái are words people write in capitals.
+The single reports of that round work too: looongf, hijc, khphas, qcaos, horoo, nheree, a0 followed by Backspace, and codes such as e3e and e2e. Acronyms with the keys of a rare syllable, such as IMS and POS, are in ENGLISH_ACRONYMS. GIF, UPS and AIS are not, because gì, úp and ái are words people write in capitals. They are in ACRONYMS_BESIDE_SMALL.
 
 Chat spelling: qas gives qá (quá without u), and so do qaf and qar. An English sentence keeps qas, and QAs and qa1 always stay as typed.
 
@@ -173,6 +177,8 @@ text.txt has one sentence per line, without punctuation. vi_full.txt comes from 
 ## Where settings are stored
 
 The window is a separate process of the same executable and only lives while it is open. The settings (cai-dat.txt) and the words you changed yourself (tu-da-doi.txt) are in the vilex folder under %APPDATA%, ~/Library/Application Support or ~/.config.
+
+thoi-quen.txt in the same folder holds one word, telex or vni: how you type marks. It lets A2 give À as the very first word after a restart for someone who types VNI. It is written only when that changes and never holds keys or text.
 
 To find out why a word was left with its raw keys on macOS, such as vaf for và, create an empty chan-doan.txt in that folder. Vilex then adds the UTC time and the reason each time it forgets a word that is being typed (mouse click, shortcut, other key, settings change), when the system pauses the event tap, when the input source changes and when the switch key changes a word. It never writes keys or text, stops at 64 KB, and writes nothing once the file is deleted.
 

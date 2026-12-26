@@ -57,6 +57,8 @@ pub struct Word {
     pub(super) kept: bool,
     /// the word before each of the last plain letters, so that deleting one of them brings back the exact keys
     pub(super) earlier: Vec<Earlier>,
+    /// the keys before the last letter, when they are a very common English word: this in thisk
+    pub(super) english_before: Option<String>,
     pub choices: Vec<String>,
     pub(super) pick: usize,
     pub(super) ja: Vec<String>,
@@ -79,6 +81,7 @@ impl Word {
             joined: false,
             kept: false,
             earlier: vec![],
+            english_before: None,
             choices: vec![],
             pick: 0,
             ja: vec![],
@@ -125,6 +128,18 @@ impl Word {
             toned: self.toned,
             plain_word,
         });
+    }
+
+    /// The keys before the letter just typed. Empty if they are not known
+    pub(super) fn raw_before(&self) -> String {
+        let earlier = self.earlier.last();
+        earlier.map_or_else(String::new, |e| e.raw.clone())
+    }
+
+    /// The keys before the letter just typed are a very common English word. They come back when that letter is
+    /// deleted. Not when it made a common Vietnamese word: nơi without its i is nơ, not now
+    pub(super) fn remember_english(&mut self, english: bool) {
+        self.english_before = english.then(|| self.raw_before());
     }
 
     /// Undoes the last letter when the word before it is the text left on screen, so its exact keys come back:

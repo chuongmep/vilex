@@ -1220,3 +1220,46 @@ fn chat_spelling_with_the_bar_typed_late() {
         (Method::Mix, "filef dtd nayf ", "filef dtd này "),
     ]);
 }
+
+/// Thisk shows Thík. Deleting the k gives This again, as if it was never typed, not Thí
+#[test]
+fn english_comes_back() {
+    check(&[
+        (Method::Mix, "Thisk< page ", "This page "),
+        (Method::Mix, "Title isk<: Hopj ", "Title is: Họp "),
+        (Method::Telex, "Ifm< ", "If "),
+        (Method::Mix, "Thisk<k< ", "This "),
+        // each Backspace still removes exactly one letter on screen
+        (Method::Mix, "Thisk<<<<", ""),
+        // a common Vietnamese word with its last letter deleted stays as shown
+        (Method::Mix, "nowi< ", "nơ "),
+        (Method::Mix, "ddaafu< ", "đầ "),
+    ]);
+}
+
+#[test]
+fn these_and_theme_beside_vietnamese() {
+    check(&[
+        (Method::Mix, "These thif sao ", "Thế thì sao "),
+        (Method::Mix, "nhuw there nafo ", "như thể nào "),
+        (Method::Mix, "laays theme muoois ", "lấy thêm muối "),
+        (Method::Mix, "ddooir theme toosi ", "đổi theme tối "),
+        (Method::Mix, "dark theme ddepj ", "dark theme đẹp "),
+        (Method::Mix, "these are good ", "these are good "),
+        (Method::Mix, "there is a car ", "there is a car "),
+    ]);
+}
+
+#[test]
+fn acronyms_and_double_letters() {
+    check(&[
+        (Method::Mix, "anhr GIF ddepj ", "ảnh GIF đẹp "),
+        (Method::Mix, "file GIF cho em ", "file GIF cho em "),
+        (Method::Mix, "GIF ", "GÌ "),
+        (Method::Mix, "GIF THEES ", "GÌ THẾ "),
+        (Method::Mix, "sysstat passthrough ", "sysstat passthrough "),
+        (Method::Mix, "tesst hass ", "test has "),
+        (Method::Mix, "dungf file tar nhes ", "dùng file tar nhé "),
+        (Method::Mix, "mays fax cux ", "máy fax cũ "),
+    ]);
+}

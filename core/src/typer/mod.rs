@@ -14,6 +14,7 @@ pub use system::Edit;
 pub use word::{is_word, Word};
 
 use crate::engine::{to_keys, Context, Engine, Lang, Method, Token};
+use crate::model::UNKNOWN;
 use crate::sim;
 use crate::syl::parse;
 use std::collections::BTreeSet;
@@ -31,6 +32,8 @@ const MAX_UNDO: usize = 200;
 const MAX_WORD: usize = 64;
 /// English words more common than this are not turned into Japanese
 const COMMON_ENGLISH: f32 = 13.0;
+/// Vietnamese syllables more common than this are words people type on purpose
+const COMMON_SYLLABLE: f32 = 9.0;
 /// File extensions and codes that share keys with a Vietnamese word but are rare or missing in the English dictionary: 1.exe, 2.tif
 const CODE_ENDINGS: [&str; 4] = ["aif", "eof", "exe", "tif"];
 
@@ -65,6 +68,12 @@ pub struct Typer {
     pub ja: Vec<String>,
     /// inside a word that is too long: letters go straight through until the word ends
     skip: bool,
+}
+
+/// A Vietnamese word people type on purpose: nơi, not thím or ím
+fn is_common_syllable(engine: &Engine, text: &str) -> bool {
+    let id = engine.model.word_id(&text.to_lowercase());
+    id != UNKNOWN && engine.model.uni(id) < COMMON_SYLLABLE
 }
 
 /// Punctuation right after a word shows that it was code.
@@ -411,6 +420,10 @@ impl Typer {
         word.kept = false;
         let (show, guess) = self.preview(engine, &word);
         word.guess = guess;
+        if self.kind == Kind::Vilex {
+            let english = engine.is_basic(&word.raw_before());
+            word.remember_english(english && !is_common_syllable(engine, &show));
+        }
         self.put(&mut word, &show);
         let rest: Vec<char> = word.rest.chars().collect();
         // the keys after the cursor stay as typed in abc|def, but def alone would count as dè
@@ -605,6 +618,7 @@ impl Typer {
     /// Removes the last letter of the word being typed
     fn shorten(&mut self, mut word: Word) {
         let old_len = word.out.len();
+        let english_before = word.english_before.take();
         if word.after_dot == AfterDot::No && word.take_back() {
             let out = word.out.iter().copied();
             self.text.splice(word.start..word.start + old_len, out);
@@ -620,6 +634,17 @@ impl Typer {
         self.remove_before_cursor();
         word.out.pop();
         let text = word.text();
+        if let Some(raw) = english_before.filter(|_| word.after_dot == AfterDot::No) {
+            // Thisk shows Thík. Without its k it shows Thí, and the end of the word gives This
+            word.guess = raw.clone();
+            word.raw = raw;
+            word.toned = false;
+            word.locked = false;
+            word.kept = false;
+            word.choices.clear();
+            self.cur = Some(word);
+            return;
+        }
         if word.after_dot != AfterDot::No {
             // if marks remain, this is a normal word from now on, if not, check it again from the start
             word.code = text.is_ascii();

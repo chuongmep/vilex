@@ -7,6 +7,8 @@ use vilex_core::engine::Method;
 
 const SETTINGS: &str = "cai-dat.txt";
 const WORDS: &str = "tu-da-doi.txt";
+/// How this person types marks, telex or vni, so that the first word after a restart is read the right way
+const HABIT: &str = "thoi-quen.txt";
 /// Mark of the settings window that is open
 const WINDOW: &str = "cua-so.txt";
 
@@ -35,6 +37,8 @@ pub struct Config {
     pub ctrl_switch: bool,
     /// raw keys and chosen text, oldest first
     pub words: Vec<(String, String)>,
+    /// marks are typed as digits. None: not known yet
+    pub digits: Option<bool>,
     dir: Option<PathBuf>,
 }
 
@@ -54,6 +58,7 @@ impl Config {
             new_style: false,
             ctrl_switch: false,
             words: vec![],
+            digits: None,
             dir,
         };
         config.read_settings(&config.read(SETTINGS));
@@ -63,6 +68,11 @@ impl Config {
             .filter_map(|line| line.split_once('\t'))
             .map(|(raw, text)| (raw.to_string(), text.to_string()))
             .collect();
+        config.digits = match config.read(HABIT).trim() {
+            "telex" => Some(false),
+            "vni" => Some(true),
+            _ => None,
+        };
         config
     }
 
@@ -166,6 +176,13 @@ impl Config {
     pub fn save_words(&self) {
         let line = |(raw, text): &(String, String)| format!("{raw}\t{text}\n");
         self.write(WORDS, self.words.iter().map(line).collect());
+    }
+
+    /// Never holds keys or text, only one of two words
+    pub(super) fn save_habit(&self) {
+        if let Some(digits) = self.digits {
+            self.write(HABIT, if digits { "vni\n" } else { "telex\n" }.into());
+        }
     }
 
     pub fn method_name(&self) -> &'static str {

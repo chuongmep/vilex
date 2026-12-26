@@ -52,6 +52,25 @@ fn remembers_settings_and_words() {
     assert_eq!(b.engine.fixed[0].1, "mĩ");
 }
 
+/// A2 as the very first word is À for someone who types VNI, also after a restart. One Telex word changes it back
+#[test]
+fn remembers_how_marks_are_typed() {
+    let d = std::env::temp_dir().join(format!("vilex-thoi-quen-{}", std::process::id()));
+    let habit = || fs::read_to_string(d.join("thoi-quen.txt")).unwrap_or_default();
+    let mut a = App::at(Some(d.clone()));
+    assert_eq!(feed(&mut a, "A2, "), "A2, ");
+    assert_eq!(habit(), "");
+    feed(&mut a, "vie65t nam ");
+    assert_eq!(habit(), "vni\n");
+    let mut b = App::at(Some(d.clone()));
+    assert_eq!(feed(&mut b, "A2, "), "À, ");
+    feed(&mut b, "vieetj nam ddepj ");
+    assert_eq!(habit(), "telex\n");
+    let mut c = App::at(Some(d.clone()));
+    assert_eq!(feed(&mut c, "A2, tooi "), "A2, tôi ");
+    let _ = fs::remove_dir_all(d);
+}
+
 /// Two processes edit together: the settings window removes a word and turns off guessing, the input method sees it at once and does not overwrite it
 #[test]
 fn settings_window_and_keyboard_share_files() {

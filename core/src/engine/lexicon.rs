@@ -67,6 +67,25 @@ const fn short_form(raw: &'static str) -> Hint {
 /// To add a word, add one line to this table
 #[rustfmt::skip]
 const HINTS: &[Hint] = &[
+    // theme or thêm. viết theme and viết thêm are both fine, so those stay thêm, the far more common word
+    Hint {
+        raw: "theme",
+        before: " dark light đổi cài cái file bộ chọn dùng tạo web wordpress vscode game zalo the this a \
+            new sửa lưu bản lý lỗi của nhưng mà xong ",
+        after: " dark light tối sáng màu park song is and for này mới cũ đó mặc của bị đang bằng trên vẫn ",
+        vi_before: "",
+        vi_after: "",
+        bound: false,
+    },
+    // tar, the archive format, or tả
+    Hint {
+        raw: "tar",
+        before: " file tệp tin lệnh kho nén dạng bằng gói the a ",
+        after: " gz xz zip file command ",
+        vi_before: "",
+        vi_after: "",
+        bound: false,
+    },
     // max or mã
     Hint {
         raw: "max",
@@ -234,6 +253,15 @@ pub(super) const ENGLISH_INITIALS: &str =
 pub(super) const ENGLISH_ACRONYMS: &str =
     " ats emr ems eof eor gis imf ims inf inr ips ir mis oms os pes pis pos sos ux wms ";
 
+/// English words that are also a very common Vietnamese word typed with the tone before the vowel mark
+pub(super) const HAT_AFTER_TONE_WORDS: &str = " there these ";
+
+/// More acronyms, whose keys give a syllable people do write in capitals: GIF or GÌ, UPS or ÚP. They stay as typed
+/// only next to a word in small letters, where nobody writes a lone Vietnamese word in capitals
+pub(super) const ACRONYMS_BESIDE_SMALL: &str =
+    " af ais aix asc bof cups dasd ddb dde dos eps gif hex ifs luks mips posix tar ucs ups uri \
+    urn vax vips wmf xor zwj zws ";
+
 /// English words in small letters that start with dd and have no vowel
 pub(super) const ENGLISH_SHORT_FORMS: &str = " ddl ddr dds ddp ddx ddns ";
 
@@ -246,17 +274,17 @@ pub(super) const LATE_BAR_VNI: &str = " dc9 dcm9 dg9 dk9 dm9 dt9 ";
 
 /// English loanwords often mixed into Vietnamese that share keys with a syllable. Hand-written list.
 #[rustfmt::skip]
-pub(super) const LOAN_WORDS: &str = " app asap bar bias boom boost boot boots bot box bug burn bus case cast charm chat check \
+pub(super) const LOAN_WORDS: &str = " app asan asap bar bias boom boost boot boots bot box bug burn bus caps case cast charm chat check \
     cheers chef chip chips class clip code combo cool cost course cron cup cups deal demo \
-    design dev disk door drama dress drums error ex farm file fit fix flex fomo food form free game gas \
-    gif gift gifts gym host hosts how hub inbox jeans jet job laser last lazy lens less like \
+    design dev disk door drama dress drums error esc ex farm fax file fit fix flex fomo food form free game gas \
+    gif gift gifts gym hex host hosts how hub inbox jeans jet job kana laser last lazy lens less like \
     link list live look loop loops loot mail mask max meet meme menu mess message mix mobile \
     momo mood most nerf next norm now offer order out owner page paper park part party pass past \
-    pasta paste per pet pets plus pose post poster power pro push queen quest queue queues report \
+    pasta paste peer per pet pets plus pose post poster power pro procs push queen quest queue queues report \
     reset resort rest review roast robot room root rose router sale scan server set setup sex \
     sexy ship shop show sir six size slow smart snack sofa software sort source spa staff \
-    star start status step stock store story stress style super support surf task tasks tax \
-    taxi team test text theme themes there these tips toast tool top topic tour toxic trap \
+    star start status step stock store story stress style super support surf tar task tasks tax \
+    taxi team test text themes tips toast tool top topic tour toxic trap \
     trend trip type update user vest video view virus visa vs wax web week wow zoom ";
 
 /// Words without marks that the model has never seen, so it would add a mark nobody typed: nghen is a southern nhé

@@ -780,7 +780,9 @@ fn mixed_english_vietnamese() {
     });
     println!("Mixed, guessing on: {on} of {} sentences wrong", all.len());
     assert!(
-        bad.len() <= 80 && on <= 110,
+        // was 80 and 110 while theme always stayed English. As thêm it is right far more often, see spoken.rs, but a few
+        // sentences here do mean a theme
+        bad.len() <= 85 && on <= 114,
         "more wrong sentences than before"
     );
 }
