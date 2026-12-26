@@ -11,7 +11,7 @@ use super::{
     Candidate, Context, Engine, Evidence, Lang, Method, Token, STYLES,
 };
 use crate::model::{NONE, SENTENCE_START, UNKNOWN};
-use crate::syl::compose;
+use crate::syl::{compose, parse};
 
 /// Groups this short do not merge equal hypotheses, and keep a beam three times as wide
 const SHORT_PHRASE: usize = 4;
@@ -193,8 +193,12 @@ impl Engine {
             let capitals = word.chars().all(|c| c.is_ascii_uppercase());
             let beside = i.checked_sub(1).is_some_and(|k| small(&words[k]))
                 || words.get(i + 1).is_some_and(small);
-            if capitals && beside && listed(ACRONYMS_BESIDE_SMALL, word) {
-                for c in candidates[i].iter_mut().filter(|c| c.text != **word) {
+            if !capitals || !beside {
+                continue;
+            }
+            let known = listed(ACRONYMS_BESIDE_SMALL, word);
+            for c in candidates[i].iter_mut().filter(|c| c.text != **word) {
+                if known || self.is_unlikely_in_capitals(word, c) {
                     c.cost += ACRONYM;
                 }
             }
@@ -265,6 +269,22 @@ impl Engine {
             by_digits |= !numbered && self.marked_by_digits(word, &candidates[i]);
             previous = candidates[i].iter().map(|c| c.id).collect();
         }
+    }
+
+    /// SARS is not SÁ and REE is not RÊ: a syllable people rarely write even in small letters, or one with a letter filled
+    /// in (PIMS, PHÍM). With two marks typed it is still a word: UWF is Ừ. ĐT and other initials are not syllables
+    fn is_unlikely_in_capitals(&self, word: &str, c: &Candidate) -> bool {
+        let text = c.text.to_lowercase();
+        let syllable = c.lang == Lang::Vi && c.marks.letters > 0 && self.is_spelled_right(&text);
+        let rare = self.model.uni(c.id) >= RARE_IN_CAPITALS || c.id == UNKNOWN;
+        let filled_in = text.starts_with("ph") && !word.starts_with("PH");
+        let one_mark = c.marks.typed() == 1 || c.cost >= self.params.distant_mark;
+        syllable && one_mark && (rare || filled_in)
+    }
+
+    /// Follows the spelling rules of a syllable, also when the model does not have it
+    fn is_spelled_right(&self, text: &str) -> bool {
+        parse(text).is_some_and(|(base, tone)| self.rules.level(&base, tone) > 0)
     }
 
     /// Ừ, À, Ê typed with VNI as the first word of a sentence, not a code
