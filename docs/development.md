@@ -214,4 +214,4 @@ macOS stops passing on keys and clicks for the whole computer when an app loses 
 - There is no Fcitx5 version and no iPhone version. The desktop app does not include Japanese.
 - The page has not been viewed on a real iPhone. It has only been checked in a simulated browser, without images.
 - Without any marks, only about 77% of words in chat messages are right.
-- The Telex and VNI used for comparison are rewritten from the classic rules, not UniKey or Gõ Nhanh.
+- The Telex and VNI on the demo page and in the paper are rewritten from the classic rules, not UniKey or Gõ Nhanh. The [comparison](comparison.md) also measures the real engines of five other input methods.

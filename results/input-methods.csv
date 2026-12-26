@@ -1,0 +1,177 @@
+text,typing,keys,input_method,words,wrong_words,sentences,sentences_all_right
+news,textbook,Telex,UniKey (fcitx5),53262,81,3000,2924
+news,textbook,Telex,"OpenKey, Windows defaults",53262,84,3000,2921
+news,textbook,Telex,"OpenKey, macOS defaults",53262,116,3000,2896
+news,textbook,Telex,Go Nhanh,53262,77,3000,2928
+news,textbook,Telex,Go Key,53262,117,3000,2890
+news,textbook,Telex,Bamboo,53262,83,3000,2922
+news,textbook,Telex,Vilex Mix,53262,77,3000,2927
+news,textbook,Telex,Vilex one method,53262,77,3000,2927
+news,textbook,VNI,UniKey (fcitx5),53262,54,3000,2949
+news,textbook,VNI,"OpenKey, Windows defaults",53262,55,3000,2948
+news,textbook,VNI,"OpenKey, macOS defaults",53262,38,3000,2963
+news,textbook,VNI,Go Nhanh,53262,42,3000,2959
+news,textbook,VNI,Go Key,53262,58,3000,2943
+news,textbook,VNI,Bamboo,53262,55,3000,2948
+news,textbook,VNI,Vilex Mix,53262,67,3000,2939
+news,textbook,VNI,Vilex one method,53262,50,3000,2953
+news,mixed-order,Telex,UniKey (fcitx5),53262,86,3000,2919
+news,mixed-order,Telex,"OpenKey, Windows defaults",53262,89,3000,2916
+news,mixed-order,Telex,"OpenKey, macOS defaults",53262,128,3000,2887
+news,mixed-order,Telex,Go Nhanh,53262,82,3000,2923
+news,mixed-order,Telex,Go Key,53262,120,3000,2888
+news,mixed-order,Telex,Bamboo,53262,87,3000,2918
+news,mixed-order,Telex,Vilex Mix,53262,88,3000,2915
+news,mixed-order,Telex,Vilex one method,53262,88,3000,2915
+news,mixed-order,VNI,UniKey (fcitx5),53262,61,3000,2942
+news,mixed-order,VNI,"OpenKey, Windows defaults",53262,62,3000,2941
+news,mixed-order,VNI,"OpenKey, macOS defaults",53262,54,3000,2949
+news,mixed-order,VNI,Go Nhanh,53262,51,3000,2952
+news,mixed-order,VNI,Go Key,53262,67,3000,2936
+news,mixed-order,VNI,Bamboo,53262,61,3000,2942
+news,mixed-order,VNI,Vilex Mix,53262,75,3000,2931
+news,mixed-order,VNI,Vilex one method,53262,58,3000,2945
+news,slip-and-backspace,Telex,UniKey (fcitx5),53262,81,3000,2924
+news,slip-and-backspace,Telex,"OpenKey, Windows defaults",53262,84,3000,2921
+news,slip-and-backspace,Telex,"OpenKey, macOS defaults",53262,116,3000,2896
+news,slip-and-backspace,Telex,Go Nhanh,53262,1050,3000,2143
+news,slip-and-backspace,Telex,Go Key,53262,131,3000,2883
+news,slip-and-backspace,Telex,Bamboo,53262,83,3000,2922
+news,slip-and-backspace,Telex,Vilex Mix,53262,77,3000,2927
+news,slip-and-backspace,Telex,Vilex one method,53262,77,3000,2927
+news,slip-and-backspace,VNI,UniKey (fcitx5),53262,54,3000,2949
+news,slip-and-backspace,VNI,"OpenKey, Windows defaults",53262,55,3000,2948
+news,slip-and-backspace,VNI,"OpenKey, macOS defaults",53262,38,3000,2963
+news,slip-and-backspace,VNI,Go Nhanh,53262,194,3000,2814
+news,slip-and-backspace,VNI,Go Key,53262,58,3000,2943
+news,slip-and-backspace,VNI,Bamboo,53262,55,3000,2948
+news,slip-and-backspace,VNI,Vilex Mix,53262,66,3000,2939
+news,slip-and-backspace,VNI,Vilex one method,53262,50,3000,2953
+medical,textbook,Telex,UniKey (fcitx5),73454,229,3000,2810
+medical,textbook,Telex,"OpenKey, Windows defaults",73454,241,3000,2807
+medical,textbook,Telex,"OpenKey, macOS defaults",73454,364,3000,2724
+medical,textbook,Telex,Go Nhanh,73454,221,3000,2818
+medical,textbook,Telex,Go Key,73454,286,3000,2770
+medical,textbook,Telex,Bamboo,73454,220,3000,2819
+medical,textbook,Telex,Vilex Mix,73454,125,3000,2876
+medical,textbook,Telex,Vilex one method,73454,125,3000,2876
+medical,textbook,VNI,UniKey (fcitx5),73454,22,3000,2979
+medical,textbook,VNI,"OpenKey, Windows defaults",73454,30,3000,2979
+medical,textbook,VNI,"OpenKey, macOS defaults",73454,16,3000,2985
+medical,textbook,VNI,Go Nhanh,73454,12,3000,2988
+medical,textbook,VNI,Go Key,73454,17,3000,2984
+medical,textbook,VNI,Bamboo,73454,11,3000,2989
+medical,textbook,VNI,Vilex Mix,73454,95,3000,2909
+medical,textbook,VNI,Vilex one method,73454,32,3000,2971
+medical,mixed-order,Telex,UniKey (fcitx5),73454,231,3000,2810
+medical,mixed-order,Telex,"OpenKey, Windows defaults",73454,241,3000,2807
+medical,mixed-order,Telex,"OpenKey, macOS defaults",73454,365,3000,2723
+medical,mixed-order,Telex,Go Nhanh,73454,220,3000,2819
+medical,mixed-order,Telex,Go Key,73454,286,3000,2770
+medical,mixed-order,Telex,Bamboo,73454,220,3000,2819
+medical,mixed-order,Telex,Vilex Mix,73454,137,3000,2865
+medical,mixed-order,Telex,Vilex one method,73454,137,3000,2865
+medical,mixed-order,VNI,UniKey (fcitx5),73454,24,3000,2979
+medical,mixed-order,VNI,"OpenKey, Windows defaults",73454,30,3000,2979
+medical,mixed-order,VNI,"OpenKey, macOS defaults",73454,17,3000,2984
+medical,mixed-order,VNI,Go Nhanh,73454,12,3000,2988
+medical,mixed-order,VNI,Go Key,73454,18,3000,2983
+medical,mixed-order,VNI,Bamboo,73454,11,3000,2989
+medical,mixed-order,VNI,Vilex Mix,73454,99,3000,2905
+medical,mixed-order,VNI,Vilex one method,73454,36,3000,2967
+medical,slip-and-backspace,Telex,UniKey (fcitx5),73454,229,3000,2810
+medical,slip-and-backspace,Telex,"OpenKey, Windows defaults",73454,241,3000,2807
+medical,slip-and-backspace,Telex,"OpenKey, macOS defaults",73454,364,3000,2724
+medical,slip-and-backspace,Telex,Go Nhanh,73454,1187,3000,2046
+medical,slip-and-backspace,Telex,Go Key,73454,329,3000,2751
+medical,slip-and-backspace,Telex,Bamboo,73454,220,3000,2819
+medical,slip-and-backspace,Telex,Vilex Mix,73454,126,3000,2875
+medical,slip-and-backspace,Telex,Vilex one method,73454,126,3000,2875
+medical,slip-and-backspace,VNI,UniKey (fcitx5),73454,22,3000,2979
+medical,slip-and-backspace,VNI,"OpenKey, Windows defaults",73454,30,3000,2979
+medical,slip-and-backspace,VNI,"OpenKey, macOS defaults",73454,16,3000,2985
+medical,slip-and-backspace,VNI,Go Nhanh,73454,75,3000,2926
+medical,slip-and-backspace,VNI,Go Key,73454,17,3000,2984
+medical,slip-and-backspace,VNI,Bamboo,73454,11,3000,2989
+medical,slip-and-backspace,VNI,Vilex Mix,73454,96,3000,2908
+medical,slip-and-backspace,VNI,Vilex one method,73454,33,3000,2970
+technical,textbook,Telex,UniKey (fcitx5),37615,273,2254,2008
+technical,textbook,Telex,"OpenKey, Windows defaults",37615,299,2254,1988
+technical,textbook,Telex,"OpenKey, macOS defaults",37615,843,2254,1637
+technical,textbook,Telex,Go Nhanh,37615,69,2254,2188
+technical,textbook,Telex,Go Key,37615,533,2254,1820
+technical,textbook,Telex,Bamboo,37615,278,2254,2003
+technical,textbook,Telex,Vilex Mix,37615,122,2254,2136
+technical,textbook,Telex,Vilex one method,37615,122,2254,2136
+technical,textbook,VNI,UniKey (fcitx5),37615,1,2254,2253
+technical,textbook,VNI,"OpenKey, Windows defaults",37615,1,2254,2253
+technical,textbook,VNI,"OpenKey, macOS defaults",37615,1,2254,2253
+technical,textbook,VNI,Go Nhanh,37615,1,2254,2253
+technical,textbook,VNI,Go Key,37615,1,2254,2253
+technical,textbook,VNI,Bamboo,37615,1,2254,2253
+technical,textbook,VNI,Vilex Mix,37615,14,2254,2241
+technical,textbook,VNI,Vilex one method,37615,4,2254,2250
+technical,mixed-order,Telex,UniKey (fcitx5),37615,273,2254,2008
+technical,mixed-order,Telex,"OpenKey, Windows defaults",37615,299,2254,1988
+technical,mixed-order,Telex,"OpenKey, macOS defaults",37615,843,2254,1637
+technical,mixed-order,Telex,Go Nhanh,37615,69,2254,2188
+technical,mixed-order,Telex,Go Key,37615,533,2254,1820
+technical,mixed-order,Telex,Bamboo,37615,278,2254,2003
+technical,mixed-order,Telex,Vilex Mix,37615,131,2254,2127
+technical,mixed-order,Telex,Vilex one method,37615,131,2254,2127
+technical,mixed-order,VNI,UniKey (fcitx5),37615,1,2254,2253
+technical,mixed-order,VNI,"OpenKey, Windows defaults",37615,1,2254,2253
+technical,mixed-order,VNI,"OpenKey, macOS defaults",37615,1,2254,2253
+technical,mixed-order,VNI,Go Nhanh,37615,1,2254,2253
+technical,mixed-order,VNI,Go Key,37615,1,2254,2253
+technical,mixed-order,VNI,Bamboo,37615,1,2254,2253
+technical,mixed-order,VNI,Vilex Mix,37615,14,2254,2241
+technical,mixed-order,VNI,Vilex one method,37615,4,2254,2250
+technical,slip-and-backspace,Telex,UniKey (fcitx5),37615,273,2254,2008
+technical,slip-and-backspace,Telex,"OpenKey, Windows defaults",37615,299,2254,1988
+technical,slip-and-backspace,Telex,"OpenKey, macOS defaults",37615,843,2254,1637
+technical,slip-and-backspace,Telex,Go Nhanh,37615,730,2254,1656
+technical,slip-and-backspace,Telex,Go Key,37615,542,2254,1817
+technical,slip-and-backspace,Telex,Bamboo,37615,278,2254,2003
+technical,slip-and-backspace,Telex,Vilex Mix,37615,123,2254,2135
+technical,slip-and-backspace,Telex,Vilex one method,37615,123,2254,2135
+technical,slip-and-backspace,VNI,UniKey (fcitx5),37615,1,2254,2253
+technical,slip-and-backspace,VNI,"OpenKey, Windows defaults",37615,1,2254,2253
+technical,slip-and-backspace,VNI,"OpenKey, macOS defaults",37615,1,2254,2253
+technical,slip-and-backspace,VNI,Go Nhanh,37615,149,2254,2111
+technical,slip-and-backspace,VNI,Go Key,37615,1,2254,2253
+technical,slip-and-backspace,VNI,Bamboo,37615,1,2254,2253
+technical,slip-and-backspace,VNI,Vilex Mix,37615,15,2254,2240
+technical,slip-and-backspace,VNI,Vilex one method,37615,4,2254,2250
+english,textbook,Telex,UniKey (fcitx5),48176,6201,3000,604
+english,textbook,Telex,"OpenKey, Windows defaults",48176,6472,3000,569
+english,textbook,Telex,"OpenKey, macOS defaults",48176,14243,3000,152
+english,textbook,Telex,Go Nhanh,48176,5371,3000,721
+english,textbook,Telex,Go Key,48176,9276,3000,329
+english,textbook,Telex,Bamboo,48176,5809,3000,678
+english,textbook,Telex,Vilex Mix,48176,26,3000,2974
+english,textbook,Telex,Vilex one method,48176,26,3000,2974
+english,textbook,VNI,UniKey (fcitx5),48176,1,3000,2999
+english,textbook,VNI,"OpenKey, Windows defaults",48176,1,3000,2999
+english,textbook,VNI,"OpenKey, macOS defaults",48176,1,3000,2999
+english,textbook,VNI,Go Nhanh,48176,1,3000,2999
+english,textbook,VNI,Go Key,48176,1,3000,2999
+english,textbook,VNI,Bamboo,48176,1,3000,2999
+english,textbook,VNI,Vilex Mix,48176,20,3000,2980
+english,textbook,VNI,Vilex one method,48176,0,3000,3000
+english,slip-and-backspace,Telex,UniKey (fcitx5),48176,6203,3000,604
+english,slip-and-backspace,Telex,"OpenKey, Windows defaults",48176,6474,3000,569
+english,slip-and-backspace,Telex,"OpenKey, macOS defaults",48176,14243,3000,152
+english,slip-and-backspace,Telex,Go Nhanh,48176,5194,3000,744
+english,slip-and-backspace,Telex,Go Key,48176,9300,3000,330
+english,slip-and-backspace,Telex,Bamboo,48176,5809,3000,678
+english,slip-and-backspace,Telex,Vilex Mix,48176,32,3000,2970
+english,slip-and-backspace,Telex,Vilex one method,48176,32,3000,2970
+english,slip-and-backspace,VNI,UniKey (fcitx5),48176,1,3000,2999
+english,slip-and-backspace,VNI,"OpenKey, Windows defaults",48176,1,3000,2999
+english,slip-and-backspace,VNI,"OpenKey, macOS defaults",48176,1,3000,2999
+english,slip-and-backspace,VNI,Go Nhanh,48176,1,3000,2999
+english,slip-and-backspace,VNI,Go Key,48176,1,3000,2999
+english,slip-and-backspace,VNI,Bamboo,48176,1,3000,2999
+english,slip-and-backspace,VNI,Vilex Mix,48176,25,3000,2977
+english,slip-and-backspace,VNI,Vilex one method,48176,0,3000,3000
