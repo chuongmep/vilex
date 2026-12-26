@@ -1,18 +1,34 @@
 //! Vim and Neovim. Their command keys are letters, and nothing outside Vim can see which mode it is in, so a small
 //! plugin writes the mode to a file each time it changes.
 
-use super::config_dir;
+use super::{config_dir, Key};
 use std::{
     fs,
     path::{Path, PathBuf},
-    time::SystemTime,
+    thread::sleep,
+    time::{Duration, Instant, SystemTime},
 };
 
 const PLUGIN: &str = include_str!("vilex.vim");
 const STATE: &str = "vim.txt";
 /// Linux rounds the time of a file down by a few ms
 #[cfg(any(target_os = "linux", test))]
-const ROUNDING: std::time::Duration = std::time::Duration::from_millis(10);
+const ROUNDING: Duration = Duration::from_millis(10);
+/// Longest wait for Vim to say that it takes text, from the key that makes it do so. Someone who types fast is quicker
+/// than Vim, mostly on Windows. Windows removes a hook that takes over 300 ms
+const ANSWER: Duration = Duration::from_millis(150);
+/// Vim may keep Esc for up to a second, in case it is the start of a longer key code
+const ESCAPE: Duration = Duration::from_millis(1100);
+
+/// What the keys are
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Mode {
+    #[default]
+    Text,
+    /// text until Esc
+    Insert,
+    Commands,
+}
 
 /// What Vim last said
 #[derive(Default)]
@@ -20,14 +36,18 @@ pub(super) struct Vim {
     dir: Option<PathBuf>,
     /// time and size of the file when it was read
     seen: Option<(SystemTime, u64)>,
-    /// the keys are commands now
-    commands: bool,
+    mode: Mode,
     /// process number of that Vim, 0 if not known
     pid: u32,
     /// the app in front when Vim said so
     app: Option<String>,
     /// what was written before this belongs to a window that was left
     since: Option<SystemTime>,
+    /// when Esc was pressed in Insert mode. The keys after it are commands, even if Vim has not said so yet
+    escaped: Option<Instant>,
+    command: Command,
+    /// when a command came that makes Vim take text, and Vim has not said so yet
+    starting: Option<Instant>,
 }
 
 impl Vim {
@@ -41,34 +61,72 @@ impl Vim {
     /// Reads the file if it changed. front: the app that gets the keys, if the system tells.
     /// true: Vim told a mode since the last call, so what was typed before is over
     pub fn follow(&mut self, front: Option<&str>) -> bool {
-        let before = (self.commands, self.seen);
+        let before = (self.mode, self.seen);
         let path = self.dir.as_ref().map(|dir| dir.join(STATE));
         let stamp = path.as_ref().and_then(|path| {
             let meta = fs::metadata(path).ok()?;
             Some((meta.modified().ok()?, meta.len()))
         });
         if stamp.is_none() {
-            (self.commands, self.seen) = (false, None);
+            (self.mode, self.seen) = (Mode::Text, None);
         } else if stamp != self.seen {
             let text = path.and_then(|path| fs::read_to_string(path).ok());
             // Vim may be in the middle of writing it: look again at the next key
             if let Some((word, pid)) = text.as_deref().and_then(|t| t.trim().split_once(' ')) {
                 self.seen = stamp;
-                self.commands = word == "commands";
+                self.mode = match word {
+                    "commands" => Mode::Commands,
+                    "insert" => Mode::Insert,
+                    _ => Mode::Text,
+                };
+                self.escaped = None;
                 self.pid = pid.parse().unwrap_or(0);
                 self.app = front.map(String::from);
             }
         }
-        if self.commands && self.pid != 0 && !is_running(self.pid) {
-            self.commands = false;
+        if self.mode != Mode::Text && self.pid != 0 && !is_running(self.pid) {
+            self.mode = Mode::Text;
         }
-        (self.commands, self.seen) != before
+        (self.mode, self.seen) != before
     }
 
     /// The keys are Vim commands. front: the app that gets them
     pub fn takes(&self, front: Option<&str>) -> bool {
         let old = |(written, _): (SystemTime, u64)| self.since.is_some_and(|since| written < since);
-        self.commands && self.app.as_deref() == front && !self.seen.is_some_and(old)
+        let escaped = self.escaped.is_some_and(|at| at.elapsed() < ESCAPE);
+        let commands = self.mode == Mode::Commands || self.mode == Mode::Insert && escaped;
+        commands && self.app.as_deref() == front && !self.seen.is_some_and(old)
+    }
+
+    /// Esc is on its way to Vim
+    pub fn escape(&mut self) {
+        self.escaped = Some(Instant::now());
+        self.starting = None;
+        self.command = Command::default();
+    }
+
+    /// Before the next key: gives Vim time to say that it takes text now, if the last command was o or cw.
+    /// true: Vim told a mode, as for follow
+    pub fn wait(&mut self, front: Option<&str>) -> bool {
+        let mut told = self.follow(front);
+        let Some(start) = self.starting.take() else {
+            return told;
+        };
+        while self.takes(front) && start.elapsed() < ANSWER {
+            sleep(Duration::from_millis(2));
+            told |= self.follow(front);
+        }
+        if self.takes(front) {
+            // Esc did something else there, such as closing a list
+            self.escaped = None;
+        }
+        told
+    }
+
+    /// This key goes to Vim as a command
+    pub fn read(&mut self, key: Key) {
+        let starts = self.command.starts_text(key);
+        self.starting = starts.then(Instant::now);
     }
 
     /// IBus does not tell which app is in front, only that the keys go somewhere else from now on. If that is Vim again,
@@ -76,6 +134,61 @@ impl Vim {
     #[cfg(any(target_os = "linux", test))]
     pub fn leave(&mut self) {
         self.since = SystemTime::now().checked_sub(ROUNDING);
+    }
+}
+
+/// The part of a command typed so far, only to know when Vim starts to take text
+#[derive(Default)]
+struct Command {
+    /// c, d and others that wait for what they act on
+    operator: Option<char>,
+    /// f, r and others, whose next letter is no command
+    prefix: Option<char>,
+    /// after :, up to Enter
+    line: bool,
+}
+
+impl Command {
+    /// After this key Vim takes text: i, o, cw, ciw, gi, but not the i of diw
+    fn starts_text(&mut self, key: Key) -> bool {
+        let Key::Char(c) = key else {
+            // Backspace may leave the line, but guessing wrong there costs nothing
+            self.line &= matches!(key, Key::Backspace);
+            (self.operator, self.prefix) = (None, None);
+            return false;
+        };
+        if self.line {
+            return false;
+        }
+        match (self.prefix.take(), self.operator) {
+            // the name of a register, and the operator may still come
+            (Some('"'), _) => false,
+            (Some('g'), None) => "iI".contains(c),
+            (Some(_), None) => false,
+            (Some(_), Some(operator)) => {
+                self.operator = None;
+                operator == 'c'
+            }
+            // a count
+            (None, _) if c.is_ascii_digit() => false,
+            (None, Some(_)) if "iafFtTg'`[]".contains(c) => {
+                self.prefix = Some(c);
+                false
+            }
+            (None, Some(operator)) => {
+                self.operator = None;
+                operator == 'c'
+            }
+            (None, None) => {
+                match c {
+                    ':' => self.line = true,
+                    'c' | 'd' | 'y' | '<' | '>' | '=' | '!' => self.operator = Some(c),
+                    _ if "fFtTrgzmq@\"'`[]".contains(c) => self.prefix = Some(c),
+                    _ => {}
+                }
+                "iIaAoOsSCR/?".contains(c)
+            }
+        }
     }
 }
 
@@ -203,6 +316,26 @@ mod tests {
         vim.follow(None);
         assert!(!vim.takes(None));
         let _ = fs::remove_dir_all(dir);
+    }
+
+    /// Which keys of these commands make Vim take text, marked with a star
+    #[test]
+    fn commands_that_start_text() {
+        for want in [
+            "i*", "a*", "o*", "3o*", "cw*", "ciw*", "cfx*", "cc*", "c2w*", "gi*", "/*", "C*",
+            "\"ac$*", "dd", "diw", "yap", "dfi", "fi", "ra", "mo", "\"add", "zo", "gg", "jjj",
+            ":s/a/io/", "ddo*",
+        ] {
+            let mut command = Command::default();
+            let mut got = String::new();
+            for c in want.chars().filter(|&c| c != '*') {
+                got.push(c);
+                if command.starts_text(Key::Char(c)) {
+                    got.push('*');
+                }
+            }
+            assert_eq!(got, want);
+        }
     }
 
     #[test]

@@ -792,7 +792,34 @@ fn a_late_vim_starts_a_new_word() {
     feed(&mut a, "baif");
     a.forgetting("arrow or other key");
     assert!(a.needs_word(Key::Char('Z')));
-    a.ends_word();
+    a.escape();
     assert!(!a.needs_word(Key::Char('Z')));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Someone who types fast is quicker than Vim: the d after Esc and o comes before Vim says that it takes text
+#[test]
+fn waits_for_a_late_vim() {
+    use std::{fs::write, thread, time::Duration};
+    let dir = std::env::temp_dir().join(format!("vilex-vim-late-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("vim.txt");
+    let mut a = App::at(Some(dir.clone()));
+    write(&file, "insert 0").unwrap();
+    assert_eq!(feed(&mut a, "hocj "), "học ");
+    a.escape();
+    // Vim keeps Esc until the next key, then tells both modes at once
+    assert_eq!(feed(&mut a, "o"), "o");
+    let vim = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(40));
+        write(&file, "commands 0").unwrap();
+        write(&file, "insert 0").unwrap();
+    });
+    assert_eq!(feed(&mut a, "dd"), "đ");
+    vim.join().unwrap();
+    // Esc only closed a list and Vim stayed in Insert mode: i passes as it is, and typing goes on after a short wait
+    a.escape();
+    assert_eq!(feed(&mut a, "i"), "i");
+    assert_eq!(feed(&mut a, "dd"), "đ");
     let _ = std::fs::remove_dir_all(dir);
 }

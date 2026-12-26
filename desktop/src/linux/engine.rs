@@ -41,6 +41,7 @@ mod keys {
     pub const TAB: c_uint = 0xff09;
     pub const ENTER: c_uint = 0xff0d;
     pub const KEYPAD_ENTER: c_uint = 0xff8d;
+    pub const ESCAPE: c_uint = 0xff1b;
     pub const SHIFT_LEFT: c_uint = 0xffe1;
     pub const SHIFT_RIGHT: c_uint = 0xffe2;
     pub const CTRL_LEFT: c_uint = 0xffe3;
@@ -203,14 +204,18 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
         return false;
     }
     // the letters go to Vim itself, not to the temporary text area
-    if with(App::is_vim_command) {
+    let key = meaning(keyval, state);
+    if keyval == keys::ESCAPE && state & SHORTCUT == 0 {
+        with(App::escape);
+    }
+    if with(|a| a.is_vim_command(key)) {
         with(App::not_a_tap);
         if is_writing() {
             flush(engine);
         }
         return false;
     }
-    match meaning(keyval, state) {
+    match key {
         Key::Other => {
             with(|a| a.press(Key::Other));
             flush(engine);

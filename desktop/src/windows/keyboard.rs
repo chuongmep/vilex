@@ -159,6 +159,9 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
     if BROWSER.get() && (vk == VK_F6 || shortcut && moves_cursor_away(vk)) {
         leaves_page();
     }
+    if vk == VK_ESCAPE && !shortcut {
+        with(App::escape);
+    }
     let key = match vk {
         _ if shortcut => Key::Other,
         VK_BACK => Key::Backspace,

@@ -198,7 +198,7 @@ impl App {
 
     /// The word is over and later letters do not go on with it. After Esc they are commands: Vim waits a moment before it
     /// leaves Insert mode, and until then Z looks like a letter of the last word
-    pub fn ends_word(&mut self) {
+    fn ends_word(&mut self) {
         self.typer.forget();
         self.lost = None;
     }
@@ -311,10 +311,25 @@ impl App {
         }
     }
 
-    /// Vim gets the keys and reads them as commands: dd, ciw, :w
-    pub fn is_vim_command(&mut self) -> bool {
+    /// Vim gets this key and reads it as a command: dd, ciw, :w
+    pub fn is_vim_command(&mut self, key: Key) -> bool {
+        let front = self.front.as_ref().filter(|_| self.in_front_app);
+        let front = front.map(|app| app.id.as_str());
+        if self.vim.wait(front) {
+            self.typer.forget();
+        }
+        let yes = self.vim.takes(front);
+        if yes {
+            self.vim.read(key);
+        }
+        yes
+    }
+
+    /// Esc is about to reach the app: the word is over, and in Vim commands follow
+    pub fn escape(&mut self) {
         self.follow_vim();
-        self.vim.takes(self.key_app())
+        self.vim.escape();
+        self.ends_word();
     }
 
     /// The keys go to another window or box from now on
@@ -429,7 +444,7 @@ impl App {
         if self.mode() != Mode::Viet {
             return None;
         }
-        if self.is_vim_command() {
+        if self.is_vim_command(key) {
             self.ends_word();
             return None;
         }
@@ -468,7 +483,8 @@ impl App {
 
     /// Changes the last word to its next reading
     pub fn switch(&mut self) -> Option<Edit> {
-        if self.mode() != Mode::Viet || self.is_vim_command() {
+        self.follow_vim();
+        if self.mode() != Mode::Viet || self.vim.takes(self.key_app()) {
             return None;
         }
         let edit = self.typer.edit_switch(&mut self.engine);
