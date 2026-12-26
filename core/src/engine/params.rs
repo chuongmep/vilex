@@ -117,6 +117,8 @@ pub(super) const ODD_SYLLABLE: f32 = 10.0;
 
 /// Two o's make ô, so reading them as oo as in xoong gets a penalty
 pub(super) const LITERAL_OO: f32 = 3.0;
+/// oo for ô in a word whose other marks, two or more, are digits: D9oong2
+pub(super) const DIGITS_AND_DOUBLE_O: f32 = 8.0;
 /// A vowel mark was typed but not the bar of đ
 pub(super) const MISSING_BAR: f32 = 3.0;
 /// A tone was typed but not the bar of đ

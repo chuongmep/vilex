@@ -430,8 +430,13 @@ impl Engine {
     fn spelling_cost(&self, marks: &TypedMarks, id: u16, base: &str) -> f32 {
         let mut cost = marks.cost;
         // two o's make ô. oo as in xoong, soóc is still possible, but it must fit much better, or be
-        // typed with three o's
+        // typed with three o's. D9oong2: someone who types đ and the tone as digits would type o6 for ô
+        let by_digits = marks.digits > 1 && marks.letters == 0;
+        if marks.digits > 1 && marks.doubled[2] > 0 {
+            cost += DIGITS_AND_DOUBLE_O;
+        }
         if base.contains("oo")
+            && !by_digits
             && marks.doubled[2] == 0
             && marks.hat == 0
             && self.method != Method::Vni

@@ -491,16 +491,19 @@ fn spells_late(word: &str, keys: &[char], vni: bool) -> bool {
         found
     }
     // called for every key pressed, so rule out nearly all words before building anything
-    let first = word.chars().next().map(|c| plain(c));
-    if first != keys.first().copied()
+    let first = word.chars().next().map(|c| to_keys(&c.to_string(), vni));
+    if first.and_then(|k| k.chars().next()) != keys.first().copied()
         || keys.len() <= word.chars().count()
-        || to_keys(word, vni).len() != keys.len()
     {
         return false;
     }
+    // letter by letter, because ảrập has two tones
     let letters: Vec<Vec<char>> = word
         .chars()
         .map(|c| to_keys(&c.to_string(), vni).chars().collect())
         .collect();
+    if letters.iter().map(Vec::len).sum::<usize>() != keys.len() {
+        return false;
+    }
     fits(&letters, keys, &mut vec![])
 }
