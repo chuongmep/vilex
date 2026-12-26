@@ -234,6 +234,15 @@ const HINTS: &[Hint] = &[
         " như mưa lột ào ",
         " giận bỏ xuống hết hơi nước vào ra lên được gánh bầu cơn sạch cả linh nỗi ",
     ),
+    // zoo or zô, what people shout when they raise a glass
+    Hint {
+        raw: "zoo",
+        before: " the a in san sở ",
+        after: " park keeper ",
+        vi_before: " ba nào zô dzô một hai ",
+        vi_after: " zô nào ",
+        bound: false,
+    },
 ];
 
 /// Formulas and codes often written in capitals that match the VNI keys of a word
@@ -310,12 +319,17 @@ pub(super) const JOINED_WORDS: &[&str] = &[
     // chemistry, medicine, machines
     "ôxi", "ôxy", "ôxít", "ôxýt", "ôzôn", "nitơ", "magiê", "hyđrô", "hiđrô", "điôxít", "điôxin", "cácbon", "mêtan",
     "êtanol", "prôtêin", "văcxin", "vắcxin", "hêrôin", "côcain", "nơron", "rôbốt", "rađa", "môđun", "lôgic", "lôgíc",
+    "urê", "axêtôn", "amôniắc", "glucôzơ", "xenlulôzơ", "nơtron", "vônfram", "silicôn", "lôgarit",
     // food
     "sôcôla", "sôđa", "sođa", "xirô", "ôliu", "patê", "philê",
+    // a flower, the officer in charge of a job
+    "tigôn", "minđơ",
     // show business, sport
     "êkíp", "cátsê", "cátxê", "ghisê", "ôpêra", "karatê", "môtíp",
     // places and names. xcơ is the middle of Mát-xcơ-va
-    "matxcơva", "mátxcơva", "xcơ", "libăng", "inđônêxia", "canađa", "ảrập", "niê",
+    "matxcơva", "mátxcơva", "xcơ", "libăng", "inđônêxia", "canađa", "ảrập", "niê", "lăk",
+    "lênin", "niutơn", "napôlêông", "xêút", "irắc", "yêmen", "côoét", "gioócđani", "bănglađét", "mêhicô", "cônggô",
+    "ănggôla", "camơrun", "êtiôpia", "bêlarút", "luânđôn", "mađrít", "giơnevơ",
 ];
 
 pub(super) fn find_hint(raw: &str) -> Option<&'static Hint> {

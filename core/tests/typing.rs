@@ -1452,6 +1452,30 @@ fn numbers_after_one_capital_in_vni() {
     ]);
 }
 
+/// Loanwords written as one word, and places whose spelling is not a usual syllable
+#[test]
+fn loanwords_and_places() {
+    check(&[
+        (Method::Mix, "Masc, Leenin ", "Mác, Lênin "),
+        (Method::Mix, "phaan uree ", "phân urê "),
+        (Method::Mix, "hoa tigoon ", "hoa tigôn "),
+        (Method::Mix, "ddooji minddow ", "đội minđơ "),
+        (Method::Mix, "Arraapj Xeeuts ", "Ảrập Xêút "),
+        (Method::Mix, "A3ra6p5 Xe6u1t ", "Ảrập Xêút "),
+        (Method::Mix, "DDawks Lawk ", "Đắk Lăk "),
+        (Method::Vni, "D9a8k La8k ", "Đăk Lăk "),
+        (Method::Mix, "hang Sown DDoofng ", "hang Sơn Đoòng "),
+        (Method::Mix, "Sown D9oong2 ", "Sơn Đoòng "),
+        (Method::Mix, "hai ba zoo ", "hai ba zô "),
+        // the usual words stay
+        (Method::Mix, "ueer oair ", "uể oải "),
+        (Method::Mix, "Sown D9o6ng2 ", "Sơn Đồng "),
+        (Method::Mix, "hoong2 ", "hồng "),
+        (Method::Mix, "go to the zoo ", "go to the zoo "),
+        (Method::Mix, "DDawsk Lawsk ", "Đắk Lắk "),
+    ]);
+}
+
 #[test]
 fn one_vowel_that_starts_a_sentence_in_vni() {
     let vni = Method::Vni;
