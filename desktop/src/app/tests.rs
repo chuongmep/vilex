@@ -523,7 +523,8 @@ fn stays_off_in_chosen_apps() {
     // still remembered after reopening, and the settings window does not lose the list
     let mut window = Config::at(Some(d.clone()));
     assert_eq!(window.skipped, ["game.exe", "word.exe"]);
-    window.toggle(Item::NewStyle);
+    // telex is longer than mix: two writes of the same size in one clock tick look the same on Windows
+    window.toggle(Item::Telex);
     window.save();
     assert!(a.sync() && a.is_skipping());
     a.toggle(Item::SkipApp);
