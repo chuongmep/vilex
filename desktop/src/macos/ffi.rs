@@ -37,6 +37,7 @@ extern "C" {
         info: Ptr,
     ) -> Ptr;
     pub fn CGEventTapEnable(tap: Ptr, on: bool);
+    pub fn CGEventTapIsEnabled(tap: Ptr) -> bool;
     pub fn CGEventTapPostEvent(proxy: Ptr, e: Ptr);
     pub fn CGEventGetIntegerValueField(e: Ptr, field: u32) -> i64;
     pub fn CGEventGetFlags(e: Ptr) -> u64;
@@ -53,6 +54,7 @@ extern "C" {
     pub fn CFRelease(x: Ptr);
     pub fn CFEqual(a: Ptr, b: Ptr) -> u8;
     pub fn CFMachPortCreateRunLoopSource(a: Ptr, port: Ptr, order: isize) -> Ptr;
+    pub fn CFMachPortInvalidate(port: Ptr);
     pub fn CFRunLoopGetMain() -> Ptr;
     pub fn CFRunLoopAddSource(l: Ptr, s: Ptr, mode: Ptr);
     pub fn CFRunLoopAddTimer(l: Ptr, t: Ptr, mode: Ptr);
@@ -65,7 +67,6 @@ extern "C" {
         f: TimerProc,
         ctx: Ptr,
     ) -> Ptr;
-    pub fn CFRunLoopTimerInvalidate(t: Ptr);
     pub fn CFAbsoluteTimeGetCurrent() -> f64;
     pub static kCFRunLoopCommonModes: Ptr;
 }
@@ -84,6 +85,10 @@ extern "C" {}
 
 #[link(name = "WebKit", kind = "framework")]
 extern "C" {}
+
+extern "C" {
+    pub fn kill(pid: i32, signal: i32) -> i32;
+}
 
 #[link(name = "objc")]
 extern "C" {
@@ -144,9 +149,10 @@ pub unsafe fn application() -> Ptr {
     msg!(class(c"NSApplication"), c"sharedApplication")
 }
 
-/// Calls f after delay seconds, then again every every seconds
+/// Calls f after delay seconds, then again every every seconds. Only once if every is 0
 pub unsafe fn add_timer(delay: f64, every: f64, f: TimerProc) {
     let at = CFAbsoluteTimeGetCurrent() + delay;
     let timer = CFRunLoopTimerCreate(null_mut(), at, every, 0, 0, f, null_mut());
     CFRunLoopAddTimer(CFRunLoopGetMain(), timer, kCFRunLoopCommonModes);
+    CFRelease(timer); // the run loop keeps it
 }

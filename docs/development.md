@@ -200,6 +200,8 @@ The input method is stored under the key kieu-go (mix, telex, vni) in cai-dat.tx
 
 On macOS, the Accessibility permission belongs to the exact build it was granted to. On every launch Vilex compares its executable with the previous one (ban-da-mo.txt). If it is a new build without the permission, Vilex removes its own old permission with tccutil and asks again, so you only need to turn on Vilex under Accessibility.
 
+macOS stops passing on keys and clicks for the whole computer when an app loses this permission while it holds an event tap. So Vilex checks every second and drops its event tap when the permission is gone (check in desktop/src/macos/keyboard.rs), and cai.sh waits until every running copy has stopped before it touches the permission. The Update button up to beta.5 did not stop the running copy, because pkill on macOS skips its own parent processes. The macOS download is now called vilex-macos-arm64.tar.gz so that the old button fails before it changes anything. Never publish a release with the old name vilex-macos.tar.gz again.
+
 ## Full list of limits
 
 - All figures are simulated. No real people have tested Vilex yet.

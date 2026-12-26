@@ -13,14 +13,20 @@ use crate::{
 };
 use ffi::*;
 use std::{
+    ffi::c_void,
     fs,
     hash::Hasher,
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    ptr::null_mut,
+    thread,
+    time::{Duration, Instant},
 };
 
-/// Check every this many seconds whether the Accessibility permission was granted
-const PERMISSION_CHECK_EVERY: f64 = 2.0;
+/// Check every this many seconds whether the Accessibility permission was granted or taken away
+const PERMISSION_CHECK_EVERY: f64 = 1.0;
+/// Wait at most this long for another copy to stop
+const STOP_WAIT: Duration = Duration::from_secs(3);
 
 /// --an: open at login, without showing the window
 pub fn run(arg: Option<&str>) {
@@ -38,7 +44,6 @@ unsafe fn start(show: bool) {
     with(|_| ()); // load the model before the first key
     msg!(application(), c"setActivationPolicy:", ACCESSORY => isize);
     menu::build();
-    menu::refresh();
     let is_new = config_dir()
         .zip(std::env::current_exe().ok())
         .is_some_and(|(dir, exe)| new_build(&dir, &exe));
@@ -50,8 +55,9 @@ unsafe fn start(show: bool) {
         }
         // ask for the permission once, then wait until it is granted. No need to reopen the app
         request_permission();
-        add_timer(PERMISSION_CHECK_EVERY, PERMISSION_CHECK_EVERY, on_timer);
     }
+    menu::refresh();
+    watch_permission();
     if show {
         ui::open();
     }
@@ -66,11 +72,19 @@ unsafe fn stop_other_copies(bundle_id: Ptr) {
         c"runningApplicationsWithBundleIdentifier:",
         bundle_id => Ptr,
     );
+    let mut stopping = Vec::new();
     for i in 0..msg!(copies, c"count") as usize {
         let copy = msg!(copies, c"objectAtIndex:", i => usize);
-        if msg!(copy, c"processIdentifier") as usize as u32 != std::process::id() {
+        let pid = msg!(copy, c"processIdentifier") as usize as i32;
+        if pid > 0 && pid as u32 != std::process::id() {
             msg!(copy, c"forceTerminate");
+            stopping.push(pid);
         }
+    }
+    // forceTerminate returns at once. The permission must not be reset while an old copy still holds its event tap
+    let start = Instant::now();
+    while stopping.iter().any(|&pid| kill(pid, 0) == 0) && start.elapsed() < STOP_WAIT {
+        thread::sleep(Duration::from_millis(20));
     }
 }
 
@@ -117,12 +131,33 @@ unsafe fn request_permission() {
     AXIsProcessTrustedWithOptions(options);
 }
 
-unsafe extern "C" fn on_timer(timer: Ptr, _: Ptr) {
-    if keyboard::listen() {
-        CFRunLoopTimerInvalidate(timer);
-        CFRelease(timer);
-        menu::refresh();
-    }
+/// Watches the permission for as long as Vilex runs. macOS announces most changes, but not when Vilex is removed
+/// from the list, so a timer checks too
+unsafe fn watch_permission() {
+    let observer = new_object(
+        c"VilexPermission",
+        &[(c"changed:", on_change as *const c_void, c"v@:@")],
+    );
+    let center = msg!(class(c"NSDistributedNotificationCenter"), c"defaultCenter");
+    const DELIVER_IMMEDIATELY: usize = 4;
+    msg!(
+        center,
+        c"addObserver:selector:name:object:suspensionBehavior:",
+        observer => Ptr,
+        sel_registerName(c"changed:".as_ptr()) => Ptr,
+        string("com.apple.accessibility.api") => Ptr,
+        null_mut() => Ptr,
+        DELIVER_IMMEDIATELY => usize,
+    );
+    add_timer(PERMISSION_CHECK_EVERY, PERMISSION_CHECK_EVERY, on_timer);
+}
+
+unsafe extern "C" fn on_change(_: Ptr, _: Ptr, _: Ptr) {
+    keyboard::hold();
+}
+
+unsafe extern "C" fn on_timer(_: Ptr, _: Ptr) {
+    keyboard::check();
 }
 
 pub fn allowed() -> Option<bool> {

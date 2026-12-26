@@ -44,7 +44,7 @@ jobs:
               cp target/release/vilex.exe dist/ && cp target/release/vilex.exe out/vilex-windows-x64.exe ;;
             macos)
               ./macos/package-app.sh && cp -R target/Vilex.app dist/
-              tar -czf out/vilex-macos.tar.gz -C dist Vilex.app
+              tar -czf out/vilex-macos-arm64.tar.gz -C dist Vilex.app
               ./macos/package-dmg.sh && mv vilex-macos.dmg out/ ;;
           esac
           ls -la out
