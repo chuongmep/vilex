@@ -256,6 +256,10 @@ pub(super) const ENGLISH_ACRONYMS: &str =
 /// English words that are also a very common Vietnamese word typed with the tone before the vowel mark
 pub(super) const HAT_AFTER_TONE_WORDS: &str = " there these ";
 
+/// Names and English words in small letters that are also the full keys of a Vietnamese word: maya is mây, queen is quên.
+/// A name would have a capital
+pub(super) const NAMES_IN_SMALL: &str = " ana dana lana mari maya mori nero queen rama tana usa ";
+
 /// More acronyms, whose keys give a syllable people do write in capitals: GIF or GÌ, UPS or ÚP. They stay as typed
 /// only next to a word in small letters, where nobody writes a lone Vietnamese word in capitals
 pub(super) const ACRONYMS_BESIDE_SMALL: &str =

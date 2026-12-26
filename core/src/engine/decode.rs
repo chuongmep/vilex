@@ -4,7 +4,7 @@ use super::{
     keys::split_quotes,
     lexicon::{
         find_hint, listed, Hint, ACRONYMS_BESIDE_SMALL, CODES, HAT_AFTER_TONE_WORDS, LONE_CODES,
-        OPENING_VNI, OPENING_VOWELS,
+        NAMES_IN_SMALL, OPENING_VNI, OPENING_VOWELS,
     },
     next_english_run,
     params::*,
@@ -124,7 +124,7 @@ impl Engine {
             }
         }
         self.keep_acronyms(words, &mut candidates);
-        self.lift_hat_after_tone(words, &mut candidates);
+        self.lift_twins(words, before, &mut candidates);
         let hints: Vec<Vec<f32>> = (0..words.len())
             .map(|i| self.hint_scores(words, &candidates, i, before))
             .collect();
@@ -201,8 +201,9 @@ impl Engine {
         }
     }
 
-    /// these is thế and there is thể next to a Vietnamese word typed with its marks: These thif, nhuw there
-    fn lift_hat_after_tone(&self, words: &[&str], candidates: &mut [Vec<Candidate>]) {
+    /// these is thế and there is thể next to a Vietnamese word typed with its marks: These thif, nhuw there.
+    /// So are names in small letters, also after a Vietnamese word that is already final: hofn maya
+    fn lift_twins(&self, words: &[&str], before: Context, candidates: &mut [Vec<Candidate>]) {
         let vietnamese: Vec<bool> = words
             .iter()
             .zip(candidates.iter())
@@ -219,7 +220,15 @@ impl Engine {
         for (i, word) in words.iter().enumerate() {
             let beside = i.checked_sub(1).is_some_and(|k| vietnamese[k])
                 || vietnamese.get(i + 1).is_some_and(|v| *v);
-            if beside && listed(HAT_AFTER_TONE_WORDS, word) {
+            let after_vietnamese = i == 0 && before.lang == Lang::Vi;
+            // drag queen and queen size stay
+            let after_english = i == 0 && before.lang == Lang::En;
+            let before_loan = words.get(i + 1).is_some_and(|next| self.is_loan(next));
+            let name = word.starts_with(|c: char| c.is_ascii_lowercase())
+                && ((beside && !after_english) || after_vietnamese)
+                && !before_loan
+                && listed(NAMES_IN_SMALL, word);
+            if name || (beside && listed(HAT_AFTER_TONE_WORDS, word)) {
                 for c in candidates[i].iter_mut() {
                     if c.lang == Lang::Vi && c.text != **word {
                         c.cost -= HAT_AFTER_TONE;

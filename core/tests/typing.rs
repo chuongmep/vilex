@@ -801,6 +801,26 @@ fn missing_h_after_p() {
     }
 }
 
+/// Words of poems that share their keys with a name: mây is maya when the circumflex comes last
+#[test]
+fn names_in_small_letters() {
+    check_words(&[
+        ("gios cuoons maya ddi", "gió cuốn mây đi"),
+        ("hofn maya", "hòn mây"),
+        ("em queen anh roofi", "em quên anh rồi"),
+        ("queen nhosw", "quên nhớ"),
+        ("queen anh nhes", "quên anh nhé"),
+        ("mari mee, muoon nero", "mải mê, muôn nẻo"),
+        ("nguwowif dana", "người dân"),
+        // names, and English
+        ("nguwowif Maya", "người Maya"),
+        ("the maya calendar", "the maya calendar"),
+        ("she is a queen", "she is a queen"),
+        ("drag queen Vieejt", "drag queen Việt"),
+        ("giuwowngf queen size", "giường queen size"),
+    ]);
+}
+
 /// this is both English and the Telex keys of thí: only the next word can tell
 #[test]
 fn this_or_thi() {
