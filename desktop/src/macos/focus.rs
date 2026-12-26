@@ -3,7 +3,7 @@
 //! takes a letter: phẩm became pẩm and quá became qá.
 
 use super::ffi::*;
-use crate::app::with;
+use crate::app::{is_page, with};
 use std::{
     cell::Cell,
     ptr::null_mut,
@@ -68,22 +68,18 @@ unsafe fn ask() -> Option<bool> {
         Err(NO_VALUE) => return Some(true),
         Err(_) => return None,
     };
-    for _ in 0..MAX_DEPTH {
-        let role = role(element);
+    let mut roles = vec![];
+    while roles.len() < MAX_DEPTH {
+        roles.push(role(element));
         let parent = attribute(element, "AXParent");
         CFRelease(element);
-        let known = match role.as_str() {
-            "AXWebArea" => Some(true),
-            "AXWindow" | "AXApplication" => Some(false),
-            _ => None,
-        };
         match parent {
-            Ok(parent) if known.is_none() => element = parent,
+            Ok(parent) if is_page(&roles).is_none() => element = parent,
             Ok(parent) => {
                 CFRelease(parent);
-                return known;
+                return is_page(&roles);
             }
-            Err(_) => return known,
+            Err(_) => return is_page(&roles),
         }
     }
     CFRelease(element);

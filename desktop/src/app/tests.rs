@@ -649,15 +649,37 @@ fn a_page_that_drops_the_narrow_space_loses_no_letter() {
             "bản",
             "ản",
         ),
+        // in claude.ai on Firefox
+        (
+            "ddax suwar looxi chuwx vaf roofi ddos nha ",
+            "đã sửa lỗi chữ và rồi đó nha ",
+            "sửa",
+            "ửa",
+        ),
+        (
+            "ddax suwar looxi chuwx vaf roofi ddos nha ",
+            "đã sửa lỗi chữ và rồi đó nha ",
+            "và",
+            "à",
+        ),
+        (
+            "tooi ddax giups cacs sarn phaamr product ",
+            "tôi đã giúp các sản phẩm product ",
+            "phẩm",
+            "pẩm",
+        ),
     ] {
         let type_all = |in_page| {
             (0..keys.len())
                 .map(|at| in_a_page_dropping_clear(keys, at, in_page))
                 .collect::<Vec<_>>()
         };
-        assert!(type_all(Some(true)).iter().all(|got| got == want), "{want}");
-        // without knowing where the cursor is, exactly the reported mistake can happen
+        // None: Firefox often does not say where the cursor is
+        for in_page in [Some(true), None] {
+            assert!(type_all(in_page).iter().all(|got| got == want), "{want}");
+        }
+        // typing CLEAR in a page makes exactly the reported mistake
         let wrong = want.replace(word, reported);
-        assert!(type_all(None).contains(&wrong), "{wrong}");
+        assert!(type_all(Some(false)).contains(&wrong), "{wrong}");
     }
 }
