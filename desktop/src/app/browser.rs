@@ -57,12 +57,26 @@ pub fn is_browser(name: &str) -> bool {
     }
 }
 
-/// Whether to type CLEAR and one more backspace before a fix. Not inside a web page: a page may drop CLEAR,
-/// and then the extra backspace takes the letter before the fix, so sửa becomes ửa.
-/// in_page: None if the browser does not tell
+/// Whether to type CLEAR and one more backspace before a fix. Only when the cursor is known to be in the address bar:
+/// a page may drop CLEAR, and then the extra backspace takes the letter before the fix, so sửa becomes ửa.
+/// in_page: None if the browser does not tell. A suggestion left in the address bar is easier to live with
+/// than a letter lost in a message
 #[cfg(any(target_os = "macos", test))]
 pub fn needs_clear(app: &str, in_page: impl FnOnce() -> Option<bool>) -> bool {
-    is_browser(app) && in_page() != Some(true)
+    is_browser(app) && in_page() == Some(false)
+}
+
+/// Whether the cursor is in a web page. roles: Accessibility roles, from the element with the cursor up to its window.
+/// None: they do not say. Firefox names only its window or a group in it until something turns its support on
+#[cfg(any(target_os = "macos", test))]
+pub fn is_page(roles: &[String]) -> Option<bool> {
+    const TEXT_BOXES: &[&str] = &["AXTextField", "AXComboBox", "AXTextArea"];
+    let first = roles.first()?;
+    match roles.last()?.as_str() {
+        "AXWebArea" => Some(true),
+        "AXWindow" | "AXApplication" if TEXT_BOXES.contains(&first.as_str()) => Some(false),
+        _ => None,
+    }
 }
 
 #[cfg(all(test, not(target_os = "macos")))]
@@ -89,5 +103,26 @@ mod tests {
         // the Claude app is no browser: fixes there never type CLEAR
         let claude = "com.anthropic.claudefordesktop";
         assert!(!MACOS_PREFIXES.iter().any(|p| claude.starts_with(p)));
+    }
+
+    #[test]
+    fn only_a_text_box_outside_the_page_is_the_address_bar() {
+        for (roles, want) in [
+            ("AXTextField AXGroup AXToolbar AXWindow", Some(false)),
+            ("AXComboBox AXGroup AXWindow", Some(false)),
+            ("AXTextArea AXGroup AXWebArea", Some(true)),
+            // the page itself has the cursor
+            ("AXWebArea", Some(true)),
+            // the browser does not name the box
+            ("AXWindow", None),
+            ("AXGroup AXWindow", None),
+            // the way up is cut short
+            ("AXTextArea AXGroup", None),
+            ("", None),
+        ] {
+            let roles: Vec<String> = roles.split(' ').map(String::from).collect();
+            assert_eq!(is_page(&roles), want, "{roles:?}");
+        }
+        assert_eq!(is_page(&[]), None);
     }
 }
