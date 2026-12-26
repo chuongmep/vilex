@@ -85,6 +85,9 @@ impl App {
             yielded: false,
         };
         app.apply();
+        if let Some(digits) = app.config.digits {
+            app.engine.expect_digits(digits);
+        }
         app
     }
 
@@ -135,6 +138,15 @@ impl App {
             .collect();
         self.config.save_words();
         self.seen = self.config.stamp();
+    }
+
+    /// Remembers how marks are typed for the next launch. Writes only when that changes, which is rare
+    fn save_habit(&mut self) {
+        let digits = self.engine.types_digits();
+        if digits.is_some() && digits != self.config.digits {
+            self.config.digits = digits;
+            self.config.save_habit();
+        }
     }
 
     /// Adds a line to the diagnostic log, if the user turned it on. Never pass keys or text here
@@ -254,6 +266,9 @@ impl App {
                     self.save_words();
                 }
                 let edit = self.typer.edit_key(&mut self.engine, c);
+                if !is_word(c) {
+                    self.save_habit();
+                }
                 let as_typed = edit.delete == 0 && edit.insert.chars().eq([c]);
                 (!as_typed).then_some(edit)
             }
@@ -264,6 +279,7 @@ impl App {
             Key::Close => {
                 self.save_words();
                 let edit = self.typer.edit_close(&mut self.engine);
+                self.save_habit();
                 (!edit.is_empty()).then_some(edit)
             }
             Key::Other => {
