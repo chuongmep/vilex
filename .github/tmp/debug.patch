@@ -1,0 +1,100 @@
+diff --git a/desktop/src/windows/admin.rs b/desktop/src/windows/admin.rs
+index e054a99..a508320 100644
+--- a/desktop/src/windows/admin.rs
++++ b/desktop/src/windows/admin.rs
+@@ -91,7 +91,7 @@ unsafe fn is_out_of_reach(window: Ptr) -> bool {
+ pub unsafe fn warn(window: Ptr, app: &FrontApp) {
+     // it always runs as administrator, and nobody writes there
+     let is_task_manager = app.id == "taskmgr.exe";
+-    if TOLD.get() || is_task_manager || !is_out_of_reach(window) {
++    if TOLD.get() || is_task_manager || !(is_out_of_reach(window) || std::env::var("VT").is_ok() && app.id == "powershell.exe") {
+         return;
+     }
+     TOLD.set(tray::explain_admin(&app.name));
+diff --git a/desktop/src/windows/keyboard.rs b/desktop/src/windows/keyboard.rs
+index 5a08ddf..b3f67ef 100644
+--- a/desktop/src/windows/keyboard.rs
++++ b/desktop/src/windows/keyboard.rs
+@@ -188,6 +188,7 @@ pub unsafe fn follow_front_window() -> Ptr {
+         with(|a| a.typer.forget());
+         let path = program_of_window(front);
+         BROWSER.set(is_browser(&path));
++        super::password::log(&format!("front {:x} {}", front as usize, super::password::about(front as usize)));
+         // the tray menu acts on the app before it, so the taskbar and the menu itself do not count
+         if front != tray::window() && !is_taskbar(front) {
+             let app = front_app(&path);
+@@ -418,6 +419,7 @@ pub unsafe fn send(edit: &Edit, then: Option<(u16, u16)>) {
+     let mut inputs = Vec::with_capacity(2 * (edit.delete + edit.insert.len() + 3));
+     // a page may drop CLEAR, and then the extra backspace takes the letter before the fix, so sửa becomes ửa
+     let clear = edit.delete > 0 && BROWSER.get() && !in_page();
++    super::password::log(&format!("send delete={} insert={} clear={clear} page={}", edit.delete, edit.insert, in_page()));
+     if clear {
+         inputs.extend(press(0, CLEAR as u16, KEYEVENTF_UNICODE));
+     } else if edit.delete > 0 && !BROWSER.get() && may_suggest(GetForegroundWindow()) {
+diff --git a/desktop/src/windows/password.rs b/desktop/src/windows/password.rs
+index 0f2c009..416177d 100644
+--- a/desktop/src/windows/password.rs
++++ b/desktop/src/windows/password.rs
+@@ -127,16 +127,37 @@ unsafe extern "system" fn on_focus(_: Ptr, _: u32, hwnd: Ptr, _: i32, _: i32, _:
+     const GA_ROOT: u32 = 2; // comparable with GetForegroundWindow
+     FOCUSED.store(GetAncestor(hwnd, GA_ROOT) as usize, Relaxed);
+     FOCUS_MOVED.store(true, Relaxed);
++    log("focus event");
++}
++
++pub unsafe fn about(window: usize) -> String {
++    let mut pid = 0;
++    let thread = GetWindowThreadProcessId(window as Ptr, &mut pid);
++    let mut buffer = [0u16; 64];
++    let len = GetClassNameW(window as Ptr, buffer.as_mut_ptr(), 64);
++    let class = String::from_utf16_lossy(&buffer[..len.max(0) as usize]);
++    let path = program(pid);
++    format!("thread={thread} pid={pid} class={class} path={path} err={}", GetLastError())
++}
++
++pub fn log(line: &str) {
++    use std::io::Write;
++    let path = std::env::temp_dir().join("page.txt");
++    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
++        let _ = writeln!(f, "{} {line}", unsafe { GetTickCount() });
++    }
+ }
+ 
+ unsafe fn check_focus(automation: Ptr) {
+     let window = FOCUSED.load(Relaxed);
++    let t0 = GetTickCount();
+     let element = focused_element(automation);
+     let mark = |yes: bool| if yes { window } else { 0 };
+     let secret = element.is_some_and(|element| is_password(element));
+     SECRET.store(mark(secret), Relaxed);
+     let page = element.is_some_and(|e| is_browser_window(window) && is_in_page(automation, e));
+     PAGE.store(mark(page), Relaxed);
++    log(&format!("check page={page} element={} took={} window={window:x} {}", element.is_some(), GetTickCount() - t0, about(window)));
+     if let Some(element) = element {
+         release(element);
+     }
+diff --git a/desktop/src/windows/tray.rs b/desktop/src/windows/tray.rs
+index 1f90bc7..28df515 100644
+--- a/desktop/src/windows/tray.rs
++++ b/desktop/src/windows/tray.rs
+@@ -187,7 +187,8 @@ pub unsafe fn tray(action: TrayAction) {
+         (Mode::Paused, true) => "Vilex is paused for another input method",
+     });
+     data.tip[..tip.len()].copy_from_slice(&tip);
+-    Shell_NotifyIconW(action as u32, &data);
++    let ok = Shell_NotifyIconW(action as u32, &data);
++    super::password::log(&format!("icon {ok} action={} err={}", action as u32, GetLastError()));
+     let old = ICON.replace(data.icon);
+     if !old.is_null() {
+         DestroyIcon(old);
+@@ -225,7 +226,9 @@ pub unsafe fn explain_admin(app: &str) -> bool {
+     };
+     copy(&mut data.title, &title);
+     copy(&mut data.info, text);
+-    Shell_NotifyIconW(TrayAction::Update as u32, &data) != 0
++    let ok = Shell_NotifyIconW(TrayAction::Update as u32, &data);
++    super::password::log(&format!("notice {ok} for {app} err={}", GetLastError()));
++    ok != 0
+ }
+ 
+ /// Letter V on red when on, letter E on gray when off, two bars when paused

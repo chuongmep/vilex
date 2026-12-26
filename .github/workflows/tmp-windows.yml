@@ -1,0 +1,38 @@
+name: tmp-windows
+on: { push: { branches: [claude/tmp-windows-tests] } }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - shell: bash
+        run: |
+          mkdir o; export RUSTFLAGS="-C target-feature=+crt-static"; cd desktop
+          cargo test --release 2>&1 | tail -45
+          cargo build --release && cp target/release/vilex.exe ../o/new.exe
+          git checkout aff7bb0 -- . && touch src/main.rs src/app/*.rs src/windows/*.rs && cargo build --release && cp target/release/vilex.exe ../o/pr104.exe
+          curl -sfL -o ../o/beta10.exe https://github.com/chuongmep/vilex/releases/download/v0.1.0-beta.10/vilex-windows-x64.exe
+          cp ../o/new.exe ../o/none.exe; ls -la ../o; md5sum ../o/*
+      - uses: actions/upload-artifact@v7
+        with: { name: exe, path: o }
+  loss:
+    needs: build
+    strategy: { fail-fast: false, matrix: { exe: [none, beta10, new], os: [windows-2025, windows-11-arm] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env: { APPS: "loss", CHOCO: "", EXE: "${{ matrix.exe }}" }
+    steps: &steps
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: exe, path: built }
+      - run: Copy-Item built/$env:EXE.exe built/vilex.exe; powershell -NoProfile -ExecutionPolicy Bypass -File .github/tmp/win.ps1; exit 0
+  vim:
+    needs: build
+    strategy: { fail-fast: false, matrix: { exe: [pr104, new], os: [windows-2025, windows-11-arm] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env: { APPS: "vimfast", CHOCO: "", EXE: "${{ matrix.exe }}" }
+    steps: *steps
