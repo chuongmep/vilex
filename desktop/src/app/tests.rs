@@ -602,3 +602,52 @@ fn stays_off_in_chosen_apps() {
     assert_eq!(Config::at(Some(d.clone())).skipped, ["game.exe"]);
     let _ = fs::remove_dir_all(d);
 }
+
+/// Types into a web page that drops CLEAR at one fix, the way the macOS keyboard layer sends each fix
+#[cfg(not(target_os = "macos"))]
+fn in_a_page_dropping_clear(keys: &str, at: usize, in_page: Option<bool>) -> String {
+    let mut a = App::at(None);
+    let mut out: Vec<char> = vec![];
+    let mut fixes = 0;
+    for c in keys.chars() {
+        let Some(edit) = a.press(Key::Char(c)) else {
+            out.push(c);
+            continue;
+        };
+        if edit.delete > 0 {
+            // CLEAR is gone, but the backspace meant for it still arrives
+            if browser::needs_clear("chrome.exe", || in_page) && fixes == at {
+                out.pop();
+            }
+            fixes += 1;
+        }
+        edit.apply(&mut out);
+    }
+    out.iter().collect()
+}
+
+/// Reported on macOS: sửa came out as ửa, phẩm as pẩm and quá as qá, in sentences that were otherwise right
+#[test]
+#[cfg(not(target_os = "macos"))]
+fn a_page_that_drops_the_narrow_space_loses_no_letter() {
+    for (keys, want, word, reported) in [
+        (
+            "markup laf suwar looxi hay laf report aj ",
+            "markup là sửa lỗi hay là report ạ ",
+            "sửa",
+            "ửa",
+        ),
+        ("sarn phaamr ", "sản phẩm ", "phẩm", "pẩm"),
+        ("phuwcs tapj quas ", "phức tạp quá ", "quá", "qá"),
+    ] {
+        let type_all = |in_page| {
+            (0..keys.len())
+                .map(|at| in_a_page_dropping_clear(keys, at, in_page))
+                .collect::<Vec<_>>()
+        };
+        assert!(type_all(Some(true)).iter().all(|got| got == want), "{want}");
+        // without knowing where the cursor is, exactly the reported mistake can happen
+        let wrong = want.replace(word, reported);
+        assert!(type_all(None).contains(&wrong), "{wrong}");
+    }
+}
