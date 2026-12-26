@@ -354,6 +354,7 @@ fn only_a_shift_tap_turns_va_back_into_vaf() {
     a.mod_key_in_shortcut(Mod::Shift, true);
     assert_eq!(a.mod_key(Mod::Shift, false), None);
 
+    a.waited += 1000;
     for want in ["kiểm tra trong dev vaf ", "kiểm tra trong dev và "] {
         a.mod_key(Mod::Shift, true);
         assert_eq!(a.mod_key(Mod::Shift, false), Some(Tap::Switch));
@@ -483,4 +484,61 @@ fn diagnostics_hold_reasons_but_no_text() {
             "input source: another input method",
         ]
     );
+}
+
+/// Types a sentence, with a short tap on Shift that starts `pause` ms after the key at `at`
+fn with_a_shift_tap(keys: &str, at: usize, pause: u128) -> String {
+    let mut a = App::at(None);
+    let mut out: Vec<char> = vec![];
+    for (i, c) in keys.chars().enumerate() {
+        a.waited += 120;
+        match a.press(Key::Char(c)) {
+            None => out.push(c),
+            Some(edit) => edit.apply(&mut out),
+        }
+        if i == at {
+            a.waited += pause;
+            a.mod_key(Mod::Shift, true);
+            a.waited += 60;
+            if a.mod_key(Mod::Shift, false) == Some(Tap::Switch) {
+                a.switch().into_iter().for_each(|e| e.apply(&mut out));
+            }
+        }
+    }
+    out.iter().collect()
+}
+
+/// Reported on macOS: và came out as vaf and mà as maf, once each in sentences that were otherwise right.
+/// The little finger types a and rests above the left Shift. A brush on Shift while typing on must not
+/// count as the tap that changes a word, wherever in the sentence it happens
+#[test]
+fn a_brush_on_shift_while_typing_changes_nothing() {
+    for (keys, want) in [
+        (
+            "ddaay laf vaasn ddeef maf tooi . Chuwx maf trong ddoanj vawn ",
+            "đây là vấn đề mà tôi . Chữ mà trong đoạn văn ",
+        ),
+        (
+            "kieerm tra laji trong dev vaf cho bieets ",
+            "kiểm tra lại trong dev và cho biết ",
+        ),
+        ("booj gox vaf dieenx ddafn ", "bộ gõ và diễn đàn "),
+        ("thieetj laf phuwcs tapj quas ", "thiệt là phức tạp quá "),
+    ] {
+        for at in 0..keys.len() {
+            for pause in [0, 40, 100, 150] {
+                let got = with_a_shift_tap(keys, at, pause);
+                assert_eq!(got, want, "Shift {pause} ms after key {at}");
+            }
+        }
+    }
+}
+
+/// Someone who looks at the word and then taps Shift still gets the next reading
+#[test]
+fn a_shift_tap_after_a_pause_still_changes_the_word() {
+    for pause in [250, 500, 3000] {
+        assert_eq!(with_a_shift_tap("maf", 2, pause), "maf", "{pause} ms");
+        assert_eq!(with_a_shift_tap("mix ", 3, pause), "mĩ ", "{pause} ms");
+    }
 }

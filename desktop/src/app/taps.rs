@@ -2,6 +2,9 @@
 
 /// Holding longer than this is not a tap
 const MAX_TAP_MS: u128 = 400;
+/// Shift or Ctrl pressed this soon after another key is a finger brushing it while typing on: the little
+/// finger that types a rests above the left Shift. Someone fixing a word looks at it first, which takes longer
+const MIN_PAUSE_MS: u128 = 200;
 /// Holding Ctrl+Shift longer than this means something else, such as dragging. Wide enough for unhurried people.
 /// Shorter on Linux: IBus does not report mouse clicks, so in xterm only the time tells Ctrl+Shift+click from a tap
 const MAX_TOGGLE_MS: u128 = if cfg!(target_os = "linux") {
@@ -36,9 +39,23 @@ pub struct Taps {
     clean: bool,
     /// when the hold started, or when both keys were down, in milliseconds
     since: u128,
+    /// when the latest other key was pressed
+    last_key: Option<u128>,
 }
 
 impl Taps {
+    /// Another key was pressed
+    pub(super) fn key(&mut self, ms: u128) {
+        self.last_key = Some(ms);
+        self.interrupt();
+    }
+
+    /// The current hold began while still typing
+    pub(super) fn is_brush(&self) -> bool {
+        self.last_key
+            .is_some_and(|key| self.since < key + MIN_PAUSE_MS)
+    }
+
     pub(super) fn down(&mut self, modifier: Mod, ms: u128) {
         let held = match modifier {
             Mod::Shift => &mut self.shift,

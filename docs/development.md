@@ -180,7 +180,9 @@ The window is a separate process of the same executable and only lives while it 
 
 thoi-quen.txt in the same folder holds one word, telex or vni: how you type marks. It lets A2 give À as the very first word after a restart for someone who types VNI. It is written only when that changes and never holds keys or text.
 
-To find out why a word was left with its raw keys on macOS, such as vaf for và, create an empty chan-doan.txt in that folder. Vilex then adds the UTC time and the reason each time it forgets a word that is being typed (mouse click, shortcut, other key, settings change), when the system pauses the event tap, when the input source changes and when the switch key changes a word. It never writes keys or text, stops at 64 KB, and writes nothing once the file is deleted.
+A tap on Shift counts only when Shift goes down at least 200 ms after the last key (MIN_PAUSE_MS in desktop/src/app/taps.rs and page/js/key-capture.js). The little finger that types a rests above the left Shift, and a brush while typing on turned mà back into maf.
+
+To find out why a word was left with its raw keys on macOS, such as vaf for và, create an empty chan-doan.txt in that folder. Vilex then adds the UTC time and the reason each time it forgets a word that is being typed (mouse click, shortcut, other key, settings change), when the system pauses the event tap, when the input source changes and when the switch key changes a word or is ignored. It never writes keys or text, stops at 64 KB, and writes nothing once the file is deleted.
 
 The window has no system title bar on Windows and macOS: the minimize button, the close button and the drag area are in ui/settings.html.
 

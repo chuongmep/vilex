@@ -140,6 +140,17 @@ clear();
 for (const key of ['caps', 'D', 'd', 'i', ' ', 'h', 'o', 'c', 'j', ' ', 'switch']) tapKey(key);
 check('typing with the on-screen keyboard', box.value, 'Đi hocj ');
 
+// ---- a finger brushing Shift while typing on is not a tap: mà must not go back to maf
+clear();
+type(box, 'maf');
+keyEvent('keydown', 'f');
+keyEvent('keyup', 'f');
+tapShift(box);
+check('Shift right after a letter does not change the word', box.value, 'mà');
+await new Promise(done => setTimeout(done, 250));
+tapShift(box);
+check('Shift after a pause changes the word', box.value, 'maf');
+
 // ---- tap Shift with text selected: changes the word, does not delete the selection
 
 clear();
