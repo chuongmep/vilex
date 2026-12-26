@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="356" viewBox="0 0 900 356" role="img" aria-label="Wrong words per 1,000 for Vilex and five other input methods" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">
+<rect width="900" height="356" rx="8" fill="#ffffff"/>
+<text x="20" y="34" font-size="18" font-weight="600" fill="#1f2328">Wrong words per 1,000, shorter is better</text>
+<text x="20" y="55" font-size="13" fill="#59636e">Same keys fed to each real typing engine. Each column has its own scale.</text>
+<text x="158" y="88" font-size="14" font-weight="600" fill="#1f2328">English, Telex on</text><path d="M158 100V336" stroke="#d1d9e0"/>
+<text x="412" y="88" font-size="14" font-weight="600" fill="#1f2328">Vietnamese, Telex</text><path d="M412 100V336" stroke="#d1d9e0"/>
+<text x="666" y="88" font-size="14" font-weight="600" fill="#1f2328">Vietnamese, VNI</text><path d="M666 100V336" stroke="#d1d9e0"/>
+<text x="146" y="121" text-anchor="end" font-size="13" font-weight="600" fill="#1f2328">Vilex, Mix (default)</text>
+<path d="M158 106h1.0q1.0 0 1.0 1.0v18.0q0 1.0 -1.0 1.0h-1.0z" fill="#b8281e"/>
+<text x="167" y="121" font-size="13" font-weight="600" fill="#1f2328">0.5</text>
+<path d="M412 106h55.6q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-55.6z" fill="#b8281e"/>
+<text x="479" y="121" font-size="13" font-weight="600" fill="#1f2328">2.0</text>
+<path d="M666 106h166.0q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-166.0z" fill="#b8281e"/>
+<text x="843" y="121" font-size="13" font-weight="600" fill="#1f2328">1.1</text>
+<text x="146" y="154" text-anchor="end" font-size="13" font-weight="600" fill="#1f2328">Vilex, one method</text>
+<path d="M158 139h1.0q1.0 0 1.0 1.0v18.0q0 1.0 -1.0 1.0h-1.0z" fill="#b8281e"/>
+<text x="167" y="154" font-size="13" font-weight="600" fill="#1f2328">0.5</text>
+<path d="M412 139h55.6q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-55.6z" fill="#b8281e"/>
+<text x="479" y="154" font-size="13" font-weight="600" fill="#1f2328">2.0</text>
+<path d="M666 139h73.3q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-73.3z" fill="#b8281e"/>
+<text x="750" y="154" font-size="13" font-weight="600" fill="#1f2328">0.5</text>
+<text x="146" y="187" text-anchor="end" font-size="13" fill="#1f2328">Gõ Nhanh</text>
+<path d="M158 172h94.5q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-94.5z" fill="#b9bfc6"/>
+<text x="263" y="187" font-size="13" fill="#1f2328">111.5</text>
+<path d="M412 172h61.6q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-61.6z" fill="#b9bfc6"/>
+<text x="485" y="187" font-size="13" fill="#1f2328">2.2</text>
+<path d="M666 172h42.4q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-42.4z" fill="#b9bfc6"/>
+<text x="719" y="187" font-size="13" fill="#1f2328">0.3</text>
+<text x="146" y="220" text-anchor="end" font-size="13" fill="#1f2328">Bamboo</text>
+<path d="M158 205h102.5q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-102.5z" fill="#b9bfc6"/>
+<text x="272" y="220" font-size="13" fill="#1f2328">120.6</text>
+<path d="M412 205h100.4q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-100.4z" fill="#b9bfc6"/>
+<text x="523" y="220" font-size="13" fill="#1f2328">3.5</text>
+<path d="M666 205h57.8q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-57.8z" fill="#b9bfc6"/>
+<text x="735" y="220" font-size="13" fill="#1f2328">0.4</text>
+<text x="146" y="253" text-anchor="end" font-size="13" fill="#1f2328">UniKey (fcitx5)</text>
+<path d="M158 238h109.7q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-109.7z" fill="#b9bfc6"/>
+<text x="279" y="253" font-size="13" fill="#1f2328">128.7</text>
+<path d="M412 238h100.4q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-100.4z" fill="#b9bfc6"/>
+<text x="523" y="253" font-size="13" fill="#1f2328">3.5</text>
+<path d="M666 238h73.3q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-73.3z" fill="#b9bfc6"/>
+<text x="750" y="253" font-size="13" fill="#1f2328">0.5</text>
+<text x="146" y="286" text-anchor="end" font-size="13" fill="#1f2328">OpenKey</text>
+<path d="M158 271h114.6q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-114.6z" fill="#b9bfc6"/>
+<text x="284" y="286" font-size="13" fill="#1f2328">134.3</text>
+<path d="M412 271h109.3q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-109.3z" fill="#b9bfc6"/>
+<text x="532" y="286" font-size="13" fill="#1f2328">3.8</text>
+<path d="M666 271h73.3q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-73.3z" fill="#b9bfc6"/>
+<text x="750" y="286" font-size="13" fill="#1f2328">0.5</text>
+<text x="146" y="319" text-anchor="end" font-size="13" fill="#1f2328">Gõ Key</text>
+<path d="M158 304h166.0q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-166.0z" fill="#b9bfc6"/>
+<text x="335" y="319" font-size="13" fill="#1f2328">192.5</text>
+<path d="M412 304h166.0q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-166.0z" fill="#b9bfc6"/>
+<text x="589" y="319" font-size="13" fill="#1f2328">5.7</text>
+<path d="M666 304h73.3q4.0 0 4.0 4.0v12.0q0 4.0 -4.0 4.0h-73.3z" fill="#b9bfc6"/>
+<text x="750" y="319" font-size="13" fill="#1f2328">0.5</text>
+</svg>

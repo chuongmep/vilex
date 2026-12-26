@@ -40,16 +40,43 @@ The Vilex window has an Input method setting:
 
 The window can be shown in Vietnamese or English. Press VI or EN at the top to switch. This page uses the English labels.
 
-## Accuracy
+## Compared with other input methods
 
-Share of words that come out right before tapping Shift, measured by simulation. No real people have tested it yet:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/comparison-dark.svg">
+  <img src="docs/images/comparison-light.svg" width="900" alt="Wrong words per 1,000. English with Telex on: Vilex 0.5, Gõ Nhanh 111.5, Bamboo 120.6, UniKey 128.7, OpenKey 134.3, Gõ Key 192.5. Vietnamese with Telex: Vilex 2.0, Gõ Nhanh 2.2, Bamboo 3.5, UniKey 3.5, OpenKey 3.8, Gõ Key 5.7. Vietnamese with VNI: Vilex 1.1 in Mix and 0.5 in VNI, Gõ Nhanh 0.3, Bamboo 0.4, UniKey, OpenKey and Gõ Key 0.5.">
+</picture>
 
-| Real text | Telex with syllable check | VNI | Vilex |
-| --- | --- | --- | --- |
-| English on the web, 171,530 words | 87.56% | 100% | 99.95% |
-| Vietnamese chat messages, 13,035 words | 99.82% | 99.99% | 99.82% with Telex keys, 99.88% with VNI keys |
+Measured on 26 December 2026 with Vilex 0.1.0-beta.6, on 164,331 Vietnamese and 48,176 English words that were not used to tune Vilex.
 
-Every code change also runs almost 400,000 generated cases, from a single word to whole paragraphs. The method and the cases that still fail are described in the [paper](paper/vilex.pdf).
+- **English while Telex is on:** Vilex is far ahead. The others turn common words such as of, is and this into ò, í and thí, so their users switch to English mode first.
+- **Vietnamese with Telex:** Vilex and Gõ Nhanh are nearly level, ahead of the rest.
+- **Vietnamese with VNI:** Vilex in Mix is the weakest of the group. Choosing the VNI method in the Vilex window halves its errors. All of them get more than 99.8% of words right.
+
+This is a simulation of the typing engines only. It does not cover trouble inside particular apps, where the older tools have had years of fixes.
+
+### Where each tool stands
+
+Checked on 26 December 2026. The first six were measured. For the others the table repeats what their makers or the linked pages say, and we have no accuracy figures.
+
+| Tool | Runs on | Latest release | Good at | Not so good at |
+| --- | --- | --- | --- | --- |
+| **Vilex** | Windows, macOS (Apple chip), Linux (IBus) | 0.1.0-beta.6, Dec 2026 | English and Vietnamese together with no switching, Telex and VNI mixed, one key to change a wrong word | Still a beta with little testing on real computers. No text shortcuts, no older encodings such as TCVN3. Gets props and Hooks wrong in Vietnamese text |
+| **[Gõ Nhanh](https://github.com/khaphanspace/gonhanh.org)** | macOS, Linux (beta) | 1.0.165, Oct 2026 | Fewest errors with VNI and in technical text with Telex. Text shortcuts, remembers on or off per app, Esc brings back the typed keys | With Telex, deleting a mistyped letter can lose the mark: 18.1 wrong words per 1,000 when typing with slips. Windows version not released yet |
+| **[Bamboo](https://github.com/BambooEngine/ibus-bamboo)** | Linux (IBus) | 0.8.5, May 2026 | Very accurate with VNI, many typing styles and encodings, text shortcuts, can skip chosen apps | Its own README warns that it may not be maintained and suggests fcitx5-unikey |
+| **[UniKey for Fcitx5](https://github.com/fcitx/fcitx5-unikey)** | Linux (Fcitx5) | 5.1.13, Nov 2026 | Familiar UniKey behavior, actively maintained, text shortcuts | Breaks more English words in Vietnamese text with Telex, such as array and useState |
+| **[OpenKey](https://github.com/tuyenvm/OpenKey)** | macOS, Windows | 2.0.5, Mar 2022 | Many options, text shortcuts, remembers the language per app, converts old encodings | No new release since 2022, though the code still changes. Restoring English words is off by default on macOS |
+| **[Gõ Key](https://github.com/huytd/goxkey)** | macOS | 0.3.1, Apr 2026 | Small and simple, text shortcuts, on or off per app | Most errors with Telex, in both languages |
+| **[UniKey](https://www.unikey.org/en)**, not measured | Windows | 4.6 RC2, Sep 2023. ARM64 build, Jun 2025 | Tiny, no installation, many encodings, text shortcuts, on or off per app | No newer release for ordinary PCs since 2023 |
+| **[EVKey](https://evkeyvn.com)**, not measured | Windows, macOS | [6.2.1 for Windows, Dec 2026](https://github.com/lamquangminh/EVKey) | Settings per app, fixes for browsers and games, text shortcuts | [Reported as closed source](https://phongvu.vn/cong-nghe/bo-go-tieng-viet-evkey-ngung-phat-trien/). That article also reported it discontinued in 2025, but updates have resumed |
+| **[PHTV](https://github.com/PhamHungTien/PHTV)**, not measured | macOS 14 or later | 3.7.21, Dec 2026 | Restores English words, text shortcuts, clipboard history, per-app settings | macOS only |
+| **[GoTiengViet](https://sourceforge.net/app/gotiengviet/mac/)**, not measured | macOS, [Windows](https://fptshop.com.vn/tin-tuc/thu-thuat/huong-dan-tai-va-cai-dat-gotiengviet-188549) | 2.4 for macOS, listed Sep 2025 | Word suggestions, custom typing styles, text shortcuts | Little public information on recent changes |
+| **[Laban Key](https://apps.apple.com/us/app/-/id929865547)**, not measured | iPhone, iPad, Android | 26.09.01 for iPhone, Sep 2026 | Made for phones: next-word suggestions, themes, emoji | No desktop version, so it does not replace the others |
+| **[Windows built-in](https://learn.microsoft.com/en-us/globalization/input/vietnamese-ime)**, not measured | Windows | Part of Windows | Nothing to install, Telex and number keys | Microsoft's page describes no text shortcuts or handling of English words |
+
+The [full comparison](docs/comparison.md) has every figure, how it was measured, and where Vilex loses. Something out of date? Please [open an issue](https://github.com/chuongmep/vilex/issues).
+
+Every code change to Vilex also runs almost 400,000 generated cases, from a single word to whole paragraphs. The method and the cases that still fail are described in the [paper](paper/vilex.pdf). No real people have tested its accuracy yet.
 
 ## Install
 
@@ -99,7 +126,7 @@ This is a beta. The macOS version has only run on one MacBook, from a local buil
 ## Documentation
 
 - [Paper](paper/vilex.pdf)
-- [Comparison with Telex and VNI](docs/comparison.md)
+- [Comparison with other input methods](docs/comparison.md)
 - [Where the model comes from and how it is trained](docs/model.md)
 - [30 problems with Telex and VNI](docs/30-problems.md)
 - [Building, testing and code structure](docs/development.md)
