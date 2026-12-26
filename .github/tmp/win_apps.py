@@ -212,6 +212,6 @@ def loss():
     losses('Chrome page',h,lambda:settled(),wipe)
 def vimfast():
     global VIMS
-    VIMS=[('ohocj !odd','mot nam\nhọc \nđ\nhai ba\nbon\n'),('ddohocj !odd','hai ba\nhọc \nđ\nbon\n'),('odd','mot nam\nđ\nhai ba\nbon\n'),('ohocj baif','mot nam\nhọc bài\nhai ba\nbon\n'),('ciwtooi ','tôi  nam\nhai ba\nbon\n'),('dwitooi ','tôi nam\nhai ba\nbon\n'),('dd','hai ba\nbon\n'),('ohocj !uddddohocj ','bon\nhọc \n')]*3
+    VIMS=[('ddohocj !odd','hai ba\nhọc \nđ\nbon\n'),('ohocj !odd','mot nam\nhọc \nđ\nhai ba\nbon\n')]*8+[('ohocj !odd','mot nam\nhọc \nđ\nhai ba\nbon\n'),('ddohocj !odd','hai ba\nhọc \nđ\nbon\n'),('odd','mot nam\nđ\nhai ba\nbon\n'),('ohocj baif','mot nam\nhọc bài\nhai ba\nbon\n'),('ciwtooi ','tôi  nam\nhai ba\nbon\n'),('dwitooi ','tôi nam\nhai ba\nbon\n'),('dd','hai ba\nbon\n'),('ohocj !uddddohocj ','bon\nhọc \n')]
     vimgit()
 APPS={n:f for n,f in list(globals().items()) if callable(f)}

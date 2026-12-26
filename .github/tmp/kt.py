@@ -105,7 +105,7 @@ def vim(app,opencmd,closefn):
     f=os.path.join(TMP,'vc.txt')
     for ms in (120,20):
         for c,exp in VIMS:
-            open(f,'w',newline='\n').write('mot nam\nhai ba\nbon\n'); h=opencmd(f); keys(c,ms); time.sleep(.4); keys('!'); time.sleep(.5); keys('ZZ',120); time.sleep(1); g=open(f,encoding='utf8').read(); rep(app,f'vim {c} {ms}ms',g,exp); closefn(h)
+            open(f,'w',newline='\n').write('mot nam\nhai ba\nbon\n'); h=opencmd(f); print('   T0',int(time.time()*1000)%1000000,c,ms); keys(c,ms); time.sleep(.4); keys('!'); time.sleep(.5); keys('ZZ',120); time.sleep(1); g=open(f,encoding='utf8').read(); rep(app,f'vim {c} {ms}ms',g,exp); closefn(h)
 def bar(app,w,label=''):
     combo('l'); keys(w,90); time.sleep(.5); rep(app,'address bar '+label+w.strip(),grab(),want(w)); keys('!'); keys('!')
 def browser(app,open_url,ready):

@@ -1,4 +1,4 @@
-Set-Location $PSScriptRoot; Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile','-Command','while(1){Stop-Process -Name wsl,wslinstaller,wslservice -Force -ErrorAction SilentlyContinue; Start-Sleep 3}'; $v="$env:RUNNER_TEMP\vilex.exe"
+Set-Location $PSScriptRoot; Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^wsl' } | ForEach-Object { $q=Get-CimInstance Win32_Process -Filter "ProcessId=$($_.ParentProcessId)"; "WSLPARENT $($_.CommandLine) <- $($q.Name) $($q.CommandLine)" }; reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe" /v Debugger /t REG_SZ /d systray.exe /f | Out-Null; Get-Process WindowsTerminal,wsl,wslinstaller -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'WindowsTerminal' -or $_.MainWindowTitle -match 'wsl' } | Stop-Process -Force; $v="$env:RUNNER_TEMP\vilex.exe"
 Copy-Item ../../built/vilex.exe $v
 python -m pip install -q pyperclip pillow
 if ($env:CHOCO) { choco install -y --no-progress $env:CHOCO.Split(' ') | Select-Object -Last 3 }

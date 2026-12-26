@@ -50,6 +50,14 @@ pub(super) struct Vim {
     starting: Option<Instant>,
 }
 
+fn log(line: &str) {
+    use std::io::Write;
+    let path = std::env::temp_dir().join("page.txt");
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "{} {line}", SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_millis() % 1_000_000);
+    }
+}
+
 impl Vim {
     pub fn at(dir: Option<PathBuf>) -> Vim {
         Vim {
@@ -109,6 +117,8 @@ impl Vim {
     /// true: Vim told a mode, as for follow
     pub fn wait(&mut self, front: Option<&str>) -> bool {
         let mut told = self.follow(front);
+        let since = |t: Option<Instant>| t.map(|t| t.elapsed().as_millis());
+        log(&format!("VIM key told={told} takes={} escaped={:?} starting={:?} mode={}", self.takes(front), since(self.escaped), since(self.starting), self.mode as u8));
         let Some(start) = self.starting.take() else {
             return told;
         };
@@ -116,6 +126,7 @@ impl Vim {
             sleep(Duration::from_millis(2));
             told |= self.follow(front);
         }
+        log(&format!("VIM waited until {} ms, takes={} mode={}", start.elapsed().as_millis(), self.takes(front), self.mode as u8));
         if self.takes(front) {
             // Esc did something else there, such as closing a list
             self.escaped = None;
