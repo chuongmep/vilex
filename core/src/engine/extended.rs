@@ -220,8 +220,11 @@ impl Engine {
         if keys.has_digit || !few || !enough || listed(ENGLISH_INITIALS, &keys.low) {
             return;
         }
-        let text = keys.low.replace("dd", "đ").replacen("uw", "ư", horns);
-        if text.chars().any(|c| is_vowel(c) && c != 'ư') || text.contains('w') {
+        // GDDDT is GĐ&ĐT without the sign: three d's inside a word are a d and then đ
+        let inside = keys.raw[1..].to_ascii_lowercase().replacen("ddd", "dđ", 1);
+        let text = format!("{}{inside}", &keys.low[..1]);
+        let text = text.replace("dd", "đ").replacen("uw", "ư", horns);
+        if !are_initials(&text) || text.contains('w') {
             return;
         }
         self.add_initials(keys, text, INITIALS, false, found);
@@ -231,7 +234,9 @@ impl Engine {
     /// with đ and the forms in SHORT_FORMS, because hdd and tdd are English
     fn add_short_form(&self, keys: &Keys, found: &mut Vec<Candidate>) {
         let low = &keys.low;
-        if self.method == Method::Vni || keys.all_caps || keys.has_digit {
+        // DDT is in the dictionary, so add_abbreviation never sees it
+        let capitals = keys.all_caps && low != "ddt";
+        if self.method == Method::Vni || capitals || keys.has_digit {
             return;
         }
         let Some(rest) = low.strip_prefix("dd") else {
@@ -278,7 +283,7 @@ impl Engine {
     }
 
     /// The same with digits: d9c gives đc, SD9T gives SĐT, HD9LD9 gives HĐLĐ.
-    /// In Mix a letter must follow the first 9, because D9 and HD9 are codes
+    /// In Mix a letter must follow the first 9, because D9 and HD9 are codes, unless this person types marks as digits
     fn add_vni_initials(&self, keys: &Keys, found: &mut Vec<Candidate>) {
         let len = keys.chars.len();
         if self.method == Method::Telex || !(2..=MAX_INITIALS).contains(&len) {
@@ -289,8 +294,10 @@ impl Engine {
             .low
             .split_once("d9")
             .is_some_and(|(_, after)| !after.is_empty());
-        let letters = text.chars().all(|c| c.is_alphabetic() && !is_vowel(c));
-        if letters && (inside || self.method == Method::Vni) {
+        let letters = text.chars().all(char::is_alphabetic) && are_initials(&text);
+        // someone who types marks as digits: GD9 is GĐ, HDXX and D9 stay
+        let by_digits = keys.all_caps && len > 2 && self.types_digits() == Some(true);
+        if letters && (inside || by_digits || self.method == Method::Vni) {
             self.add_initials(keys, text, INITIALS, true, found);
         }
     }
@@ -418,6 +425,16 @@ impl Engine {
             found.append(&mut held);
         }
     }
+}
+
+/// No vowel but ư, or a single one after four consonants, which no word has: HĐND, ƯBND, GĐTLA
+fn are_initials(text: &str) -> bool {
+    let mut vowels = text
+        .chars()
+        .enumerate()
+        .filter(|(_, c)| is_vowel(*c) && *c != 'ư');
+    let first = vowels.next();
+    first.is_none_or(|(at, _)| at >= 4) && vowels.next().is_none()
 }
 
 /// Evidence for a word with exactly one mark, typed as letters
