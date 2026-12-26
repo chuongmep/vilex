@@ -1,7 +1,7 @@
 //! Event tap: receives keys and mouse for the whole computer, fixes text with synthetic keys.
 
 use super::{ffi::*, menu::refresh};
-use crate::app::{is_browser, with, App, FrontApp, Item, Key, Mod, Tap, CLEAR};
+use crate::app::{fills_in_text, with, App, FrontApp, Item, Key, Mod, Tap, CLEAR, SPOTLIGHT};
 use std::{cell::Cell, ptr::null_mut};
 use vilex_core::typer::Edit;
 
@@ -20,6 +20,8 @@ const TAP_DISABLED_BY_USER: u32 = 0xffff_ffff;
 const SHIFT: u64 = 0x2_0000;
 const CTRL: u64 = 0x4_0000;
 const ALT_CMD: u64 = 0x18_0000;
+/// every arrow key carries these: numeric pad and fn
+const ARROW: u64 = 0xa0_0000;
 
 /// kCGKeyboardEventKeycode
 const KEYCODE_FIELD: u32 = 9;
@@ -34,6 +36,7 @@ mod keys {
     pub const SHIFT_RIGHT: i64 = 60;
     pub const CONTROL_RIGHT: i64 = 62;
     pub const KEYPAD_ENTER: i64 = 76;
+    pub const LEFT: i64 = 123;
 }
 
 /// Each event can only carry this many UTF-16 units
@@ -293,29 +296,69 @@ pub unsafe fn front_app() -> Option<FrontApp> {
     (!app.id.is_empty() && app.id != own).then_some(app)
 }
 
+/// Identifier of the app that gets the keys, also when it is only a panel above the app in front.
+/// Empty if unknown
+unsafe fn keyboard_app() -> String {
+    /// typing waits for the answer, so give up soon
+    const TIMEOUT: f32 = 0.05;
+    let everything = AXUIElementCreateSystemWide();
+    AXUIElementSetMessagingTimeout(everything, TIMEOUT);
+    let mut element = null_mut();
+    let pool = objc_autoreleasePoolPush();
+    let key = string("AXFocusedApplication");
+    let failed = AXUIElementCopyAttributeValue(everything, key, &mut element) != 0;
+    CFRelease(everything);
+    let mut name = String::new();
+    if !failed && !element.is_null() {
+        let mut pid = 0;
+        AXUIElementGetPid(element, &mut pid);
+        CFRelease(element);
+        let app = msg!(
+            class(c"NSRunningApplication"),
+            c"runningApplicationWithProcessIdentifier:",
+            pid => i32,
+        );
+        name = text(msg!(app, c"bundleIdentifier"));
+    }
+    objc_autoreleasePoolPop(pool);
+    name
+}
+
 /// Deletes, then types again. Keys sent through the proxy reach the app before the current key and do not come back here
 unsafe fn send(proxy: Ptr, edit: &Edit) {
-    let clear = edit.delete > 0 && front_app().is_some_and(|app| is_browser(&app.id));
-    if clear {
-        post(proxy, 0, &[CLEAR as u16]);
+    let mut delete = edit.delete;
+    if delete > 0 && keyboard_app() == SPOTLIGHT {
+        // after a backspace Spotlight fills in its suggestion again, so select the old text and type over it
+        type_text(proxy, &[CLEAR as u16]);
+        for _ in 0..delete + 1 {
+            post(proxy, keys::LEFT as u16, SHIFT | ARROW, &[]);
+        }
+        delete = edit.insert.is_empty() as usize; // the whole selection goes with one backspace
+    } else if delete > 0 && front_app().is_some_and(|app| fills_in_text(&app.id)) {
+        type_text(proxy, &[CLEAR as u16]);
+        delete += 1;
     }
-    for _ in 0..edit.delete + clear as usize {
-        post(proxy, keys::DELETE as u16, &[]);
+    for _ in 0..delete {
+        post(proxy, keys::DELETE as u16, 0, &[]);
     }
     let units: Vec<u16> = edit.insert.encode_utf16().collect();
     for part in units.chunks(MAX_UNITS) {
-        post(proxy, 0, part);
+        type_text(proxy, part);
     }
 }
 
+unsafe fn type_text(proxy: Ptr, text: &[u16]) {
+    post(proxy, 0, 0, text);
+}
+
 /// Presses and releases a key. If text is not empty the key types text
-unsafe fn post(proxy: Ptr, code: u16, text: &[u16]) {
+unsafe fn post(proxy: Ptr, code: u16, flags: u64, text: &[u16]) {
     for down in [true, false] {
         let event = CGEventCreateKeyboardEvent(null_mut(), code, down);
         if event.is_null() {
             return;
         }
-        CGEventSetFlags(event, 0); // the typist may be holding Shift
+        CGEventSetFlags(event, flags); // not what the typist holds, such as Shift
         if !text.is_empty() {
             CGEventKeyboardSetUnicodeString(event, text.len(), text.as_ptr());
         }

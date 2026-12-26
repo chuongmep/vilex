@@ -46,6 +46,10 @@ extern "C" {
     pub fn CGEventKeyboardSetUnicodeString(e: Ptr, len: usize, buf: *const u16);
     pub fn CGEventCreateKeyboardEvent(source: Ptr, key: u16, down: bool) -> Ptr;
     pub fn CGSessionCopyCurrentDictionary() -> Ptr;
+    pub fn AXUIElementCopyAttributeValue(element: Ptr, name: Ptr, value: *mut Ptr) -> i32;
+    pub fn AXUIElementCreateSystemWide() -> Ptr;
+    pub fn AXUIElementGetPid(element: Ptr, pid: *mut i32) -> i32;
+    pub fn AXUIElementSetMessagingTimeout(element: Ptr, seconds: f32) -> i32;
     pub fn AXIsProcessTrustedWithOptions(o: Ptr) -> u8;
     pub static kAXTrustedCheckOptionPrompt: Ptr;
 }
