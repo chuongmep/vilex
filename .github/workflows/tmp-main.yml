@@ -1,0 +1,76 @@
+name: tmp-main
+on: { push: { branches: [claude/project-thread-gx3u4r], paths: [.github/workflows/tmp-main.yml] } }
+permissions: { contents: read, actions: read }
+jobs:
+  build-win:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          cd desktop && mkdir -p dist out
+          if [ windows = windows ]; then RUSTFLAGS="-C target-feature=+crt-static" cargo build --release; cp target/release/vilex.exe out/vilex-windows-x64.exe
+          else ./macos/package-app.sh && cp -R target/Vilex.app dist/ && tar -czf out/vilex-macos-arm64.tar.gz -C dist Vilex.app; fi
+      - uses: actions/upload-artifact@v7
+        with: { name: "main-windows", path: desktop/out/* }
+  build-mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          cd desktop && mkdir -p dist out
+          if [ macos = windows ]; then RUSTFLAGS="-C target-feature=+crt-static" cargo build --release; cp target/release/vilex.exe out/vilex-windows-x64.exe
+          else ./macos/package-app.sh && cp -R target/Vilex.app dist/ && tar -czf out/vilex-macos-arm64.tar.gz -C dist Vilex.app; fi
+      - uses: actions/upload-artifact@v7
+        with: { name: "main-macos", path: desktop/out/* }
+  test-win:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: cd desktop && cargo test
+  test-mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: cd desktop && cargo test
+  win:
+    needs: build-win
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { apps: "notepad2,code2,npp2", choco: "vscode notepadplusplus" }
+          - { apps: "pycharm2", choco: "pycharm-community" }
+          - { apps: "jbkeys", exe: pycharm64.exe, file: j9.py, choco: pycharm-community }
+          - { apps: "edge,chrome,run_box", choco: "" }
+          - { apps: "firefox,suggest,admin,vimgit,tui", choco: "" }
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env: { APPS: "${{ matrix.apps }}", CHOCO: "${{ matrix.choco }}", EXE: "${{ matrix.exe }}", FILE: "${{ matrix.file }}", WHERE: pycharm, N: "300", HOW: sua, DL: "${{ github.workspace }}/dl" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: main-windows, path: dl }
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/tmp/win.ps1; exit 0
+  mac:
+    needs: build-mac
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { apps: "textedit2,code2,terminal,vimterm,tui", casks: "visual-studio-code" }
+          - { apps: "pycharm2", casks: "pycharm" }
+          - { apps: "safari,firefox,chrome,spotlight", casks: "" }
+    runs-on: macos-15
+    timeout-minutes: 30
+    env: { APPS: "${{ matrix.apps }}", CASKS: "${{ matrix.casks }}", DL: "${{ github.workspace }}/dl" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: main-macos, path: dl }
+      - run: bash .github/tmp/mac.sh; exit 0

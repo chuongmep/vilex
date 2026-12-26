@@ -1,0 +1,66 @@
+def act(app,secs=4):
+    t=time.time()
+    while time.time()-t<20:
+        S.run(['open','-a',app],stderr=S.DEVNULL,timeout=30); time.sleep(1)
+        f=S.run(['osascript','-e','tell application "System Events" to get name of first process whose frontmost is true'],stdout=S.PIPE,timeout=20).stdout.decode().strip()
+        if f.lower() in (app.lower(),{'Visual Studio Code':'code','iTerm':'iterm2','LibreOffice':'soffice'}.get(app,'?')): break
+    print('   front',f); time.sleep(secs)
+def quit(app): S.run(['pkill','-9','-f',app]); time.sleep(1)
+def textedit():
+    open('/tmp/t.txt','w').write(''); S.run(['open','-a','TextEdit','/tmp/t.txt']); act('TextEdit'); tests('TextEdit',grab,wipe); quit('TextEdit')
+def term(app):
+    open('/tmp/term.sh','w').write(f'#!/bin/sh\nexec {sys.executable} {HERE}/line.py /tmp/term.txt\n'); os.chmod('/tmp/term.sh',0o755)
+    if os.path.exists('/tmp/term.txt'): os.remove('/tmp/term.txt')
+    S.run(['open','-a',app,'/tmp/term.sh']); act(app)
+    def r(): keys('\n'); time.sleep(.7); return (open('/tmp/term.txt',encoding='utf8').read().rstrip('\n').split('\n')[-1]) if os.path.exists('/tmp/term.txt') else 'NOFILE'
+    tests(app,r,lambda:None,False); quit(app)
+def code():
+    open('/tmp/v.txt','w').write(''); pop(['/Applications/Visual Studio Code.app/Contents/MacOS/'+('Code' if os.path.exists('/Applications/Visual Studio Code.app/Contents/MacOS/Code') else 'Electron'),'--user-data-dir=/tmp/vsc','--skip-welcome','--disable-workspace-trust','--use-mock-keychain','/tmp/v.txt']); time.sleep(12); act('Visual Studio Code'); tests('VS Code',grab,wipe); quit('Visual Studio Code')
+def writer():
+    pop(['/Applications/LibreOffice.app/Contents/MacOS/soffice','--norestore','--nologo','--writer']); time.sleep(20); act('LibreOffice'); tests('LibreOffice Writer',grab,wipe); quit('LibreOffice')
+def calc():
+    pop(['/Applications/LibreOffice.app/Contents/MacOS/soffice','--norestore','--nologo','--calc']); time.sleep(20); act('LibreOffice'); calc_test('LibreOffice Calc'); quit('LibreOffice')
+def calc_test(app):
+    # column with earlier words, so that Calc offers to complete them
+    keys('phaamr chaats\ncos theer\nsuwar chuwax\n'); keys('phaamr \ncos \nsuwar \n'); time.sleep(.5); rep(app,'six cells with completion',grab().replace('\t',''),'phẩm chất\ncó thể\nsửa chữa\nphẩm \ncó \nsửa ')
+def chromium(name,path,prof):
+    def o(u): pop([path,'--user-data-dir=/tmp/'+prof,'--no-first-run','--no-default-browser-check','--use-mock-keychain','--password-store=basic',u]); time.sleep(6)
+    browser(name,o,lambda:act(name)); quit(name)
+def firefox():
+    os.makedirs('/tmp/ff',exist_ok=True); open('/tmp/ff/user.js','w').write(''.join(f'user_pref("{a}",{b});\n' for a,b in [("browser.aboutwelcome.enabled","false"),("datareporting.policy.dataSubmissionEnabled","false"),("browser.shell.checkDefaultBrowser","false"),("browser.startup.homepage_override.mstone",'"ignore"'),("termsofuse.bypassNotification","true")]))
+    browser('Firefox',lambda u:(pop(['/Applications/Firefox.app/Contents/MacOS/firefox','--profile','/tmp/ff',u]),time.sleep(8)),lambda:act('Firefox')); quit('Firefox')
+def safari(): browser('Safari',lambda u:(S.run(['open','-a','Safari',u],timeout=30),time.sleep(6)),lambda:act('Safari')); quit('Safari')
+def spotlight():
+    for w in ['cos ','phaamr ','quas ','suwar ']: ty('spotlight'); keys(w,90); rep('Spotlight',w.strip(),grab(),want(w)); keys('!'); keys('!'); time.sleep(1)
+def edit(app,args,secs,pre=None,proc=None):
+    f='/tmp/'+app.split()[0]+'.txt'; open(f,'w').write(''); S.run(['open','-a',app]+args+[f],timeout=60); time.sleep(secs); act(app)
+    if pre: pre()
+    tests(app,grab,wipe); quit(app)
+def zed(): edit('Zed',[],10)
+def sublime(): edit('Sublime Text',[],5)
+def pycharm():
+    app=[a for a in os.listdir('/Applications') if a.startswith('PyCharm')][0][:-4]; o='/tmp/jb.vmoptions'; open(o,'w').write('-Xmx2g\n-Djb.privacy.policy.text=<!--999.999-->\n-Djb.consents.confirmation.enabled=false\n-Didea.trust.all.projects=true\n-Dide.show.tips.on.startup.default.value=false\n'); os.environ['PYCHARM_VM_OPTIONS']=o
+    open('/tmp/jb.txt','w').write(''); pop([f'/Applications/{app}.app/Contents/MacOS/pycharm','/tmp/jb.txt']); time.sleep(50); act(app); shot('PyCharm start'); tests('PyCharm (JetBrains)',grab,wipe); quit(app)
+def rterm(app,cmd):
+    if os.path.exists('/tmp/term.txt'): os.remove('/tmp/term.txt')
+    pop(cmd+[sys.executable,HERE+'/line.py','/tmp/term.txt']); time.sleep(5); act(app)
+    def r(): keys('\n'); time.sleep(.7); return (open('/tmp/term.txt',encoding='utf8').read().rstrip('\n').split('\n')[-1]) if os.path.exists('/tmp/term.txt') else 'NOFILE'
+    tests(app,r,lambda:None,False); quit(app)
+def ghostty(): rterm('Ghostty',['open','-na','Ghostty','--args','-e'])
+def kitty(): rterm('kitty',['/Applications/kitty.app/Contents/MacOS/kitty'])
+def vimterm():
+    def o(f):
+        open('/tmp/vim.sh','w').write(f'#!/bin/sh\nexec vim -u NONE -c "set enc=utf-8" {f}\n'); os.chmod('/tmp/vim.sh',0o755); S.run(['open','-a','Terminal','/tmp/vim.sh']); act('Terminal',2)
+    vim('Vim (Terminal)',o,lambda h:quit('Terminal'))
+def codeterm():
+    f='/tmp/ct.txt'; d='/tmp/vsc2/User'; os.makedirs(d,exist_ok=True); open(d+'/settings.json','w').write(json.dumps({'terminal.integrated.profiles.osx':{'c':{'path':sys.executable,'args':[HERE+'/line.py',f]}},'terminal.integrated.defaultProfile.osx':'c'}))
+    b='/Applications/Visual Studio Code.app/Contents/MacOS/'; open('/tmp/v2.txt','w').write(''); pop([b+('Code' if os.path.exists(b+'Code') else 'Electron'),'--user-data-dir=/tmp/vsc2','--skip-welcome','--disable-workspace-trust','--use-mock-keychain','/tmp/v2.txt']); time.sleep(12); act('Visual Studio Code'); ty('grave'); time.sleep(6)
+    def r(): keys('\n'); time.sleep(.8); return open(f,encoding='utf8').read().rstrip('\n').split('\n')[-1] if os.path.exists(f) else 'NOFILE'
+    tests('VS Code terminal',r,lambda:None,False); quit('Visual Studio Code')
+def jupyter():
+    d='/tmp/nb'; os.makedirs(d,exist_ok=True); open(d+'/a.ipynb','w').write(json.dumps({'cells':[{'cell_type':'markdown','id':'a1','metadata':{},'source':''}],'metadata':{},'nbformat':4,'nbformat_minor':5}))
+    S.run([sys.executable,'-m','venv','/tmp/jv']); S.run(['/tmp/jv/bin/pip','install','-q','jupyterlab'],stdout=S.DEVNULL,stderr=S.DEVNULL); j=pop(['/tmp/jv/bin/jupyter','lab','--no-browser','--port=8899','--IdentityProvider.token=','--notebook-dir='+d]); time.sleep(12)
+    pop([A.format('Google Chrome'),'--user-data-dir=/tmp/cj','--no-first-run','--no-default-browser-check','--use-mock-keychain','--password-store=basic','http://127.0.0.1:8899/lab/tree/a.ipynb']); time.sleep(20); act('Google Chrome'); keys('\n'); time.sleep(.5); keys(MAIN); time.sleep(1); rep('JupyterLab','markdown cell',grab(),WMAIN); wipe(); fast(MAIN); time.sleep(1); rep('JupyterLab','markdown cell fast',grab(),WMAIN); shot('Jupyter'); j.kill(); quit('Google Chrome')
+A='/Applications/{0}.app/Contents/MacOS/{0}'
+APPS=dict(zed=zed,sublime=sublime,pycharm=pycharm,ghostty=ghostty,kitty=kitty,vimterm=vimterm,codeterm=codeterm,jupyter=jupyter,textedit=textedit,terminal=lambda:term('Terminal'),iterm=lambda:term('iTerm'),code=code,writer=writer,calc=calc,firefox=firefox,safari=safari,spotlight=spotlight,
+ chrome=lambda:chromium('Google Chrome',A.format('Google Chrome'),'chrome'),edge=lambda:chromium('Microsoft Edge',A.format('Microsoft Edge'),'edge'),brave=lambda:chromium('Brave Browser',A.format('Brave Browser'),'brave'))
