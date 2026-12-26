@@ -965,6 +965,30 @@ fn qua_without_u() {
     ]);
 }
 
+/// Loanwords written as one word in newspapers, with the marks typed right away or late
+#[test]
+fn loanwords_written_as_one_word() {
+    check_words(&[
+        ("tieem vawcxin", "tiêm văcxin"),
+        ("tieem vacxinw", "tiêm văcxin"),
+        ("troonj beetoong", "trộn bêtông"),
+        ("chieecs otooo", "chiếc ôtô"),
+        ("780 nanomest", "780 nanomét"),
+        ("500 kilomets", "500 kilomét"),
+        ("Matxcowva Libawng", "Matxcơva Libăng"),
+        ("Mast-xcow-va", "Mát-xcơ-va"),
+        ("HEEROOIN", "HÊRÔIN"),
+        ("oo6xy", "oo6xy"),
+        ("va8cxin nito7 oto66", "văcxin nitơ ôtô"),
+        // the usual spelling without marks, and look-alikes
+        (
+            "canada radar logic nitro cota",
+            "canada radar logic nitro cota",
+        ),
+        ("beta6 robot6", "beta6 robot6"),
+    ]);
+}
+
 /// Pressing the last vowel once more cancels the mark it put on an earlier vowel
 #[test]
 fn cancelled_far_mark() {

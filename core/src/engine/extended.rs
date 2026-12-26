@@ -157,13 +157,16 @@ impl Engine {
         small && typed.contains(&keys.low.as_str())
     }
 
-    /// ootoo gives ôtô, mo6to6 gives môtô
+    /// ootoo gives ôtô, mo6to6 gives môtô, vacxinw gives văcxin
     fn add_joined_word(&self, keys: &Keys, found: &mut Vec<Candidate>) {
         for vni in [false, true] {
             if (vni && self.method == Method::Telex) || (!vni && self.method == Method::Vni) {
                 continue;
             }
-            let Some(word) = JOINED_WORDS.iter().find(|w| to_keys(w, vni) == keys.low) else {
+            let Some(word) = JOINED_WORDS
+                .iter()
+                .find(|w| spells_late(w, &keys.chars, vni))
+            else {
                 continue;
             };
             found.push(Candidate {
@@ -445,4 +448,41 @@ fn lower(text: &str) -> String {
 fn last_letter(text: &str) -> Option<char> {
     let (base, _) = crate::syl::parse(&lower(text))?;
     base.chars().last().map(plain)
+}
+
+/// Whether these keys are the letters of the word in order, with each mark key anywhere after its letter: ootoo, otooo
+fn spells_late(word: &str, keys: &[char], vni: bool) -> bool {
+    fn fits(letters: &[Vec<char>], keys: &[char], waiting: &mut Vec<char>) -> bool {
+        let Some((key, rest)) = keys.split_first() else {
+            return letters.is_empty() && waiting.is_empty();
+        };
+        if let Some(at) = waiting.iter().position(|mark| mark == key) {
+            waiting.remove(at);
+            if fits(letters, rest, waiting) {
+                return true;
+            }
+            waiting.insert(at, *key);
+        }
+        let Some((letter, others)) = letters.split_first().filter(|(l, _)| l[0] == *key) else {
+            return false;
+        };
+        let before = waiting.len();
+        waiting.extend(&letter[1..]);
+        let found = fits(others, rest, waiting);
+        waiting.truncate(before);
+        found
+    }
+    // called for every key pressed, so rule out nearly all words before building anything
+    let first = word.chars().next().map(|c| plain(c));
+    if first != keys.first().copied()
+        || keys.len() <= word.chars().count()
+        || to_keys(word, vni).len() != keys.len()
+    {
+        return false;
+    }
+    let letters: Vec<Vec<char>> = word
+        .chars()
+        .map(|c| to_keys(&c.to_string(), vni).chars().collect())
+        .collect();
+    fits(&letters, keys, &mut vec![])
 }
