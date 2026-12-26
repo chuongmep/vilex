@@ -1,9 +1,11 @@
 //! Linux: an IBus engine that runs on both X11 and Wayland.
-//! The current word stays in the temporary text area, so nothing has to be deleted in the app.
+//! In apps where letters can be deleted safely, each letter goes into the app at once and is fixed there. In the others
+//! the current word stays in the temporary text area until it is certain. target.rs decides.
 
 mod engine;
 mod ffi;
 mod register;
+mod target;
 
 use crate::ui;
 use register::{component, register};

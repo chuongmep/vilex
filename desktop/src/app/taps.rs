@@ -5,6 +5,9 @@ const MAX_TAP_MS: u128 = 400;
 /// Shift or Ctrl pressed this soon after another key is a finger brushing it while typing on: the little
 /// finger that types a rests above the left Shift. Someone fixing a word looks at it first, which takes longer
 const MIN_PAUSE_MS: u128 = 200;
+/// JetBrains apps open Search Everywhere on Shift twice and Run Anything on Ctrl twice, when both presses are within
+/// 300 ms: lastTimePressed in ModifierKeyDoubleClickHandler.kt. A little more, for keys that arrive late
+pub const DOUBLE_MS: u32 = 330;
 /// Holding Ctrl+Shift longer than this means something else, such as dragging. Wide enough for unhurried people.
 /// Shorter on Linux: IBus does not report mouse clicks, so in xterm only the time tells Ctrl+Shift+click from a tap
 const MAX_TOGGLE_MS: u128 = if cfg!(target_os = "linux") {
@@ -12,6 +15,35 @@ const MAX_TOGGLE_MS: u128 = if cfg!(target_os = "linux") {
 } else {
     2000
 };
+
+/// Apps where Shift twice or Ctrl twice is a shortcut: the JetBrains family and Android Studio
+const DOUBLE_TAP_APPS: &[&str] = &[
+    "aqua64.exe",
+    "clion64.exe",
+    "datagrip64.exe",
+    "dataspell64.exe",
+    "goland64.exe",
+    "idea64.exe",
+    "phpstorm64.exe",
+    "pycharm64.exe",
+    "rider64.exe",
+    "rubymine64.exe",
+    "rustrover64.exe",
+    "studio64.exe",
+    "webstorm64.exe",
+    "writerside64.exe",
+];
+/// Start of the identifier on macOS, and of the window class on Linux
+const DOUBLE_TAP_PREFIXES: &[&str] = &["com.jetbrains.", "com.google.android.studio", "jetbrains-"];
+
+/// id: executable name on Windows, app identifier on macOS, window class on Linux
+pub(super) fn has_double_taps(id: &str) -> bool {
+    let id = id.to_ascii_lowercase();
+    DOUBLE_TAP_APPS.contains(&id.as_str())
+        || DOUBLE_TAP_PREFIXES
+            .iter()
+            .any(|prefix| id.starts_with(prefix))
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mod {
@@ -23,6 +55,8 @@ pub enum Mod {
 pub enum Tap {
     /// change the last word to its next reading
     Switch,
+    /// the same, but only if no second tap follows within DOUBLE_MS
+    Wait,
     /// turn Vietnamese typing on or off
     Toggle,
 }

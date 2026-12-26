@@ -769,6 +769,7 @@ fn a_click_that_moves_nothing_changes_nothing() {
         }
     }
 }
+
 /// Vim waits a moment after Esc, so the o that opens a line may come before Vim has told that keys are commands. It must
 /// not join the next word: odd
 #[test]
@@ -795,4 +796,112 @@ fn a_late_vim_starts_a_new_word() {
     a.ends_word();
     assert!(!a.needs_word(Key::Char('Z')));
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Types keys into a box with a cursor. ← and → are arrow keys, < is a backspace, | is a pause of a second
+/// and ^ is a short tap on Shift. The app in front does not tell what is before the cursor
+fn with_arrows(app: &str, keys: &str) -> String {
+    fn apply(edit: &Edit, out: &mut Vec<char>, at: &mut usize) {
+        let start = *at - edit.delete;
+        out.splice(start..*at, edit.insert.chars());
+        *at = start + edit.insert.chars().count();
+    }
+    let mut a = App::at(None);
+    a.enter_app(Some(FrontApp {
+        id: app.into(),
+        name: app.into(),
+    }));
+    let (mut out, mut at) = (vec![], 0);
+    // when a tap on Shift takes effect if no second one follows
+    let mut due = None;
+    for c in keys.chars() {
+        a.waited += if c == '|' { 1000 } else { 120 };
+        if due.is_some_and(|due| a.waited >= due) {
+            due = None;
+            if let Some(edit) = a.switch_after_wait() {
+                apply(&edit, &mut out, &mut at);
+            }
+        }
+        let key = match c {
+            '|' => continue,
+            '^' => {
+                a.mod_key(Mod::Shift, true);
+                a.waited += 50;
+                match a.mod_key(Mod::Shift, false) {
+                    Some(Tap::Switch) => {
+                        if let Some(edit) = a.switch() {
+                            apply(&edit, &mut out, &mut at);
+                        }
+                    }
+                    Some(Tap::Wait) => due = Some(a.waited + DOUBLE_MS as u128),
+                    _ => {}
+                }
+                continue;
+            }
+            '←' => Key::Left,
+            '→' => Key::Right,
+            '<' => Key::Backspace,
+            c => Key::Char(c),
+        };
+        match (a.press(key), key) {
+            (Some(edit), _) => apply(&edit, &mut out, &mut at),
+            (None, Key::Char(c)) => {
+                out.insert(at, c);
+                at += 1;
+            }
+            (None, Key::Backspace) if at > 0 => {
+                at -= 1;
+                out.remove(at);
+            }
+            (None, Key::Left) => at = at.saturating_sub(1),
+            (None, Key::Right) => at = (at + 1).min(out.len()),
+            _ => {}
+        }
+    }
+    out.iter().collect()
+}
+
+/// Going back with the arrow keys and returning keeps the word: và came out as vaf
+#[test]
+fn arrow_keys_keep_the_word() {
+    for (keys, want) in [
+        ("va←→f ", "và "),
+        ("tooi va←←→→f ddi ", "tôi và đi "),
+        ("ddi hocj←←←→→→ baif ", "đi học bài "),
+        ("tooi ddi←→< ", "tôi đ "),
+        // typing in the middle changes only what was typed there
+        ("banj ←←←tr", "btrạn "),
+        ("nam←vieetj ", "naviệt m"),
+        // going past either end loses the word, and the letters that follow stay as typed
+        ("va→f ", "vaf "),
+        ("va←←←→→f ", "vaf "),
+    ] {
+        assert_eq!(with_arrows("notepad.exe", keys), want, "{keys}");
+    }
+}
+
+/// JetBrains apps open Search Everywhere on Shift twice, and the word before the cursor must stay as it is.
+/// One tap still changes it, a moment later or together with the next key
+#[test]
+fn shift_twice_belongs_to_jetbrains_apps() {
+    for app in [
+        "pycharm64.exe",
+        "com.jetbrains.intellij.ce",
+        "jetbrains-idea",
+        "com.google.android.studio",
+    ] {
+        for (keys, want) in [
+            ("vaf|^^|", "và"),
+            ("vaf|^^| ddi ", "và đi "),
+            ("vaf|^^|^|", "vaf"),
+            ("vaf|^|", "vaf"),
+            ("vaf|^ ddi ", "vaf đi "),
+            ("vaf|^<", "va"),
+        ] {
+            assert_eq!(with_arrows(app, keys), want, "{app} {keys}");
+        }
+    }
+    // elsewhere the word changes at once
+    assert_eq!(with_arrows("notepad.exe", "vaf|^"), "vaf");
+    assert_eq!(with_arrows("notepad.exe", "vaf|^^"), "và");
 }

@@ -2,7 +2,7 @@
 
 use super::{admin, ffi::*, keyboard, login, set_login, CLASS, WM_SYNC, WM_TAP};
 use crate::{
-    app::{icon_at, with, App, Item, Mode},
+    app::{icon_at, with, App, Item, Mode, Tap, DOUBLE_MS},
     ui,
 };
 use std::{
@@ -10,6 +10,7 @@ use std::{
     mem::{size_of, zeroed},
     ptr::{null, null_mut},
 };
+use vilex_core::typer::Edit;
 
 /// Message of the tray icon
 const WM_TRAY: u32 = 0x8001;
@@ -17,6 +18,8 @@ const WM_TRAY: u32 = 0x8001;
 const NIN_BALLOONUSERCLICK: u32 = 0x405;
 const WATCH_TIMER: usize = 1;
 const WATCH_EVERY_MS: u32 = 5000;
+/// Runs once after Tap::Wait
+const TAP_TIMER: usize = 2;
 /// Side of the icon, in pixels
 const SIDE: usize = 32;
 
@@ -87,13 +90,14 @@ pub unsafe fn start_watching() {
 unsafe extern "system" fn on_message(hwnd: Ptr, msg: u32, wparam: usize, lparam: isize) -> isize {
     match msg {
         // Ctrl+Shift turns on or off, a tap on Shift changes the word
-        WM_TAP if wparam == 1 => choose(Item::On),
-        WM_TAP => {
-            // a window may have come up by itself after the last key
-            keyboard::follow_front_window();
-            if let Some(edit) = with(App::switch) {
-                keyboard::send(&edit, None);
-            }
+        WM_TAP if wparam == Tap::Toggle as usize => choose(Item::On),
+        WM_TAP if wparam == Tap::Wait as usize => {
+            SetTimer(hwnd, TAP_TIMER, DOUBLE_MS, null_mut());
+        }
+        WM_TAP => switch(App::switch),
+        WM_TIMER if wparam == TAP_TIMER => {
+            KillTimer(hwnd, TAP_TIMER);
+            switch(App::switch_after_wait);
         }
         WM_SYNC => {
             if with(App::sync) || wparam == 1 {
@@ -119,6 +123,15 @@ unsafe extern "system" fn on_message(hwnd: Ptr, msg: u32, wparam: usize, lparam:
         _ => return DefWindowProcW(hwnd, msg, wparam, lparam),
     }
     0
+}
+
+/// Changes the last word to its next reading
+unsafe fn switch(change: fn(&mut App) -> Option<Edit>) {
+    // a window may have come up by itself after the last key
+    keyboard::follow_front_window();
+    if let Some(edit) = with(change) {
+        keyboard::send(&edit, None);
+    }
 }
 
 unsafe fn choose(item: Item) {

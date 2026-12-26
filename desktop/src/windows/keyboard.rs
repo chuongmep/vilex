@@ -6,7 +6,7 @@ use super::{
     password::{in_address_bar, in_password_field, leaves_page},
     tray, WM_SYNC, WM_TAP,
 };
-use crate::app::{is_browser, with, App, FrontApp, Key, Mod, Tap, CLEAR};
+use crate::app::{is_browser, with, App, FrontApp, Key, Mod, CLEAR};
 use std::{
     cell::Cell,
     mem::size_of,
@@ -141,7 +141,7 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
         }
         // done after the key is fully released, so the app does not see Shift together with backspace
         if let Some(tap) = with(|a| a.mod_key(modifier, down)) {
-            PostMessageW(tray::window(), WM_TAP, (tap == Tap::Toggle) as usize, 0);
+            PostMessageW(tray::window(), WM_TAP, tap as usize, 0);
         }
         return false;
     }
@@ -163,6 +163,9 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
         _ if shortcut => Key::Other,
         VK_BACK => Key::Backspace,
         VK_TAB | VK_RETURN => Key::Close,
+        // with Shift they select. The address bar selects its suggestion, and then the cursor moves by another amount
+        VK_LEFT if moves_one_letter() => Key::Left,
+        VK_RIGHT if moves_one_letter() => Key::Right,
         _ => typed_char(event, front).map_or(Key::Other, Key::Char),
     };
     let resend = matches!(key, Key::Close);
@@ -242,6 +245,10 @@ unsafe fn front_app(path: &str) -> Option<FrontApp> {
         id: file.to_lowercase(),
         name: name.into(),
     })
+}
+
+unsafe fn moves_one_letter() -> bool {
+    !is_held(VK_SHIFT) && !(BROWSER.get() && in_address_bar())
 }
 
 unsafe fn is_held(vk: u16) -> bool {

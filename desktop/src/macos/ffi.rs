@@ -46,6 +46,7 @@ extern "C" {
     ) -> Ptr;
     pub fn CGEventTapEnable(tap: Ptr, on: bool);
     pub fn CGEventTapIsEnabled(tap: Ptr) -> bool;
+    pub fn CGEventPost(place: u32, e: Ptr);
     pub fn CGEventTapPostEvent(proxy: Ptr, e: Ptr);
     pub fn CGEventGetIntegerValueField(e: Ptr, field: u32) -> i64;
     pub fn CGEventGetFlags(e: Ptr) -> u64;
