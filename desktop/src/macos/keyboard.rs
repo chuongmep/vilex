@@ -1,6 +1,6 @@
 //! Event tap: receives keys and mouse for the whole computer, fixes text with synthetic keys.
 
-use super::{ffi::*, menu::refresh};
+use super::{ffi::*, menu::refresh, spotlight};
 use crate::app::{is_browser, with, App, FrontApp, Item, Key, Mod, Tap, CLEAR};
 use std::{cell::Cell, ptr::null_mut};
 use vilex_core::typer::Edit;
@@ -34,6 +34,7 @@ mod keys {
     pub const SHIFT_RIGHT: i64 = 60;
     pub const CONTROL_RIGHT: i64 = 62;
     pub const KEYPAD_ENTER: i64 = 76;
+    pub const FORWARD_DELETE: i64 = 117;
 }
 
 /// Each event can only carry this many UTF-16 units
@@ -295,11 +296,15 @@ pub unsafe fn front_app() -> Option<FrontApp> {
 
 /// Deletes, then types again. Keys sent through the proxy reach the app before the current key and do not come back here
 unsafe fn send(proxy: Ptr, edit: &Edit) {
-    let clear = edit.delete > 0 && front_app().is_some_and(|app| is_browser(&app.id));
-    if clear {
+    let mut delete = edit.delete;
+    if delete > 0 && spotlight::may_suggest() {
+        // removes only the filled-in text
+        post(proxy, keys::FORWARD_DELETE as u16, &[]);
+    } else if delete > 0 && front_app().is_some_and(|app| is_browser(&app.id)) {
         post(proxy, 0, &[CLEAR as u16]);
+        delete += 1;
     }
-    for _ in 0..edit.delete + clear as usize {
+    for _ in 0..delete {
         post(proxy, keys::DELETE as u16, &[]);
     }
     let units: Vec<u16> = edit.insert.encode_utf16().collect();
