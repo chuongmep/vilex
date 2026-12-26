@@ -45,6 +45,7 @@ extern "C" {
     pub fn CGEventKeyboardGetUnicodeString(e: Ptr, max: usize, len: *mut usize, buf: *mut u16);
     pub fn CGEventKeyboardSetUnicodeString(e: Ptr, len: usize, buf: *const u16);
     pub fn CGEventCreateKeyboardEvent(source: Ptr, key: u16, down: bool) -> Ptr;
+    pub fn CGSessionCopyCurrentDictionary() -> Ptr;
     pub fn AXIsProcessTrustedWithOptions(o: Ptr) -> u8;
     pub static kAXTrustedCheckOptionPrompt: Ptr;
 }
@@ -73,6 +74,7 @@ extern "C" {
 
 #[link(name = "Carbon", kind = "framework")]
 extern "C" {
+    pub fn IsSecureEventInputEnabled() -> u8;
     pub fn TISCopyCurrentKeyboardInputSource() -> Ptr;
     pub fn TISGetInputSourceProperty(s: Ptr, key: Ptr) -> Ptr;
     pub static kTISPropertyInputSourceType: Ptr;

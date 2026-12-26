@@ -3,6 +3,7 @@
 mod ffi;
 mod keyboard;
 mod menu;
+mod warnings;
 mod window;
 
 pub use window::{close, framed, minimize, resize, window};
@@ -57,6 +58,7 @@ unsafe fn start(show: bool) {
         request_permission();
     }
     menu::watch_front_app(); // also draws the menu
+    warnings::watch();
     watch_permission();
     if show {
         ui::open();
