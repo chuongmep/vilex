@@ -33,6 +33,7 @@ use vilex_core::{
 
 static MODEL: &[u8] = include_bytes!("../../../model/ship.bin");
 
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Key {
     Char(char),
     Backspace,
@@ -65,7 +66,7 @@ pub struct App {
     dirty: bool,
     /// the computer is using its own input method, such as Pinyin
     yielded: bool,
-    /// when a word lost its first letters, if nothing was typed since. For the diagnostic log only
+    /// when a word lost its first letters, if nothing was typed since
     lost: Option<(u128, &'static str)>,
     /// the last app that was in front, not counting Vilex itself
     front: Option<FrontApp>,
@@ -198,6 +199,32 @@ impl App {
         if is_word(c) {
             self.diagnose(&format!("typed on {} ms after {what}", now - at));
         }
+    }
+
+    /// This key goes on with a word that is on screen but that Vilex forgot or never saw:
+    /// the f of vaf after a click, or an after deleting back to pha
+    #[allow(dead_code)] // only macOS can look at the screen
+    pub fn needs_word(&self, key: Key) -> bool {
+        self.lost.is_some()
+            && self.mode() == Mode::Viet
+            && matches!(key, Key::Char(c) if is_word(c))
+    }
+
+    /// Takes up the word at the end of the text before the cursor again. None: the app does not tell
+    #[allow(dead_code)]
+    pub fn take_up(&mut self, before: Option<&str>) {
+        self.diagnose(match before {
+            Some(_) => "looked at the word on screen",
+            None => "the app does not tell which word is on screen",
+        });
+        let Some(before) = before else { return };
+        // the text may start inside a word, which is no word to go on with
+        let whole = before.find(char::is_whitespace);
+        let before = &before[whole.unwrap_or(0)..];
+        self.typer.forget();
+        let text: Vec<char> = before.chars().collect();
+        let end = text.len();
+        self.typer.set(text, end);
     }
 
     /// English interface

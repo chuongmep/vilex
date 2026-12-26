@@ -1,11 +1,14 @@
+//! Asks the app in front where the cursor is, through Accessibility.
+//!
 //! Whether the keys of a browser go to a web page or to its address bar.
 //! Only the address bar needs CLEAR. A page may drop that character, and then the extra backspace
 //! takes a letter: phẩm became pẩm and quá became qá.
 
-use super::ffi::*;
+use super::{ffi::*, spotlight};
 use crate::app::{is_page, with};
 use std::{
     cell::Cell,
+    ffi::c_void,
     ptr::null_mut,
     time::{Duration, Instant},
 };
@@ -16,6 +19,10 @@ const TIMEOUT: f32 = 0.05;
 const MAX_DEPTH: usize = 60;
 /// Ask again after this long: a page can take the cursor by itself
 const KEEP: Duration = Duration::from_secs(1);
+/// Read at most this many characters before the cursor: enough for a word and what it follows
+const MAX_BEFORE: usize = 64;
+/// kAXValueTypeCFRange
+const CF_RANGE: u32 = 4;
 /// kAXErrorNoValue
 const NO_VALUE: i32 = -25212;
 
@@ -54,12 +61,94 @@ pub unsafe fn in_page() -> Option<bool> {
     answer
 }
 
-unsafe fn ask() -> Option<bool> {
-    // the system-wide element answers with an error for browsers, so ask the app in front
+/// The app in front, to be released by the caller.
+/// The system-wide element answers with an error for browsers, so ask the app itself
+unsafe fn front() -> Ptr {
     let workspace = msg!(class(c"NSWorkspace"), c"sharedWorkspace");
     let front = msg!(workspace, c"frontmostApplication");
     let app = AXUIElementCreateApplication(msg!(front, c"processIdentifier") as usize as i32);
     AXUIElementSetMessagingTimeout(app, TIMEOUT);
+    app
+}
+
+/// The last characters before the cursor, at most MAX_BEFORE. None: some text is selected, or the app does not tell
+pub unsafe fn text_before() -> Option<String> {
+    if spotlight::has_keys() {
+        return None;
+    }
+    let pool = objc_autoreleasePoolPush();
+    let app = front();
+    let before = match attribute(app, "AXFocusedUIElement") {
+        Ok(element) => read_before(element),
+        Err(NO_VALUE) => {
+            wake(app);
+            None
+        }
+        Err(_) => None,
+    };
+    CFRelease(app);
+    objc_autoreleasePoolPop(pool);
+    before
+}
+
+/// Apps built with Electron, such as Claude, only name the box with the cursor after a program asks them to, and then
+/// need about two seconds. Too late for this word, so leave it on for the next one. Other apps refuse and stay as they are
+unsafe fn wake(app: Ptr) {
+    let yes = msg!(class(c"NSNumber"), c"numberWithBool:", 1 => i8);
+    AXUIElementSetAttributeValue(app, string("AXManualAccessibility"), yes);
+}
+
+/// Releases element
+unsafe fn read_before(element: Ptr) -> Option<String> {
+    AXUIElementSetMessagingTimeout(element, TIMEOUT);
+    let before = cursor(element).and_then(|end| {
+        let start = end - end.min(MAX_BEFORE);
+        read_range(element, start, end).or_else(|| read_value(element, start, end))
+    });
+    CFRelease(element);
+    before
+}
+
+/// How many UTF-16 units are before the cursor. None: nothing is, or some text is selected
+unsafe fn cursor(element: Ptr) -> Option<usize> {
+    let selected = attribute(element, "AXSelectedTextRange").ok()?;
+    let mut range = Range::default();
+    let known = AXValueGetValue(selected, CF_RANGE, &mut range as *mut Range as Ptr) != 0;
+    CFRelease(selected);
+    (known && range.len == 0 && range.start > 0).then_some(range.start as usize)
+}
+
+unsafe fn read_range(element: Ptr, start: usize, end: usize) -> Option<String> {
+    let range = Range {
+        start: start as isize,
+        len: (end - start) as isize,
+    };
+    let range = AXValueCreate(CF_RANGE, &range as *const Range as *const c_void);
+    let mut value = null_mut();
+    let name = string("AXStringForRange");
+    let error = AXUIElementCopyParameterizedAttributeValue(element, name, range, &mut value);
+    CFRelease(range);
+    if error != 0 || value.is_null() {
+        return None;
+    }
+    let complete = msg!(value, c"length") as usize == end - start;
+    let before = text(value);
+    CFRelease(value);
+    complete.then_some(before)
+}
+
+/// For apps that only give the whole text of a box
+unsafe fn read_value(element: Ptr, start: usize, end: usize) -> Option<String> {
+    let value = attribute(element, "AXValue").ok()?;
+    let is_text = CFGetTypeID(value) == CFStringGetTypeID();
+    let whole = if is_text { text(value) } else { String::new() };
+    CFRelease(value);
+    let units: Vec<u16> = whole.encode_utf16().collect();
+    String::from_utf16(units.get(start..end)?).ok()
+}
+
+unsafe fn ask() -> Option<bool> {
+    let app = front();
     let focused = attribute(app, "AXFocusedUIElement");
     CFRelease(app);
     let mut element = match focused {

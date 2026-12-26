@@ -683,3 +683,88 @@ fn a_page_that_drops_the_narrow_space_loses_no_letter() {
         assert!(type_all(Some(false)).contains(&wrong), "{wrong}");
     }
 }
+
+/// Types keys into a box. < is a backspace, | is a click that leaves the cursor where it is.
+/// The app tells what is before the cursor if `tells`, as focus::text_before does on macOS
+fn with_clicks(on_screen: &str, keys: &str, tells: bool) -> String {
+    let mut a = App::at(None);
+    let mut out: Vec<char> = on_screen.chars().collect();
+    for c in keys.chars() {
+        let key = match c {
+            '<' => Key::Backspace,
+            '|' => Key::Other,
+            c => Key::Char(c),
+        };
+        if key == Key::Other {
+            a.forgetting("mouse click");
+        }
+        if a.needs_word(key) {
+            let before: String = out[out.len().saturating_sub(64)..].iter().collect();
+            a.take_up(tells.then_some(before.as_str()));
+        }
+        match (a.press(key), key) {
+            (Some(edit), _) => edit.apply(&mut out),
+            (None, Key::Char(c)) => out.push(c),
+            (None, Key::Backspace) => {
+                out.pop();
+            }
+            (None, _) => {}
+        }
+    }
+    out.iter().collect()
+}
+
+/// Reported on macOS: và came out as vaf, mà as maf and phân as phaan. Vilex had lost the first letters of the word,
+/// from a click while typing or from deleting back into text it did not see. Now it reads them from the screen
+#[test]
+fn a_word_lost_halfway_is_taken_up_again() {
+    for (on_screen, keys, want, blind) in [
+        (
+            "",
+            "booj gox va|f dieenx ",
+            "bộ gõ và diễn ",
+            "bộ gõ vaf diễn ",
+        ),
+        ("", "ddeef ma|f tooi ", "đề mà tôi ", "đề maf tôi "),
+        ("", "vaf pha|an tichs ", "và phân tích ", "và phaan tích "),
+        ("", "tuwf cu|r ", "từ củ ", "từ cur "),
+        ("chỉnh chu vai", "<f ", "chỉnh chu và ", "chỉnh chu vaf "),
+        (
+            "chỉnh chu phai",
+            "<an ",
+            "chỉnh chu phân ",
+            "chỉnh chu phaan ",
+        ),
+        // marks already on screen can change
+        ("viết tiến", "<<ens ", "viết tiến ", "viết tién "),
+        // a new word after a space has nothing to take up
+        ("mình đi x", "<vaf ", "mình đi và ", "mình đi và "),
+    ] {
+        assert_eq!(with_clicks(on_screen, keys, true), want);
+        assert_eq!(with_clicks(on_screen, keys, false), blind, "{want}");
+    }
+}
+
+/// A click while typing, wherever it comes in the reported sentences, changes nothing
+#[test]
+fn a_click_that_moves_nothing_changes_nothing() {
+    for (keys, want) in [
+        (
+            "ddaay laf vaasn ddeef maf tooi . Chuwx maf trong ddoanj vawn ",
+            "đây là vấn đề mà tôi . Chữ mà trong đoạn văn ",
+        ),
+        (
+            "chirnh chu vaf phaan tichs chuyeen saau ",
+            "chỉnh chu và phân tích chuyên sâu ",
+        ),
+    ] {
+        for at in 0..=keys.len() {
+            let clicked = format!("{}|{}", &keys[..at], &keys[at..]);
+            assert_eq!(
+                with_clicks("", &clicked, true),
+                want,
+                "click before key {at}"
+            );
+        }
+    }
+}

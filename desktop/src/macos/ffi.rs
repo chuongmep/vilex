@@ -55,8 +55,16 @@ extern "C" {
     pub fn CGEventCreateKeyboardEvent(source: Ptr, key: u16, down: bool) -> Ptr;
     pub fn CGSessionCopyCurrentDictionary() -> Ptr;
     pub fn AXUIElementCopyAttributeValue(element: Ptr, name: Ptr, value: *mut Ptr) -> i32;
+    pub fn AXUIElementCopyParameterizedAttributeValue(
+        element: Ptr,
+        name: Ptr,
+        parameter: Ptr,
+        value: *mut Ptr,
+    ) -> i32;
+    pub fn AXUIElementSetAttributeValue(element: Ptr, name: Ptr, value: Ptr) -> i32;
     pub fn AXUIElementCreateApplication(pid: i32) -> Ptr;
     pub fn AXUIElementSetMessagingTimeout(element: Ptr, seconds: f32) -> i32;
+    pub fn AXValueCreate(kind: u32, value: *const c_void) -> Ptr;
     pub fn AXValueGetValue(value: Ptr, kind: u32, result: Ptr) -> u8;
     pub fn AXIsProcessTrustedWithOptions(o: Ptr) -> u8;
     pub static kAXTrustedCheckOptionPrompt: Ptr;
@@ -66,6 +74,8 @@ extern "C" {
 extern "C" {
     pub fn CFRelease(x: Ptr);
     pub fn CFEqual(a: Ptr, b: Ptr) -> u8;
+    pub fn CFGetTypeID(x: Ptr) -> usize;
+    pub fn CFStringGetTypeID() -> usize;
     pub fn CFMachPortCreateRunLoopSource(a: Ptr, port: Ptr, order: isize) -> Ptr;
     pub fn CFMachPortInvalidate(port: Ptr);
     pub fn CFRunLoopGetMain() -> Ptr;

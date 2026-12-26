@@ -13,9 +13,19 @@ const TRIES: usize = 2;
 /// kAXErrorCannotComplete: no answer in time
 const NO_ANSWER: i32 = -25204;
 
-/// Whether keys go to Spotlight and its cursor is at the end of the text, the only place where it fills in more.
-/// Spotlight is a panel above the app in front and never becomes that app, so ask Spotlight itself
+/// Whether keys go to Spotlight and its cursor is at the end of the text, the only place where it fills in more
 pub unsafe fn may_suggest() -> bool {
+    ask_field(|field| is_cursor_at_end(field))
+}
+
+/// Whether keys go to Spotlight and not to the app in front
+pub unsafe fn has_keys() -> bool {
+    ask_field(|_| true)
+}
+
+/// Asks the box in Spotlight that gets the keys. false: there is none.
+/// Spotlight is a panel above the app in front and never becomes that app, so ask Spotlight itself
+unsafe fn ask_field(question: impl FnOnce(Ptr) -> bool) -> bool {
     let pool = objc_autoreleasePoolPush();
     let copies = msg!(
         class(c"NSRunningApplication"),
@@ -30,7 +40,7 @@ pub unsafe fn may_suggest() -> bool {
         let field = attribute(app, "AXFocusedUIElement");
         if !field.is_null() {
             AXUIElementSetMessagingTimeout(field, TIMEOUT);
-            answer = is_cursor_at_end(field);
+            answer = question(field);
             CFRelease(field);
         }
         CFRelease(app);
