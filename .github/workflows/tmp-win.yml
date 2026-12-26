@@ -1,0 +1,24 @@
+name: tmp-win
+on: { push: { branches: [claude/tmp-windows-try] } }
+permissions: { contents: read }
+jobs:
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          cd desktop; cargo test 2>&1 | Select-Object -Last 4; cargo build 2>&1 | Select-Object -Last 1
+          $exe = "$PWD\target\debug\vilex.exe"; $c = "$env:APPDATA\vilex\cai-dat.txt"
+          powershell -NoProfile -File ..\.github\tmp\try.ps1 "without Vilex"
+          $p = Start-Process $exe --an -PassThru; Start-Sleep 5
+          powershell -NoProfile -File ..\.github\tmp\try.ps1 "Vilex on"
+          Stop-Process $p; New-Item -Force -ItemType Directory "$env:APPDATA\vilex" | Out-Null
+          [IO.File]::WriteAllText($c, "bat=1`nkieu-go=mix`nbo-qua=powershell.exe`n")
+          $p = Start-Process $exe --an -PassThru; Start-Sleep 5
+          powershell -NoProfile -File ..\.github\tmp\try.ps1 "off in powershell.exe"
+          [IO.File]::WriteAllText($c, "bat=1`nkieu-go=mix`nbo-qua=other.exe`n")
+          Stop-Process $p; $p = Start-Process $exe --an -PassThru; Start-Sleep 5
+          powershell -NoProfile -File ..\.github\tmp\try.ps1 "off in other.exe"
+          Stop-Process $p
