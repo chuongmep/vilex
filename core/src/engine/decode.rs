@@ -4,7 +4,8 @@ use super::{
     keys::split_quotes,
     lexicon::{
         find_hint, listed, Hint, ACRONYMS_BESIDE_SMALL, ACRONYMS_NOT_IN_CAPITALS, CODES,
-        HAT_AFTER_TONE_WORDS, LONE_CODES, NAMES_IN_SMALL, OPENING_VNI, OPENING_VOWELS,
+        HAT_AFTER_TONE_WORDS, LONE_CODES, NAMES_BESIDE_CODE, NAMES_IN_SMALL, OPENING_VNI,
+        OPENING_VOWELS,
     },
     next_english_run,
     params::*,
@@ -801,7 +802,9 @@ impl Hint {
             };
         }
         if alone {
-            return if self.bound { 0.0 } else { HINT_ALONE };
+            // xor on its own is xỏ, only the words around it ask for the name
+            let asks = self.bound || listed(NAMES_BESIDE_CODE, self.raw);
+            return if asks { 0.0 } else { HINT_ALONE };
         }
         if listed(self.before, left) {
             HINT + 2.0

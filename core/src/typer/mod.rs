@@ -3,9 +3,11 @@
 //!
 //! - mod.rs handles typing, finishing words and backspace
 //! - choices.rs handles the switch key
+//! - code.rs keeps names such as char and buf as typed inside code
 //! - system.rs turns the result into what a system input method has to do
 //! - word.rs is one word, and small functions that check characters
 mod choices;
+mod code;
 mod system;
 mod word;
 
@@ -490,6 +492,8 @@ impl Typer {
         let ja = std::mem::take(&mut self.ja);
         if let Some(word) = self.cur.take() {
             self.settle(engine, word, sep, ja);
+        } else if self.kind == Kind::Vilex {
+            self.revise_name(engine, sep);
         }
         self.insert(sep);
         if let Some(last) = &mut self.last {
@@ -503,7 +507,7 @@ impl Typer {
     fn settle(&mut self, engine: &mut Engine, mut word: Word, sep: char, ja: Vec<String>) {
         let previous = self.last.take().filter(|w| w.joined);
         let keys = word.keys();
-        let code_after = marks_code(engine, sep, &keys);
+        let code_after = marks_code(engine, sep, &keys) || self.is_name_in_code(engine, &word, sep);
         if self.kind != Kind::Vilex {
             if !word.code {
                 let text = self.classic(engine, &keys, true);

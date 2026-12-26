@@ -794,6 +794,79 @@ fn code_after_a_dot() {
     }
 }
 
+/// Names in code keep their letters although char, var, buf are also the keys of chả, vả, bù
+#[test]
+fn names_in_code_stay_as_typed() {
+    for keys in [
+        "var x = 5;\n",
+        "var name = foo(bar);\n",
+        "char *p = buf;\n",
+        "char* buf[10];\n",
+        "const char x;\n",
+        "buf = read(fd, buf, len);\n",
+        "cur = cur->next;\n",
+        "return res;\n",
+        "for (char c : chars) {\n",
+        "def run(self, params, dest=None):\n",
+        "import os, sys\n",
+        "let res = await fetch(uri);\n",
+        "print(res, file=sys.stderr)\n",
+        "#include <sys/types.h>\n",
+        "#!/usr/bin/env python3\n",
+        "PATH=/usr/local/bin:/usr/bin\n",
+        "cd /var/log && ls /usr/share\n",
+        "cp \"$dir\" $dest --out-dir build\n",
+        "sudo chown user file\n",
+        "a xor b\n",
+    ] {
+        let mut e = plain();
+        let mut typer = Typer::new(Kind::Vilex);
+        keys.chars().for_each(|c| typer.key(&mut e, c));
+        assert_eq!(typer.text.iter().collect::<String>(), keys);
+        // the system input layer deletes and inserts the same text
+        let (mut t, mut app) = (Typer::tail(), Vec::<char>::new());
+        for c in keys.trim_end().chars() {
+            t.edit_key(&mut e, c).apply(&mut app);
+        }
+        t.edit_close(&mut e).apply(&mut app);
+        assert_eq!(app.iter().collect::<String>(), keys.trim_end());
+    }
+}
+
+/// The same keys are still Vietnamese in a sentence, in a comment and in a string
+#[test]
+fn vietnamese_beside_code() {
+    check_words(&[
+        ("tooi dungf var x", "tôi dùng var x"),
+        ("hamf main cos params", "hàm main có params"),
+        ("suwar file conf", "sửa file conf"),
+        ("vaats var quas", "vất vả quá"),
+        ("var laij tooi khoong bieets", "vả lại tôi không biết"),
+        ("char bieets nuwax", "chả biết nữa"),
+        ("char hieeur gif", "chả hiểu gì"),
+        ("mons char ngon", "món chả ngon"),
+        ("buf laij cho anh", "bù lại cho anh"),
+        ("cur khoai", "củ khoai"),
+        ("conf anh thif sao", "còn anh thì sao"),
+        ("sawns; car nhaf cos ai", "sắn; cả nhà có ai"),
+        ("khoong (cos ai)", "không (có ai)"),
+        ("xor giayf vaof", "xỏ giày vào"),
+        ("coor hongj", "cổ họng"),
+        ("x = 5; // conf cos car buf", "x = 5; // còn có cả bù"),
+        ("# cos loix", "# có lõi"),
+        ("print(\"cos ai conf thuwcs\")", "print(\"có ai còn thức\")"),
+        ("gias = car nhaf", "giá = cả nhà"),
+    ]);
+    // the switch key wins
+    let mut e = plain();
+    e.fix("char", "chả");
+    let mut t = Typer::new(Kind::Vilex);
+    for c in "char *p".chars() {
+        t.key(&mut e, c);
+    }
+    assert_eq!(t.text.iter().collect::<String>(), "chả *p");
+}
+
 /// max and mã share the same Telex keys, only the neighbouring words can tell them apart
 #[test]
 fn max_or_ma() {

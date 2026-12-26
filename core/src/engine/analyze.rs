@@ -2,7 +2,8 @@
 use super::{
     keys::{is_tone_letter, to_keys},
     lexicon::{
-        find_hint, listed, CAPITAL_VNI, CODES, DIGIT_TERMS, ENGLISH_ACRONYMS, FOREIGN_NAMES,
+        find_hint, listed, CAPITAL_VNI, CODES, CODE_NAMES, DIGIT_TERMS, ENGLISH_ACRONYMS,
+        FOREIGN_NAMES, NAMES_BESIDE_CODE,
     },
     params::*,
     readings::{readings, Reading, TypedMarks},
@@ -235,6 +236,13 @@ impl Engine {
                 c.cost += ACRONYM;
             }
         }
+        // params, not phấm. PARAM and Param are the same name
+        if listed(CODE_NAMES, &keys.low) && !(keys.all_caps && keys.chars.len() <= 3) {
+            found[0].cost = found[0].cost.min(KNOWN_NAME);
+            for c in found.iter_mut().filter(|c| c.text != keys.raw) {
+                c.cost += CODE_NAME;
+            }
+        }
         // IT aj, thanks aj: ends a polite sentence, and no English word is written like that
         let polite = keys.raw == "aj" || (keys.raw == "a5" && self.types_digits() == Some(true));
         if polite && found.len() > 1 {
@@ -259,6 +267,9 @@ impl Engine {
         let bound = find_hint(&keys.low).is_some_and(|h| h.bound);
         if self.is_loan(&keys.low) || bound {
             found.push(keys.literal(Lang::Vi, UNKNOWN, self.params.loan_word));
+        } else if listed(NAMES_BESIDE_CODE, &keys.low) {
+            // file conf: only when the word before asks for it
+            found.push(keys.literal(Lang::Vi, UNKNOWN, NAME_ASKED_FOR));
         }
         found
     }
