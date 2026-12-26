@@ -25,6 +25,16 @@ const UNTRIED: &[&str] = &[
     "org.gnome.epiphany",
 ];
 
+/// Code editors made with Electron
+const EDITORS: &[&str] = &[
+    "code",
+    "code-insiders",
+    "code-oss",
+    "codium",
+    "cursor",
+    "windsurf",
+];
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Way {
     /// keep the word in the temporary text area. Also for everything unknown
@@ -77,6 +87,16 @@ impl Target {
             "GLFW_Application" => Way::DeleteChar,
             // xim among them: xterm and Alacritty lost letters when Vilex pressed Backspace while keys were coming in
             _ => Way::Preedit,
+        }
+    }
+
+    /// With temporary text: whether the first consonants may go to the app early, for programs that wait for one key and
+    /// for suggestions. Firefox, and Quill in every browser, reset the input method after each letter they get.
+    /// Vilex then forgot the g of giaf and wrote gìa
+    pub fn takes_letters_early(&self) -> bool {
+        match self.client.split_once(':') {
+            Some((_, app)) => EDITORS.contains(&app),
+            None => self.client == "xim",
         }
     }
 }
@@ -245,6 +265,19 @@ mod tests {
             ("", 41, 0, Way::Preedit),
         ] {
             assert_eq!(way(client, capabilities, purpose), want, "{client}");
+        }
+    }
+
+    #[test]
+    fn letters_go_early_only_where_the_app_keeps_quiet() {
+        let early = |client: &str| {
+            let mut target = Target::new();
+            target.enter(client.into());
+            target.takes_letters_early()
+        };
+        assert!(early("xim") && early("gtk3-im:code"));
+        for client in ["gtk3-im:firefox", "gtk3-im:msedge", "gnome-shell", ""] {
+            assert!(!early(client), "{client}");
         }
     }
 
