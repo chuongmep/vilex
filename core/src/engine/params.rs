@@ -160,6 +160,9 @@ pub(super) const GUESS_OFF: f32 = 12.0;
 pub(super) const SURE_CHANNEL: f32 = 2.0;
 /// Penalty for reading a name such as Nora as a syllable nobody uses: nỏa
 pub(super) const UNKNOWN_NAME: f32 = 14.0;
+/// Spelling cost above which a rare syllable with a capital is a foreign name: a tone before the vowel, or changed after
+/// another letter
+pub(super) const ODD_ORDER: f32 = 6.0;
 /// Least cost of keeping U27 or A2 as a code when it starts a sentence
 pub(super) const OPENING_CODE: f32 = 18.0;
 /// Penalty for reading the digit as a mark in a4, co2, top1 when the typist uses letters for marks

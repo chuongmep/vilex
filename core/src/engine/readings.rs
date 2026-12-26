@@ -148,6 +148,10 @@ impl Search<'_> {
         let tone = "zsfrxj".find(key).unwrap_or(0) as u8;
         let next = self.keys.get(i + 1);
         let before_vowel = next.is_some_and(|c| is_vowel(*c));
+        // tr is one consonant: truongws is trướng, not tướng with a hỏi tone changed to sắc
+        if key == 'r' && !has_vowel && i == 1 && self.keys[0] == 't' {
+            return false;
+        }
         let hit = if has_vowel {
             if marks.tone.is_some() {
                 marks.cost += self.params.retype_mark;
@@ -218,6 +222,11 @@ impl Search<'_> {
             marks.letters += 1;
             if i > 1 {
                 marks.cost += LATE_BAR;
+                // nobody types the bar between two vowels: Dida
+                let vowel = |c: Option<&char>| c.is_some_and(|c| is_vowel(*c));
+                if vowel(r.letters.last()) && vowel(self.keys.get(i + 1)) {
+                    marks.cost += self.params.tone_before_vowel;
+                }
             }
         } else {
             marks.cost += self.params.retype_mark;

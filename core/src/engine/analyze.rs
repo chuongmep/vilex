@@ -357,7 +357,11 @@ impl Engine {
                 .and_then(|p| self.model.by_plain.get(p))
                 .map_or(&[][..], |v| v.as_slice());
             let ids = direct.iter().map(|&id| (id, 0.0));
+            let foreign = self.is_foreign_name(keys, marks);
             for (id, extra) in ids.chain(ph_ids.iter().map(|&id| (id, MISSING_H))) {
+                if foreign && self.model.uni(id) > SCARCE_SYLLABLE {
+                    continue;
+                }
                 let reading_cost = marks.cost + extra;
                 let syllable = &self.model.words[id as usize];
                 if marks.tone.is_some_and(|t| t != syllable.tone) {
@@ -400,6 +404,12 @@ impl Engine {
                 });
             }
         }
+    }
+
+    /// Hofer, Srun, Masry: a capital, and the marks are in places where nobody types them. Such a name does not become a
+    /// syllable that nobody uses. Sauja, with its marks only late, is still Sậu
+    fn is_foreign_name(&self, keys: &Keys, marks: &TypedMarks) -> bool {
+        keys.first_cap && !keys.all_caps && marks.cost > ODD_ORDER
     }
 
     /// Cost of the way it was typed, plus a penalty for missing marks that full typists rarely skip
@@ -462,7 +472,7 @@ impl Engine {
         for r in readings {
             let marks = &r.marks;
             // digit 0 only removes the tone of a syllable that is in the model: win10 with VNI stays win10
-            if marks.count() == 0 || marks.tone == Some(0) {
+            if marks.count() == 0 || marks.tone == Some(0) || self.is_foreign_name(keys, marks) {
                 continue;
             }
             let Some(base) = place_marks(r) else { continue };
