@@ -21,7 +21,7 @@ jobs:
         with: { name: exe, path: o }
   loss:
     needs: build
-    strategy: { fail-fast: false, matrix: { apps: [behind], exe: [new, main], os: [windows-11-arm, windows-2025] } }
+    strategy: { fail-fast: false, matrix: { apps: [behind], exe: [new, main, none], os: [windows-2025] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env: { APPS: "${{ matrix.apps }}", CHOCO: "", EXE: "${{ matrix.exe }}" }
@@ -30,10 +30,3 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: exe, path: built }
       - run: Copy-Item built/$env:EXE.exe built/vilex.exe; powershell -NoProfile -ExecutionPolicy Bypass -File .github/tmp/win.ps1; exit 0
-  vim:
-    needs: build
-    strategy: { fail-fast: false, matrix: { exe: [new], n: [1], os: [windows-11-arm, windows-2025] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    env: { APPS: "vimfast", CHOCO: "", EXE: "${{ matrix.exe }}" }
-    steps: *steps

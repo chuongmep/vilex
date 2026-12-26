@@ -229,13 +229,15 @@ def up(h):
         one(0x12,0); u.SetForegroundWindow(h); one(0x12,1); time.sleep(.1)
 def behind():
     # Vim starts slowly in a new window while the desktop is in front
-    watch(); f=os.path.join(TMP,'vb.txt'); vt=os.path.join(os.environ['APPDATA'],'vilex','vim.txt'); desk=u.FindWindowW('Progman',None)
+    watch(); RC2=txt('vimrc2').replace('\\','/'); open(RC2,'w').write('set enc=utf-8\nset t_fe= t_fd=\n')
+    if os.environ['EXE']=='none': S.run('taskkill /f /im vilex.exe',shell=True); time.sleep(1)
+    f=os.path.join(TMP,'vb.txt'); vt=os.path.join(os.environ['APPDATA'],'vilex','vim.txt'); desk=u.FindWindowW('Progman',None)
     for n in range(16):
         S.run('taskkill /f /im SystemPropertiesPerformance.exe',shell=True,stdout=S.DEVNULL,stderr=S.DEVNULL)
         focus=n%2; open(f,'w',newline='\n').write('mot nam\nhai ba\nbon\n')
         if os.path.exists(vt): os.remove(vt)
         old=windows(); si=S.STARTUPINFO(); si.dwFlags=1; si.wShowWindow=5 if focus else 4
-        S.Popen([PF+r'\Git\usr\bin\mintty.exe','-o','Locale=C','-o','Charset=UTF-8',PF+r'\Git\usr\bin\vim.exe','--cmd','sleep 2','-N','-n','-u',RC,'-i','NONE',f.replace('\\','/')],startupinfo=si,stdin=S.DEVNULL,stdout=S.DEVNULL,stderr=S.DEVNULL)
+        S.Popen([PF+r'\Git\usr\bin\mintty.exe','-o','Locale=C','-o','Charset=UTF-8',PF+r'\Git\usr\bin\vim.exe','--cmd','sleep 2','-N','-n','-u',RC if n%4<2 else RC2,'-i','NONE',f.replace('\\','/')],startupinfo=si,stdin=S.DEVNULL,stdout=S.DEVNULL,stderr=S.DEVNULL)
         t=time.time(); h=None
         while time.time()-t<15 and not (h and os.path.exists(vt)):
             new=[x for x in windows() if x not in old]; h=new[0] if new else h
@@ -243,7 +245,8 @@ def behind():
             time.sleep(.05)
         print('   BEHIND',os.path.exists(vt),u.GetForegroundWindow()==desk); time.sleep(.5)
         u.ShowWindow(h,5); up(h); time.sleep(1.2); print('   T0',u.GetForegroundWindow()==h,flush=True)
-        keys('ddohocj ',120); time.sleep(.4); keys('!'); time.sleep(.5); keys('ZZ',120); time.sleep(1); rep('Vim behind','new window %d focus %d'%(n,focus),open(f,encoding='utf8').read(),'hai ba\nhọc \nbon\n'); 
+        if n in (2,3): shot('before %d'%n)
+        keys('ddohocj ',120); time.sleep(.4); keys('!'); time.sleep(.5); keys('ZZ',120); time.sleep(1); rep('Vim behind','new window %d focus %d report %d'%(n,focus,n%4<2),open(f,encoding='utf8').read(),'hai ba\n%s \nbon\n'%('hocj' if os.environ['EXE']=='none' else 'học'));
         if h in windows(): close(h)
 def vimfast():
     watch()
