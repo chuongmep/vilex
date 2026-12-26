@@ -44,6 +44,7 @@ unsafe fn start(show: bool) {
     if !bundle_id.is_null() {
         stop_other_copies(bundle_id);
     }
+    repair_login();
     with(|_| ()); // load the model before the first key
     msg!(application(), c"setActivationPolicy:", ACCESSORY => isize);
     menu::build();
@@ -200,6 +201,24 @@ pub fn set_login(on: bool) {
     let _ = fs::write(file, launch_agent(&exe));
 }
 
+/// Open at login keeps the path of the copy that turned it on, maybe an old build in another folder.
+/// The installed copy takes it over, so that the next login does not bring the old one back
+fn repair_login() {
+    let (Some(file), Ok(exe)) = (login_file(), std::env::current_exe()) else {
+        return;
+    };
+    let is_other = fs::read_to_string(&file).is_ok_and(|old| old != launch_agent(&exe));
+    if is_installed(&exe) && is_other {
+        set_login(true);
+    }
+}
+
+/// In /Applications or ~/Applications, not a build in a source folder or a copy inside a .dmg
+fn is_installed(exe: &Path) -> bool {
+    let home = std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Applications"));
+    exe.starts_with("/Applications") || home.is_some_and(|dir| exe.starts_with(dir))
+}
+
 /// The file that tells macOS to open Vilex at login
 fn launch_agent(exe: &Path) -> String {
     let exe = exe.display().to_string();
@@ -236,5 +255,17 @@ mod tests {
         assert!(new_build(&conf, &exe));
         assert!(!new_build(&conf, &exe));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn only_an_installed_copy_takes_over_login() {
+        let inside = "Vilex.app/Contents/MacOS/vilex";
+        let home = PathBuf::from(std::env::var_os("HOME").unwrap());
+        assert!(is_installed(&Path::new("/Applications").join(inside)));
+        assert!(is_installed(&home.join("Applications").join(inside)));
+        assert!(!is_installed(
+            &home.join("repos/vilex/desktop/target").join(inside)
+        ));
+        assert!(!is_installed(&Path::new("/Volumes/Vilex").join(inside)));
     }
 }
