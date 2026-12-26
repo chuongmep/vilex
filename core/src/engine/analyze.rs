@@ -92,6 +92,15 @@ fn is_vowel_code(chars: &[char]) -> bool {
     matches!(chars, [a, digit, b] if a == b && is_vowel(*a) && matches!(digit, '0'..='5'))
 }
 
+/// A320, U20, U23: one capital and a number that has only tone digits. As VNI keys that would be a tone typed two or three
+/// times over. O73 is Ở, because 7 is a vowel mark
+fn is_capital_with_number(raw: &str) -> bool {
+    let mut chars = raw.chars();
+    let capital = chars.next().is_some_and(|c| c.is_ascii_uppercase());
+    let digits = chars.as_str();
+    capital && digits.len() > 1 && digits.chars().all(|c| matches!(c, '0'..='5'))
+}
+
 /// Capitalizes the output the way the user typed it
 pub(super) fn match_case(raw: &str, text: String) -> String {
     let letters: Vec<char> = raw.chars().filter(|c| c.is_alphabetic()).collect();
@@ -200,6 +209,10 @@ impl Engine {
         }
 
         if is_iphone(&keys.low) || listed(DIGIT_TERMS, &keys.low) || is_vowel_code(&keys.chars) {
+            return found;
+        }
+        // Mix weighs these against the way the typist types marks, the VNI method has nothing to weigh
+        if self.method == Method::Vni && is_capital_with_number(&keys.raw) {
             return found;
         }
 
