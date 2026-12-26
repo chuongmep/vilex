@@ -37,6 +37,8 @@ pub struct Config {
     pub ctrl_switch: bool,
     /// raw keys and chosen text, oldest first
     pub words: Vec<(String, String)>,
+    /// apps where Vilex stays off: executable name on Windows, app identifier on macOS
+    pub skipped: Vec<String>,
     /// marks are typed as digits. None: not known yet
     pub digits: Option<bool>,
     dir: Option<PathBuf>,
@@ -58,6 +60,7 @@ impl Config {
             new_style: false,
             ctrl_switch: false,
             words: vec![],
+            skipped: vec![],
             digits: None,
             dir,
         };
@@ -110,6 +113,8 @@ impl Config {
                 "doan-dau" => self.guess = on,
                 "kieu-moi" => self.new_style = on,
                 "doi-bang-ctrl" => self.ctrl_switch = on,
+                // one line for each app
+                "bo-qua" if !value.is_empty() => self.skipped.push(value.to_string()),
                 _ => {}
             }
         }
@@ -155,6 +160,15 @@ impl Config {
         }
     }
 
+    /// Turns Vilex off in this app, or on again
+    pub(super) fn toggle_app(&mut self, id: &str) {
+        let count = self.skipped.len();
+        self.skipped.retain(|app| app != id);
+        if self.skipped.len() == count {
+            self.skipped.push(id.into());
+        }
+    }
+
     pub fn save(&self) {
         let flags = [
             ("bat", self.on),
@@ -170,6 +184,9 @@ impl Config {
             .map(|(key, on)| format!("{key}={}\n", *on as u8))
             .collect();
         body += &format!("kieu-go={}\n", self.method_name());
+        for app in &self.skipped {
+            body += &format!("bo-qua={app}\n");
+        }
         self.write(SETTINGS, body);
     }
 

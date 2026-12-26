@@ -198,6 +198,8 @@ On Windows, after opening the page Vilex watches the screen for ten seconds. If 
 
 The window frame on Windows was tested in Wine with a fake WebView2 and on one real Windows 11 computer. The first version on the real computer showed only red, and the fixed version displays correctly. The layout at both window sizes is checked by tests/ui-layout.mjs.
 
+Turn off in this app adds a line bo-qua=name to cai-dat.txt: the executable name in small letters on Windows, such as photoshop.exe, and the bundle identifier on macOS. App::enter_app in desktop/src/app/mod.rs is told whenever another app comes to the front. The taskbar and the Vilex menu do not count, so the menu acts on the app before them, and typing always works in Vilex's own window. IBus does not tell which app is in front, so Linux does not have this item.
+
 The input method is stored under the key kieu-go (mix, telex, vni) in cai-dat.txt. English is not a method of its own but bat=0, so Ctrl+Shift always returns to the method you last used.
 
 On macOS, the Accessibility permission belongs to the exact build it was granted to. On every launch Vilex compares its executable with the previous one (ban-da-mo.txt). If it is a new build without the permission, Vilex removes its own old permission with tccutil and asks again, so you only need to turn on Vilex under Accessibility.

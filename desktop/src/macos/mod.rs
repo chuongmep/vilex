@@ -56,7 +56,7 @@ unsafe fn start(show: bool) {
         // ask for the permission once, then wait until it is granted. No need to reopen the app
         request_permission();
     }
-    menu::refresh();
+    menu::watch_front_app(); // also draws the menu
     watch_permission();
     if show {
         ui::open();

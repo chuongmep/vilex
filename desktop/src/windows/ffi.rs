@@ -213,9 +213,11 @@ extern "system" {
     pub fn DestroyMenu(m: Ptr) -> i32;
     pub fn DestroyWindow(h: Ptr) -> i32;
     pub fn DispatchMessageW(m: *const Msg) -> isize;
+    pub fn FindWindowExW(parent: Ptr, after: Ptr, class: *const u16, name: *const u16) -> Ptr;
     pub fn FindWindowW(class: *const u16, name: *const u16) -> Ptr;
     pub fn GetAncestor(h: Ptr, how: u32) -> Ptr;
     pub fn GetAsyncKeyState(vk: i32) -> i16;
+    pub fn GetClassNameW(h: Ptr, s: *mut u16, n: i32) -> i32;
     pub fn GetClientRect(h: Ptr, r: *mut Rect) -> i32;
     pub fn GetCursorPos(p: *mut Point) -> i32;
     pub fn GetDC(h: Ptr) -> Ptr;
