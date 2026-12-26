@@ -1,7 +1,9 @@
 //! Lists every reading of a word: Vietnamese, English, loanword, code. Does not look at neighbours yet.
 use super::{
     keys::{is_tone_letter, to_keys},
-    lexicon::{find_hint, listed, CAPITAL_VNI, CODES, DIGIT_TERMS, ENGLISH_ACRONYMS},
+    lexicon::{
+        find_hint, listed, CAPITAL_VNI, CODES, DIGIT_TERMS, ENGLISH_ACRONYMS, FOREIGN_NAMES,
+    },
     params::*,
     readings::{readings, Reading, TypedMarks},
     Candidate, Engine, Evidence, Lang, Method,
@@ -369,7 +371,7 @@ impl Engine {
                 .and_then(|p| self.model.by_plain.get(p))
                 .map_or(&[][..], |v| v.as_slice());
             let ids = direct.iter().map(|&id| (id, 0.0));
-            let foreign = self.is_foreign_name(keys, marks);
+            let foreign = self.is_foreign_name(keys, marks, ODD_ORDER);
             for (id, extra) in ids.chain(ph_ids.iter().map(|&id| (id, MISSING_H))) {
                 if foreign && self.model.uni(id) > SCARCE_SYLLABLE {
                     continue;
@@ -418,10 +420,10 @@ impl Engine {
         }
     }
 
-    /// Hofer, Srun, Masry: a capital, and the marks are in places where nobody types them. Such a name does not become a
-    /// syllable that nobody uses. Sauja, with its marks only late, is still Sậu
-    fn is_foreign_name(&self, keys: &Keys, marks: &TypedMarks) -> bool {
-        keys.first_cap && !keys.all_caps && marks.cost > ODD_ORDER
+    /// Hofer, Srun, Hermes: a capital, and the marks are in places where people seldom type them. Such a name does not
+    /// become a syllable that nobody uses. Sauja, with its marks only late, is still Sậu
+    fn is_foreign_name(&self, keys: &Keys, marks: &TypedMarks, least: f32) -> bool {
+        keys.first_cap && !keys.all_caps && !keys.low.starts_with("dd") && marks.cost >= least
     }
 
     /// Cost of the way it was typed, plus a penalty for missing marks that full typists rarely skip
@@ -483,8 +485,11 @@ impl Engine {
     ) {
         for r in readings {
             let marks = &r.marks;
+            // names in the Central Highlands end in k: Krông Phốk
+            let foreign =
+                r.letters.last() != Some(&'k') && self.is_foreign_name(keys, marks, LATE_MARK);
             // digit 0 only removes the tone of a syllable that is in the model: win10 with VNI stays win10
-            if marks.count() == 0 || marks.tone == Some(0) || self.is_foreign_name(keys, marks) {
+            if marks.count() == 0 || marks.tone == Some(0) || foreign {
                 continue;
             }
             let Some(base) = place_marks(r) else { continue };
@@ -609,12 +614,22 @@ impl Engine {
         }
     }
 
-    /// Nora, Lora, Dora: a capital, then r between two vowels, is a name when the syllable it gives is unknown.
+    /// Musk and the other names in the list. Nora, Lora, Dora: a capital, then r between two vowels, is a name when the syllable it gives is unknown.
     /// Gira is still Giả
     fn weigh_against_names(&self, keys: &Keys, found: &mut [Candidate]) {
+        if !keys.first_cap || keys.all_caps {
+            return;
+        }
+        if listed(FOREIGN_NAMES, &keys.low) {
+            found[0].cost = found[0].cost.min(KNOWN_NAME);
+            for c in found.iter_mut().filter(|c| c.text != keys.raw) {
+                c.cost += UNKNOWN_NAME;
+            }
+            return;
+        }
         let name = matches!(&keys.chars[..], [first, .., a, 'r', 'a']
             if is_vowel(*a) && !is_vowel(*first));
-        if !name || !keys.first_cap || keys.all_caps {
+        if !name {
             return;
         }
         for c in found.iter_mut() {

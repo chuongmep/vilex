@@ -1503,6 +1503,37 @@ fn chat_spelling_with_the_bar_typed_late() {
     ]);
 }
 
+/// Names and words from the news that gained marks nobody typed
+#[test]
+fn foreign_names_that_gained_marks() {
+    check(&[
+        (Method::Mix, "teen Pari ", "tên Pari "),
+        (Method::Mix, "Musk nois ", "Musk nói "),
+        (Method::Mix, "taapj ddoanf Masan ", "tập đoàn Masan "),
+        (Method::Mix, "luwcj luwowngj Hamas ", "lực lượng Hamas "),
+        (
+            Method::Mix,
+            "thaanf Hermes vaf Cronos ",
+            "thần Hermes và Cronos ",
+        ),
+        (Method::Mix, "chir soos Dow Jones ", "chỉ số Dow Jones "),
+        (Method::Mix, "bajn Hans ddi hocj ", "bạn Hans đi học "),
+        (
+            Method::Mix,
+            "virus herpes, hatj boson Higgs ",
+            "virus herpes, hạt boson Higgs ",
+        ),
+        (Method::Mix, "mini bar ngoaif ", "mini bar ngoài "),
+        // Vietnamese words with the same keys stay
+        (Method::Mix, "chuwx Hans, nhaf Hans ", "chữ Hán, nhà Hán "),
+        (Method::Mix, "Hans Noom ", "Hán Nôm "),
+        (Method::Mix, "boson nguwowif ", "bốn người "),
+        (Method::Mix, "ddanhs bar chuootj ", "đánh bả chuột "),
+        (Method::Mix, "Dow quas ", "Dơ quá "),
+        (Method::Mix, "Sauja ", "Sậu "),
+    ]);
+}
+
 /// Thisk shows Thík. Deleting the k gives This again, as if it was never typed, not Thí
 #[test]
 fn english_comes_back() {

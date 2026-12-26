@@ -111,6 +111,15 @@ const HINTS: &[Hint] = &[
         " đứng hạng nát chót say bẹp ",
         " nhè bảng lớp ",
     ),
+    // bar, a place to drink or a unit, or bả
+    Hint {
+        raw: "bar",
+        before: " quán quầy mini sky rooftop pub ngoài đi trong ",
+        after: " ngoài club pub ",
+        vi_before: " bùa ",
+        vi_after: " chó chuột vai mồi ",
+        bound: false,
+    },
     // bots or bót
     bound(
         "bots",
@@ -154,6 +163,15 @@ const HINTS: &[Hint] = &[
         vi_after: "",
         bound: true,
     },
+    // boson, a particle, or bốn
+    Hint {
+        raw: "boson",
+        before: " hạt ",
+        after: " higgs ",
+        vi_before: "",
+        vi_after: " người con cái xu đồng nghìn ngàn triệu trăm mươi năm tháng ngày giờ lần phương ",
+        bound: false,
+    },
     // boong or bông
     bound_oo("boong", " tàu trên khoang sàn mặt ", " tàu ke thuyền "),
     // def or dè
@@ -161,6 +179,21 @@ const HINTS: &[Hint] = &[
         "def",
         " e kiêng khinh dặt không chẳng chả nào ai đâu ngờ có rụt đừng cười ",
         " dặt chừng bỉu biểu sẻn xẻn đâu nén ",
+    ),
+    // dow, as in Dow Jones, or dơ
+    Hint {
+        raw: "dow",
+        before: " số ",
+        after: " jones chemical ",
+        vi_before: "",
+        vi_after: "",
+        bound: false,
+    },
+    // hans, a name, or hán
+    bound(
+        "hans",
+        " nhà chữ tiếng người thời đời quân tộc họ gốc triều vua nước từ âm đông tây hậu tiền lưu bắc hảo đại hung điển thơ sông ",
+        " nôm việt tộc văn ngữ học tự hóa hoá cao vũ đế trung thành sở quốc triều gian ",
     ),
     // last or lát
     bound(
@@ -268,6 +301,15 @@ pub(super) const HAT_AFTER_TONE_WORDS: &str = " there these ";
 /// A name would have a capital
 pub(super) const NAMES_IN_SMALL: &str = " ana dana lana mari maya mori nero queen rama tana usa ";
 
+/// Foreign names whose keys give a syllable nobody starts with a capital: Musk is not Múk, Pari is not Pải. Not Moon or
+/// Gus: Môn and Gú are words. To add one, check first that its syllable is not a word or a place in Vietnam
+pub(super) const FOREIGN_NAMES: &str =
+    " alisson bern blas bronx brooks burks cafu coats cowan crocs crow dias dodson dowd eros farr fes fisk \
+    gana graz greer hawks herrmann herron hirsch hooks hurst karn kern kerns kerri kraus kris kroos lusk \
+    marsch masan maura mayra meeks merz musk nix oran orr osan pari parra peres perm poso potos pressley \
+    prius prost queens raya reem rene rowan safran sanaa sarri schaeffer sims sisk sono soros starks \
+    steen stern suwon tamra thorn trejo tsu tufts ufa vantaa vern weeks weems wong zoro ";
+
 /// More acronyms, whose keys give a syllable people do write in capitals: GIF or GÌ, UPS or ÚP. They stay as typed
 /// only next to a word in small letters, where nobody writes a lone Vietnamese word in capitals
 pub(super) const ACRONYMS_BESIDE_SMALL: &str =
@@ -289,7 +331,7 @@ pub(super) const LATE_BAR_VNI: &str = " dc9 dcm9 dg9 dk9 dm9 dt9 ";
 pub(super) const LOAN_WORDS: &str = " app asan asap bar bias boom boost boot boots bot box bug burn bus caps case cast charm chat check \
     cheers chef chip chips class clip code combo cool cost course cron cup cups deal demo \
     design dev disk door drama dress drums error esc ex farm fax file fit fix flex fomo food form free game gas \
-    gif gift gifts gym hex host hosts how hub inbox jeans jet job kana laser last lazy lens less like \
+    gif gift gifts gym herpes hex host hosts how hub inbox jeans jet job kana laser last lazy lens less like \
     link list live look loop loops loot mail mask max meet meme menu mess message mix mobile \
     momo mood most nerf next norm now offer order out owner page paper park part party pass past \
     pasta paste peer per pet pets plus pose post poster power pro procs push queen quest queue queues report \
