@@ -354,7 +354,7 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
             with(|a| a.press(Key::Char(c)));
             // a space or punctuation with no temporary text: let the key go straight to the app
             if !writing && !is_word(c) {
-                with(|a| a.typer.hand_over());
+                ready_and_rest();
                 return false;
             }
             refresh(engine);
@@ -479,9 +479,21 @@ fn is_writing() -> bool {
     SHOWN.with_borrow(|s| !s.is_empty())
 }
 
+/// What goes to the app now, and what stays in the temporary text area
+fn ready_and_rest() -> (String, String) {
+    let early = TARGET.with_borrow(Target::takes_letters_early);
+    with(|a| {
+        if early {
+            a.typer.hand_over()
+        } else {
+            a.typer.split()
+        }
+    })
+}
+
 /// Hands the certain part to the app, the rest stays in the temporary text area
 unsafe fn refresh(engine: Ptr) {
-    let (ready, rest) = with(|a| a.typer.hand_over());
+    let (ready, rest) = ready_and_rest();
     commit(engine, &ready);
     show(engine, rest);
 }
