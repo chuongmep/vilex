@@ -1086,6 +1086,27 @@ fn va_after_english_words() {
     }
 }
 
+/// Reported on macOS: phân came out as phaan in this sentence. The link before it changes nothing
+#[test]
+fn phan_after_a_link_in_the_reported_sentence() {
+    let keys = "thuwr nghieemj https://github.com/n8n-io/werk dwowsi masy cuar tooi rooif vieets mootj baif \
+        chi tieets xem, tooi cho phesp ddieeuf khieenr masy ddeer lamf, baif vieets cos ddinhs kemf arnh \
+        chirnh chu vaf phaan tichs chuyeen saau ";
+    let want = "thử nghiệm https://github.com/n8n-io/werk dưới máy của tôi rồi viết một bài \
+        chi tiết xem, tôi cho phép điều khiển máy để làm, bài viết có đính kèm ảnh \
+        chỉnh chu và phân tích chuyên sâu ";
+    let mut e = plain();
+    for method in [Method::Mix, Method::Telex] {
+        e.method = method;
+        assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "{method:?}");
+        for at in 0..=keys.len() {
+            let (before, after) = keys.split_at(at);
+            let slip = format!("{before}k<{after}");
+            assert_eq!(simulate(&mut e, Kind::Vilex, &slip), want, "{slip}");
+        }
+    }
+}
+
 /// Each row: method, keys (< is Backspace), text
 fn check(rows: &[(Method, &str, &str)]) {
     let mut e = plain();

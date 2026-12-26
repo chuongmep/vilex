@@ -61,6 +61,8 @@ pub struct App {
     dirty: bool,
     /// the computer is using its own input method, such as Pinyin
     yielded: bool,
+    /// when a word lost its first letters, if nothing was typed since. For the diagnostic log only
+    lost: Option<(u128, &'static str)>,
 }
 
 impl App {
@@ -88,6 +90,7 @@ impl App {
             seen: [None; 2],
             dirty: false,
             yielded: false,
+            lost: None,
         };
         app.apply();
         if let Some(digits) = app.config.digits {
@@ -161,9 +164,21 @@ impl App {
 
     /// About to forget the text around the cursor. Only worth a line in the middle of a word:
     /// va, forget, f leaves vaf on screen
-    pub fn forgetting(&self, reason: &str) {
+    pub fn forgetting(&mut self, reason: &str) {
         if self.typer.cur.is_some() {
+            self.lost = Some((self.now(), "forgetting"));
             self.diagnose(&format!("forgot in the middle of a word: {reason}"));
+        }
+    }
+
+    /// Letters typed after a loss join letters on screen that Vilex does not know: pha, forget, an leaves phaan.
+    /// The time tells an accidental click while typing from someone who came back to fix a word
+    fn typed_after_loss(&mut self, c: char, now: u128) {
+        let Some((at, what)) = self.lost.take() else {
+            return;
+        };
+        if is_word(c) {
+            self.diagnose(&format!("typed on {} ms after {what}", now - at));
         }
     }
 
@@ -281,6 +296,7 @@ impl App {
         }
         match key {
             Key::Char(c) => {
+                self.typed_after_loss(c, now);
                 if !is_word(c) {
                     self.save_words();
                 }
@@ -293,6 +309,9 @@ impl App {
             }
             Key::Backspace => {
                 let edit = self.typer.edit_backspace();
+                if edit.is_none() {
+                    self.lost = Some((now, "deleting text it did not see"));
+                }
                 edit.filter(|e| e.delete != 1 || !e.insert.is_empty())
             }
             Key::Close => {
