@@ -1,0 +1,63 @@
+name: tmp-main3
+on: { push: { branches: [claude/project-thread-gx3u4r], paths: [.github/workflows/tmp-main3.yml] } }
+permissions: { contents: read, actions: read }
+jobs:
+  build-mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          cd desktop && mkdir -p dist out
+          if [ macos = windows ]; then RUSTFLAGS="-C target-feature=+crt-static" cargo build --release; cp target/release/vilex.exe out/vilex-windows-x64.exe
+          else ./macos/package-app.sh && cp -R target/Vilex.app dist/ && tar -czf out/vilex-macos-arm64.tar.gz -C dist Vilex.app; fi
+      - uses: actions/upload-artifact@v7
+        with: { name: "main-macos", path: desktop/out/* }
+  mac:
+    needs: build-mac
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { apps: "textedit2,code2,terminal,vimterm,tui", casks: "visual-studio-code" }
+          - { apps: "pycharm2", casks: "pycharm" }
+          - { apps: "safari,firefox,chrome,spotlight", casks: "" }
+    runs-on: macos-15
+    timeout-minutes: 30
+    env: { APPS: "${{ matrix.apps }}", CASKS: "${{ matrix.casks }}", DL: "${{ github.workspace }}/dl" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: main-macos, path: dl }
+      - run: bash .github/tmp/mac.sh; exit 0
+
+  winvim:
+    runs-on: windows-2025
+    timeout-minutes: 28
+    env: { APPS: "vimgit", DL: "${{ github.workspace }}/dl" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: main-windows, path: dl, run-id: 52024643729, github-token: "${{ github.token }}" }
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/tmp/win.ps1; exit 0
+  linux:
+    strategy:
+      fail-fast: false
+      matrix: { app: [chrome, pyc] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq --no-install-recommends ibus ibus-gtk3 libibus-1.0-dev dbus-x11 openbox xdotool xclip xvfb imagemagick x11-utils fonts-noto-core libxtst6 libxi6 libxrender1 >/dev/null 2>&1
+          (cd desktop && cargo build --release 2>&1 | tail -2 && sudo cp target/release/vilex /usr/local/bin/ && ls linux dist 2>/dev/null)
+          sudo mkdir -p /usr/share/ibus/component; vilex --xml | sudo tee /usr/share/ibus/component/vilex.xml | head -3
+          vilex --phien-ban
+          sudo mkdir -p /tmp/kt; sudo chown $USER /tmp/kt; cp -r .github/tmp/* /tmp/kt/
+          if [ ${{ matrix.app }} = pyc ]; then
+            U=$(curl -s 'https://data.services.jetbrains.com/products/releases?code=PCC&latest=true&type=release' | python3 -c "import json,sys;print(json.load(sys.stdin)['PCC'][0]['downloads']['linux']['link'])"); echo $U; mkdir -p /tmp/pycharm; curl -sL $U | tar xz -C /tmp/pycharm --strip-components=1
+            printf '%s\n' '-Djb.privacy.policy.text=<!--999.999-->' '-Djb.consents.confirmation.enabled=false' '-Didea.trust.all.projects=true' '-Didea.initially.ask.config=never' '-Dide.show.tips.on.startup.default.value=false' >> /tmp/pycharm/bin/pycharm64.vmoptions
+          fi
+          google-chrome --version
+          python3 /tmp/kt/server.py 21 & sleep 1; bash /tmp/kt/go.sh 21 ${{ matrix.app }} | cut -c1-90000

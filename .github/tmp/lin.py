@@ -73,6 +73,7 @@ def fastraw(s):
     # paste, so that Vilex does not read the address
     sh(f"printf %s '{s}' | timeout 5 xclip -selection clipboard -i >/dev/null 2>&1; sleep .3; xdotool key ctrl+v"); time.sleep(.4)
 exec(open('/tmp/kt/apps.py').read())
+exec(open('/tmp/kt/them.py').read())
 for w in which:
     try: APPS[w]()
     except Exception as e: import traceback; print('ERR',w,repr(e),traceback.format_exc()[-300:].replace(chr(10),' '),flush=True)

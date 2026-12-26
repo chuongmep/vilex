@@ -103,7 +103,7 @@ def notepad_loop():
     for i in range(4): keys(MAIN,90); time.sleep(.6); rep('Notepad','repeat %d'%i,grab(),WMAIN); wipe()
     shot('Notepad end'); close(h); print(S.run(['powershell','-NoProfile','(Get-AppxPackage *Notepad*).Version'],stdout=S.PIPE).stdout.decode())
 def vimgit():
-    def o(f): old=windows(); pop([PF+r'\Git\usr\bin\mintty.exe','-o','Locale=C','-o','Charset=UTF-8',PF+r'\Git\usr\bin\vim.exe','-u','NONE','-c','set enc=utf-8',f.replace('\\','/')]); return front(old,15)
+    def o(f): old=windows(); pop([PF+r'\Git\usr\bin\mintty.exe','-o','Locale=C','-o','Charset=UTF-8',PF+r'\Git\usr\bin\vim.exe','-N','-u','NONE','-S',os.path.expanduser('~/.vim/plugin/vilex.vim').replace('\\','/'),'-c','set enc=utf-8',f.replace('\\','/')]); return front(old,15)
     vim('Vim (Git Bash)',o,lambda h:close(h))
 def codeterm():
     f=os.path.join(TMP,'ct.txt'); d=os.path.join(TMP,'vsc2','User'); os.makedirs(d,exist_ok=True); open(d+'/settings.json','w').write(json.dumps({'terminal.integrated.profiles.windows':{'c':{'path':LINE[0],'args':[LINE[1],f]}},'terminal.integrated.defaultProfile.windows':'c'}))
