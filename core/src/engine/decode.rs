@@ -3,8 +3,8 @@
 use super::{
     keys::split_quotes,
     lexicon::{
-        find_hint, listed, Hint, ACRONYMS_BESIDE_SMALL, CODES, HAT_AFTER_TONE_WORDS, LONE_CODES,
-        NAMES_IN_SMALL, OPENING_VNI, OPENING_VOWELS,
+        find_hint, listed, Hint, ACRONYMS_BESIDE_SMALL, ACRONYMS_NOT_IN_CAPITALS, CODES,
+        HAT_AFTER_TONE_WORDS, LONE_CODES, NAMES_IN_SMALL, OPENING_VNI, OPENING_VOWELS,
     },
     next_english_run,
     params::*,
@@ -201,17 +201,28 @@ impl Engine {
         found
     }
 
-    /// GIF next to a word in small letters is the acronym, not GÌ
+    /// GIF next to a word in small letters is the acronym, not GÌ. VIX is too, unless the word next to it is in capitals
     fn keep_acronyms(&self, words: &[&str], candidates: &mut [Vec<Candidate>]) {
         let small = |word: &&str| word.contains(|c: char| c.is_ascii_lowercase());
         for (i, word) in words.iter().enumerate() {
-            let capitals = word.chars().all(|c| c.is_ascii_uppercase());
-            let beside = i.checked_sub(1).is_some_and(|k| small(&words[k]))
-                || words.get(i + 1).is_some_and(small);
-            if !capitals || !beside {
+            let capitals = |word: &&str| {
+                word.chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+                    && word.contains(|c: char| c.is_ascii_uppercase())
+            };
+            let near = |found: &dyn Fn(&&str) -> bool| {
+                i.checked_sub(1).is_some_and(|k| found(&words[k]))
+                    || words.get(i + 1).is_some_and(found)
+            };
+            let beside = near(&small);
+            let alone = listed(ACRONYMS_NOT_IN_CAPITALS, word) && !near(&capitals);
+            if !capitals(word) || !(beside || alone) {
                 continue;
             }
-            let known = listed(ACRONYMS_BESIDE_SMALL, word);
+            let known = alone || listed(ACRONYMS_BESIDE_SMALL, word);
+            if known {
+                candidates[i][0].cost = candidates[i][0].cost.min(KNOWN_ACRONYM);
+            }
             for c in candidates[i].iter_mut().filter(|c| c.text != **word) {
                 if known || self.is_unlikely_in_capitals(word, c) {
                     c.cost += ACRONYM;
