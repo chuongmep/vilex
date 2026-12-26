@@ -648,6 +648,24 @@ fn vietnamese_after_a_dot() {
     }
 }
 
+/// A new sentence with the space after the period forgotten, as often in articles copied from the web
+#[test]
+fn a_sentence_right_after_a_period() {
+    check_words(&[
+        ("ra tieenf.Mor hofn", "ra tiền.Mỏ hòn"),
+        ("chaats beso.Trong bis", "chất béo.Trong bí"),
+        ("cha61t beo1.Trong bi1", "chất béo.Trong bí"),
+        ("tieefn.Bans cho", "tiền.Bán cho"),
+        ("nhes.Mai gawpj", "nhé.Mai gặp"),
+        ("Q.Sown Traf", "Q.Sơn Trà"),
+        // addresses, code and lists
+        ("tooi.com hocj.vn", "tooi.com hocj.vn"),
+        ("www.tooi.Net a@tooi.Net", "www.tooi.Net a@tooi.Net"),
+        ("os.Path foo.Bar JS.Max", "os.Path foo.Bar JS.Max"),
+        ("1.Max 2.Box", "1.Max 2.Box"),
+    ]);
+}
+
 /// Addresses, file names and code keep their raw keys, even when they match a Vietnamese word
 #[test]
 fn code_after_a_dot() {
