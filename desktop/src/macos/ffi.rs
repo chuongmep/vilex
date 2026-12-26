@@ -65,6 +65,7 @@ extern "C" {
     pub fn AXUIElementSetAttributeValue(element: Ptr, name: Ptr, value: Ptr) -> i32;
     pub fn AXUIElementCreateApplication(pid: i32) -> Ptr;
     pub fn AXUIElementSetMessagingTimeout(element: Ptr, seconds: f32) -> i32;
+    pub fn AXUIElementGetPid(element: Ptr, pid: *mut i32) -> i32;
     pub fn AXValueCreate(kind: u32, value: *const c_void) -> Ptr;
     pub fn AXValueGetValue(value: Ptr, kind: u32, result: Ptr) -> u8;
     pub fn AXIsProcessTrustedWithOptions(o: Ptr) -> u8;
