@@ -1,0 +1,19 @@
+name: tmp-mac-shots
+on: { push: { branches: [claude/tmp-mac-shots] } }
+permissions: { contents: write }
+jobs:
+  mac:
+    runs-on: ${{ matrix.os }}
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-14, macos-26] } }
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - run: |
+          set +e; swiftc -O .github/tmp/type.swift -o typer &
+          git worktree add -q /tmp/old origin/main
+          (cd desktop && ./macos/package-app.sh >/dev/null 2>&1; cp -R target/Vilex.app /tmp/after.app) & (cd /tmp/old/desktop && CARGO_TARGET_DIR=/tmp/old/desktop/target ./macos/package-app.sh >/dev/null 2>&1; cp -R target/Vilex.app /tmp/before.app) & wait
+          bash .github/tmp/shots.sh; exit 0
+      - run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp -r out /tmp/out; git checkout -q --orphan shots-raw; git rm -rfq . ; git clean -fdxq; cp /tmp/out/*.png .; git add *.png; git commit -qm "Raw screenshots"; git push -qf origin HEAD:claude/pr-screenshots-mac-${{ matrix.os }}
