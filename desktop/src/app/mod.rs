@@ -51,6 +51,9 @@ pub struct App {
     pub typer: Typer,
     taps: Taps,
     clock: Instant,
+    /// tests move the clock forward by this many milliseconds instead of sleeping
+    #[cfg(test)]
+    waited: u128,
     config: Config,
     /// time marks of the two files when last read or written
     seen: Stamp,
@@ -79,6 +82,8 @@ impl App {
             typer: Typer::tail(),
             taps: Taps::default(),
             clock: Instant::now(),
+            #[cfg(test)]
+            waited: 0,
             config: Config::at(dir),
             seen: [None; 2],
             dirty: false,
@@ -222,6 +227,14 @@ impl App {
         self.apply();
     }
 
+    /// Milliseconds since the start
+    fn now(&self) -> u128 {
+        let ms = self.clock.elapsed().as_millis();
+        #[cfg(test)]
+        let ms = ms + self.waited;
+        ms
+    }
+
     /// Shift or Ctrl was just pressed or released
     pub fn mod_key(&mut self, modifier: Mod, down: bool) -> Option<Tap> {
         // Shift and Ctrl+Shift are special keys in many other input methods
@@ -229,7 +242,7 @@ impl App {
             self.taps = Taps::default();
             return None;
         }
-        let ms = self.clock.elapsed().as_millis();
+        let ms = self.now();
         if down {
             self.taps.down(modifier, ms);
             return None;
@@ -239,7 +252,12 @@ impl App {
         } else {
             Mod::Shift
         };
-        self.taps.up(modifier, ms, switch)
+        let tap = self.taps.up(modifier, ms, switch);
+        if tap == Some(Tap::Switch) && self.taps.is_brush() {
+            self.diagnose("switch key ignored: pressed while still typing");
+            return None;
+        }
+        tap
     }
 
     /// Shift or Ctrl pressed or released while Alt, Cmd or Super is held: a shortcut, not a tap
@@ -256,7 +274,8 @@ impl App {
     /// A key was just pressed. None: the app gets the key itself.
     /// Some: block the key and change the text as told (Enter and Tab are sent again after the change)
     pub fn press(&mut self, key: Key) -> Option<Edit> {
-        self.not_a_tap();
+        let now = self.now();
+        self.taps.key(now);
         if self.mode() != Mode::Viet {
             return None;
         }

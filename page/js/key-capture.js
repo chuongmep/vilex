@@ -9,6 +9,8 @@ export const Key = { BACKSPACE: 'backspace', SWITCH: 'switch', UNDO: 'undo' };
 export const MAX_LENGTH = 3000;
 // Holding Shift longer than this is for capitals, not a tap
 const TAP_MS = 400;
+// Shift pressed this soon after another key is a finger brushing it while typing on, not a tap
+const MIN_PAUSE_MS = 200;
 
 // Ctrl, Alt, AltGr or Cmd is held: Ctrl+Shift, Alt+Shift are system shortcuts, such as switching keyboards
 const inShortcut = event =>
@@ -52,13 +54,16 @@ export function captureKeys(input, onKey, isReady = () => true) {
 
   // a tap on Shift alone changes the word. It does not count if another key comes in or is held
   let shiftDownAt = 0;
+  let lastKeyAt = -Infinity;
   input.addEventListener('keydown', event => {
     if (event.key === 'Shift') {
-      if (inShortcut(event)) shiftDownAt = 0;
+      const brushed = performance.now() - lastKeyAt < MIN_PAUSE_MS;
+      if (inShortcut(event) || brushed) shiftDownAt = 0;
       else if (!event.repeat) shiftDownAt = performance.now();
       return;
     }
     shiftDownAt = 0;
+    if (event.key.length === 1 || event.key === 'Backspace') lastKeyAt = performance.now();
     const command = event.ctrlKey || event.metaKey;
     if (command && !event.shiftKey && event.key.toLowerCase() === 'z') {
       event.preventDefault();
