@@ -210,7 +210,21 @@ def loss():
     old=windows(); pop(RT('Loss')); h=front(old,40); time.sleep(3); losses('RichEdit',h,grab,wipe); close(h)
     old=windows(); pop([PF+r'\Google\Chrome\Application\chrome.exe']+CH('cl')+['http://127.0.0.1:8000/index.html?k=input']); h=front(old,40); time.sleep(20)
     losses('Chrome page',h,lambda:settled(),wipe)
+def watch():
+    import threading
+    f=os.path.join(os.environ['APPDATA'],'vilex','vim.txt')
+    import glob
+    def go():
+        last=None
+        while 1:
+            try: a=open(f).read().strip()
+            except Exception as e: a=repr(e)[:60]
+            b=who(u.GetForegroundWindow())[:40]
+            if (a,b)!=last: print('   W',k.GetTickCount(),a,'|',b,flush=True); last=(a,b)
+            time.sleep(.01)
+    threading.Thread(target=go,daemon=True).start()
 def vimfast():
+    watch()
     global VIMS
     VIMS=[('ddohocj !odd','hai ba\nhọc \nđ\nbon\n'),('ohocj !odd','mot nam\nhọc \nđ\nhai ba\nbon\n')]*8+[('ohocj !odd','mot nam\nhọc \nđ\nhai ba\nbon\n'),('ddohocj !odd','hai ba\nhọc \nđ\nbon\n'),('odd','mot nam\nđ\nhai ba\nbon\n'),('ohocj baif','mot nam\nhọc bài\nhai ba\nbon\n'),('ciwtooi ','tôi  nam\nhai ba\nbon\n'),('dwitooi ','tôi nam\nhai ba\nbon\n'),('dd','hai ba\nbon\n'),('ohocj !uddddohocj ','bon\nhọc \n')]
     vimgit()

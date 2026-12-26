@@ -21,7 +21,7 @@ jobs:
         with: { name: exe, path: o }
   loss:
     needs: build
-    strategy: { fail-fast: false, matrix: { apps: ['chrome,edge', 'firefox,winforms,conhost,suggest,run_box', cold], exe: [new], os: [windows-11-arm, windows-2025], include: [{ apps: cold, exe: main, os: windows-11-arm }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ apps: winforms, exe: new, os: windows-2025 }, { apps: chrome, exe: new, os: windows-11-arm }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env: { APPS: "${{ matrix.apps }}", CHOCO: "", EXE: "${{ matrix.exe }}" }
@@ -32,7 +32,7 @@ jobs:
       - run: Copy-Item built/$env:EXE.exe built/vilex.exe; powershell -NoProfile -ExecutionPolicy Bypass -File .github/tmp/win.ps1; exit 0
   vim:
     needs: build
-    strategy: { fail-fast: false, matrix: { exe: [new, main], n: [1], os: [windows-2025, windows-11-arm] } }
+    strategy: { fail-fast: false, matrix: { exe: [new], n: [1, 2, 3, 4], os: [windows-11-arm] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env: { APPS: "vimfast", CHOCO: "", EXE: "${{ matrix.exe }}" }
