@@ -16,8 +16,9 @@ const MAX_TOGGLE_MS: u128 = if cfg!(target_os = "linux") {
     2000
 };
 
-/// Apps where Shift twice or Ctrl twice is a shortcut: the JetBrains family and Android Studio
-const DOUBLE_TAP_APPS: &[&str] = &[
+/// The JetBrains family and Android Studio. There Shift twice or Ctrl twice is a shortcut, and on Windows a letter
+/// sent right after a backspace can get lost
+const JETBRAINS_APPS: &[&str] = &[
     "aqua64.exe",
     "clion64.exe",
     "datagrip64.exe",
@@ -34,13 +35,13 @@ const DOUBLE_TAP_APPS: &[&str] = &[
     "writerside64.exe",
 ];
 /// Start of the identifier on macOS, and of the window class on Linux
-const DOUBLE_TAP_PREFIXES: &[&str] = &["com.jetbrains.", "com.google.android.studio", "jetbrains-"];
+const JETBRAINS_PREFIXES: &[&str] = &["com.jetbrains.", "com.google.android.studio", "jetbrains-"];
 
 /// id: executable name on Windows, app identifier on macOS, window class on Linux
-pub(super) fn has_double_taps(id: &str) -> bool {
+pub fn is_jetbrains(id: &str) -> bool {
     let id = id.to_ascii_lowercase();
-    DOUBLE_TAP_APPS.contains(&id.as_str())
-        || DOUBLE_TAP_PREFIXES
+    JETBRAINS_APPS.contains(&id.as_str())
+        || JETBRAINS_PREFIXES
             .iter()
             .any(|prefix| id.starts_with(prefix))
 }

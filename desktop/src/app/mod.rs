@@ -21,12 +21,12 @@ pub use config::{config_dir, Config};
 #[cfg(any(windows, target_os = "macos"))]
 pub use icon::icon_at;
 pub use item::Item;
-pub use taps::{Mod, Tap, DOUBLE_MS};
+pub use taps::{is_jetbrains, Mod, Tap, DOUBLE_MS};
 pub use vim::toggle as toggle_vim;
 
 use config::Stamp;
 use std::{cell::RefCell, path::PathBuf, time::Instant};
-use taps::{has_double_taps, Taps};
+use taps::Taps;
 use vilex_core::{
     engine::{Engine, Method},
     model::Model,
@@ -290,7 +290,7 @@ impl App {
         self.follow_vim();
         self.in_front_app = app.is_some();
         if let Some(app) = app {
-            self.double_taps = has_double_taps(&app.id);
+            self.double_taps = is_jetbrains(&app.id);
             self.waiting = false;
             self.front = Some(app);
         }
@@ -433,7 +433,7 @@ impl App {
     /// The app in front has shortcuts such as Shift twice. enter_app finds this out where the system tells the app
     #[cfg(target_os = "linux")]
     pub fn expect_double_taps(&mut self, app: &str) {
-        self.double_taps = has_double_taps(app);
+        self.double_taps = is_jetbrains(app);
         self.waiting = false;
     }
 

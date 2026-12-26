@@ -6,12 +6,14 @@ use super::{
     password::{in_address_bar, in_password_field, leaves_page},
     tray, WM_SYNC, WM_TAP,
 };
-use crate::app::{is_browser, with, App, FrontApp, Key, Mod, CLEAR};
+use crate::app::{is_browser, is_jetbrains, with, App, FrontApp, Key, Mod, CLEAR};
 use std::{
     cell::Cell,
     mem::size_of,
     path::Path,
     ptr::{null, null_mut},
+    thread::sleep,
+    time::Duration,
 };
 use vilex_core::typer::Edit;
 
@@ -25,6 +27,12 @@ const DELETE_SCAN: u16 = 0x53;
 /// Longest wait for an answer of another app inside the hook
 const TIMEOUT_MS: u32 = 30;
 const SMTO_ABORTIFHUNG: u32 = 2;
+/// While a JetBrains app looks up what a backspace does, it throws away the keys that arrive, whoever sends them:
+/// EventStealer.java. So let it finish each backspace first. In PyCharm 46 of 300 sentences came out wrong without
+/// a pause, and none with 10 ms
+const AFTER_BACKSPACE: Duration = Duration::from_millis(10);
+/// All these pauses together, as Windows removes a hook that takes over 300 ms
+const PAUSES: Duration = Duration::from_millis(200);
 
 thread_local! {
     static HOOKS: Cell<[Ptr; 2]> = const { Cell::new([null_mut(); 2]) };
@@ -34,6 +42,8 @@ thread_local! {
     static FRONT: Cell<Ptr> = const { Cell::new(null_mut()) };
     /// the window in use is a browser
     static BROWSER: Cell<bool> = const { Cell::new(false) };
+    /// the window in use is a JetBrains app
+    static JETBRAINS: Cell<bool> = const { Cell::new(false) };
 }
 
 // ---- setting the hooks
@@ -192,6 +202,7 @@ pub unsafe fn follow_front_window() -> Ptr {
         with(|a| a.typer.forget());
         let path = program_of_window(front);
         BROWSER.set(is_browser(&path));
+        JETBRAINS.set(is_jetbrains(path.rsplit('\\').next().unwrap_or_default()));
         // the tray menu acts on the app before it, so the taskbar and the menu itself do not count
         if front != tray::window() && !is_taskbar(front) {
             let app = front_app(&path);
@@ -443,8 +454,14 @@ pub unsafe fn send(edit: &Edit, then: Option<(u16, u16)>) {
         // removes the suggestion if there is one. At the end of the text it does nothing else
         inputs.extend(press(VK_DELETE, DELETE_SCAN, KEYEVENTF_EXTENDEDKEY));
     }
-    for _ in 0..edit.delete + clear as usize {
+    let deletes = edit.delete + clear as usize;
+    for _ in 0..deletes {
         inputs.extend(press(VK_BACK, BACK_SCAN, 0));
+        if JETBRAINS.get() {
+            send_inputs(&inputs);
+            inputs.clear();
+            sleep(AFTER_BACKSPACE.min(PAUSES / deletes as u32));
+        }
     }
     for unit in edit.insert.encode_utf16() {
         inputs.extend(press(0, unit, KEYEVENTF_UNICODE));
@@ -453,6 +470,10 @@ pub unsafe fn send(edit: &Edit, then: Option<(u16, u16)>) {
     if let Some((vk, scan)) = then {
         inputs.push(key(vk, scan, 0));
     }
+    send_inputs(&inputs);
+}
+
+unsafe fn send_inputs(inputs: &[Input]) {
     SendInput(
         inputs.len() as u32,
         inputs.as_ptr(),
