@@ -1,17 +1,10 @@
-//! Which apps fill in the rest of what you type, and how to fix text there.
+//! Which browsers have an address bar that autofills, and how to fix text there.
 
 /// A browser's address bar fills in the rest of a suggestion and selects it: typing co gives co[ccoc.com].
 /// The first backspace then only deletes the selected part, so cos gives coó.
 /// Type a narrow space first to remove the suggestion, then delete that space too
 #[cfg(any(windows, target_os = "macos"))]
 pub const CLEAR: char = '\u{202f}';
-
-/// Excel fills in the rest of a cell from the cells above it, the same way
-const EXCEL: &str = if cfg!(target_os = "macos") {
-    "com.microsoft.excel"
-} else {
-    "excel.exe"
-};
 
 /// Start of the app identifier on macOS
 const MACOS_PREFIXES: &[&str] = &[
@@ -52,14 +45,8 @@ const WINDOWS_PROGRAMS: &[&str] = &[
     "thorium",
 ];
 
-/// Whether this app may have filled in text after the cursor, so that CLEAR is needed before deleting.
 /// name: executable name on Windows, app identifier on macOS
-pub fn fills_in_text(name: &str) -> bool {
-    let file = name.rsplit(['\\', '/']).next().unwrap_or("");
-    is_browser(name) || file.eq_ignore_ascii_case(EXCEL)
-}
-
-fn is_browser(name: &str) -> bool {
+pub fn is_browser(name: &str) -> bool {
     let file = name.rsplit(['\\', '/']).next().unwrap_or("");
     let file = file.to_ascii_lowercase();
     if cfg!(target_os = "macos") {
@@ -81,7 +68,7 @@ mod tests {
             r"C:\x\MSEDGE.EXE",
             r"C:\Users\a\CocCoc\browser.exe",
         ] {
-            assert!(fills_in_text(n), "{n}");
+            assert!(is_browser(n), "{n}");
         }
         for n in [
             r"C:\Windows\notepad.exe",
@@ -89,8 +76,7 @@ mod tests {
             "",
             "chrome",
         ] {
-            assert!(!fills_in_text(n), "{n}");
+            assert!(!is_browser(n), "{n}");
         }
-        assert!(fills_in_text(r"C:\Office16\EXCEL.EXE"));
     }
 }

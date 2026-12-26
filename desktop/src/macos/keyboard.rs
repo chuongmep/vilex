@@ -1,7 +1,7 @@
 //! Event tap: receives keys and mouse for the whole computer, fixes text with synthetic keys.
 
 use super::{ffi::*, menu::refresh, spotlight};
-use crate::app::{fills_in_text, with, App, FrontApp, Item, Key, Mod, Tap, CLEAR};
+use crate::app::{is_browser, with, App, FrontApp, Item, Key, Mod, Tap, CLEAR};
 use std::{cell::Cell, ptr::null_mut};
 use vilex_core::typer::Edit;
 
@@ -300,7 +300,7 @@ unsafe fn send(proxy: Ptr, edit: &Edit) {
     if delete > 0 && spotlight::may_suggest() {
         // removes only the filled-in text
         post(proxy, keys::FORWARD_DELETE as u16, &[]);
-    } else if delete > 0 && front_app().is_some_and(|app| fills_in_text(&app.id)) {
+    } else if delete > 0 && front_app().is_some_and(|app| is_browser(&app.id)) {
         post(proxy, 0, &[CLEAR as u16]);
         delete += 1;
     }

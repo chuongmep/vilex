@@ -1,7 +1,7 @@
 //! Keyboard and mouse hooks: receive keys, fix text with SendInput.
 
 use super::{ffi::*, password::in_password_field, tray, WM_SYNC, WM_TAP};
-use crate::app::{fills_in_text, with, App, FrontApp, Key, Mod, Tap, CLEAR};
+use crate::app::{is_browser, with, App, FrontApp, Key, Mod, Tap, CLEAR};
 use std::{
     cell::Cell,
     mem::size_of,
@@ -22,8 +22,8 @@ thread_local! {
     static HEARD: Cell<u32> = const { Cell::new(0) };
     /// the window that received keys last time
     static FRONT: Cell<Ptr> = const { Cell::new(null_mut()) };
-    /// the window in use belongs to an app that fills in text
-    static FILLS_IN: Cell<bool> = const { Cell::new(false) };
+    /// the window in use is a browser
+    static BROWSER: Cell<bool> = const { Cell::new(false) };
 }
 
 // ---- setting the hooks
@@ -167,7 +167,7 @@ pub unsafe fn follow_front_window() -> Ptr {
     if FRONT.replace(front) != front {
         with(|a| a.typer.forget());
         let path = program_of_window(front);
-        FILLS_IN.set(fills_in_text(&path));
+        BROWSER.set(is_browser(&path));
         // the tray menu acts on the app before it, so the taskbar and the menu itself do not count
         if front != tray::window() && !is_taskbar(front) && with(|a| a.enter_app(front_app(&path)))
         {
@@ -344,7 +344,7 @@ pub unsafe fn send(edit: &Edit, then: Option<(u16, u16)>) {
     let press = |vk, scan, flags| [key(vk, scan, flags), key(vk, scan, flags | KEYEVENTF_KEYUP)];
 
     let mut inputs = Vec::with_capacity(2 * (edit.delete + edit.insert.len() + 3));
-    let clear = edit.delete > 0 && FILLS_IN.get();
+    let clear = edit.delete > 0 && BROWSER.get();
     if clear {
         inputs.extend(press(0, CLEAR as u16, KEYEVENTF_UNICODE));
     }
