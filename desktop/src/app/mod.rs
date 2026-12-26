@@ -58,6 +58,18 @@ pub struct App {
     dirty: bool,
     /// the computer is using its own input method, such as Pinyin
     yielded: bool,
+    /// the last app that was in front, not counting Vilex itself
+    front: Option<FrontApp>,
+    /// that app gets the keys now
+    in_front_app: bool,
+}
+
+/// An app on this computer
+pub struct FrontApp {
+    /// executable name on Windows, app identifier on macOS
+    pub id: String,
+    /// shown in the menu
+    pub name: String,
 }
 
 impl App {
@@ -83,6 +95,8 @@ impl App {
             seen: [None; 2],
             dirty: false,
             yielded: false,
+            front: None,
+            in_front_app: false,
         };
         app.apply();
         if let Some(digits) = app.config.digits {
@@ -168,7 +182,7 @@ impl App {
     }
 
     pub fn mode(&self) -> Mode {
-        if self.config.paused || self.yielded {
+        if self.config.paused || self.yielded || self.is_skipping() {
             Mode::Paused
         } else if self.config.on {
             Mode::Viet
@@ -194,6 +208,46 @@ impl App {
         true
     }
 
+    /// Another app came to the front. None: a window of Vilex itself, where typing always works.
+    /// true: Vilex just turned on or off because of it
+    #[allow(dead_code)] // IBus does not tell which app is in front
+    pub fn enter_app(&mut self, app: Option<FrontApp>) -> bool {
+        let before = self.mode();
+        self.in_front_app = app.is_some();
+        if app.is_some() {
+            self.front = app;
+        }
+        let changed = self.mode() != before;
+        // macOS reports the app a moment late, so a word may already be underway: forget it only if needed
+        if changed {
+            self.typer.forget();
+            self.taps = Taps::default();
+        }
+        changed
+    }
+
+    /// The user turned Vilex off in the app that gets the keys now
+    pub fn is_skipping(&self) -> bool {
+        self.in_front_app && self.skips_front()
+    }
+
+    fn skips_front(&self) -> bool {
+        let front = self.front.as_ref();
+        front.is_some_and(|app| self.config.skipped.contains(&app.id))
+    }
+
+    /// Text of this menu item, with the name of the app in front where there is one
+    #[allow(dead_code)]
+    pub fn label(&self, item: Item) -> String {
+        match &self.front {
+            Some(app) if item == Item::SkipApp && self.english() => {
+                format!("Turn off in {}", app.name)
+            }
+            Some(app) if item == Item::SkipApp => format!("Tắt trong {}", app.name),
+            _ => item.label(self.english()).into(),
+        }
+    }
+
     /// Whether this item has a check mark
     pub fn checked(&self, item: Item) -> bool {
         let c = &self.config;
@@ -208,6 +262,7 @@ impl App {
             Item::Guess => c.guess,
             Item::NewStyle => c.new_style,
             Item::CtrlSwitch => c.ctrl_switch,
+            Item::SkipApp => self.skips_front(),
             _ => false,
         }
     }
@@ -217,7 +272,10 @@ impl App {
         self.sync();
         self.save_words();
         self.typer.forget();
-        self.config.toggle(item);
+        match &self.front {
+            Some(app) if item == Item::SkipApp => self.config.toggle_app(&app.id),
+            _ => self.config.toggle(item),
+        }
         self.config.save();
         self.apply();
     }

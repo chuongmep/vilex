@@ -38,6 +38,7 @@ unsafe fn start(show: bool) {
     with(|_| ()); // load the model before the first key
     msg!(application(), c"setActivationPolicy:", ACCESSORY => isize);
     menu::build();
+    menu::watch_front_app();
     menu::refresh();
     let is_new = config_dir()
         .zip(std::env::current_exe().ok())

@@ -1,7 +1,7 @@
 //! Keyboard and mouse hooks: receive keys, fix text with SendInput.
 
 use super::{ffi::*, password::in_password_field, tray, WM_SYNC, WM_TAP};
-use crate::app::{is_browser, with, App, Key, Mod, Tap, CLEAR};
+use crate::app::{is_browser, with, App, FrontApp, Key, Mod, Tap, CLEAR};
 use std::{
     cell::Cell,
     mem::size_of,
@@ -108,8 +108,9 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
         });
         return false;
     }
+    let front = follow_front_window();
     if down {
-        let other = uses_other_ime(GetForegroundWindow());
+        let other = uses_other_ime(front);
         if with(|a| a.yield_to_system(other)) {
             PostMessageW(tray::window(), WM_SYNC, 1, 0);
         }
@@ -142,7 +143,6 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
         return false;
     }
 
-    let front = follow_front_window();
     let shortcut = [VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
         .into_iter()
         .any(|vk| is_held(vk));
@@ -166,9 +166,56 @@ pub unsafe fn follow_front_window() -> Ptr {
     let front = GetForegroundWindow();
     if FRONT.replace(front) != front {
         with(|a| a.typer.forget());
-        BROWSER.set(is_browser(&program_of_window(front)));
+        let path = program_of_window(front);
+        BROWSER.set(is_browser(&path));
+        // the tray menu acts on the app before it, so the taskbar and the menu itself do not count
+        if front != tray::window() && !is_taskbar(front) && with(|a| a.enter_app(front_app(&path)))
+        {
+            PostMessageW(tray::window(), WM_SYNC, 1, 0);
+        }
     }
     front
+}
+
+/// Follows the window in use without waiting for a key, so the icon and the menu are right as soon as it changes
+pub unsafe fn watch_front_window() {
+    const EVENT_SYSTEM_FOREGROUND: u32 = 3;
+    const WINEVENT_OUTOFCONTEXT: u32 = 0; // loads nothing into other apps
+    let event = EVENT_SYSTEM_FOREGROUND;
+    let flags = WINEVENT_OUTOFCONTEXT;
+    SetWinEventHook(event, event, null_mut(), on_foreground, 0, 0, flags);
+    follow_front_window();
+}
+
+unsafe extern "system" fn on_foreground(_: Ptr, _: u32, _: Ptr, _: i32, _: i32, _: u32, _: u32) {
+    follow_front_window();
+}
+
+unsafe fn is_taskbar(window: Ptr) -> bool {
+    let mut buffer = [0u16; 64];
+    let len = GetClassNameW(window, buffer.as_mut_ptr(), buffer.len() as i32);
+    let class = String::from_utf16_lossy(&buffer[..len.max(0) as usize]);
+    matches!(
+        class.as_str(),
+        "Shell_TrayWnd"
+            | "Shell_SecondaryTrayWnd"
+            | "NotifyIconOverflowWindow"
+            | "TopLevelWindowForOverflowXamlIsland"
+    )
+}
+
+/// path: the executable. None: Vilex itself, or unknown
+unsafe fn front_app(path: &str) -> Option<FrontApp> {
+    let own = program(std::process::id());
+    if path.is_empty() || path.eq_ignore_ascii_case(&own) {
+        return None;
+    }
+    let file = path.rsplit('\\').next()?;
+    let name = file.rsplit_once('.').map_or(file, |(name, _)| name);
+    Some(FrontApp {
+        id: file.to_lowercase(),
+        name: name.into(),
+    })
 }
 
 unsafe fn is_held(vk: u16) -> bool {
@@ -251,6 +298,10 @@ unsafe fn uses_other_ime(front: Ptr) -> bool {
 
 /// Path of this window's executable. Empty if it cannot be read
 unsafe fn program_of_window(window: Ptr) -> String {
+    // Store apps such as Calculator share one frame program, the app itself is the window inside
+    let class = wide("Windows.UI.Core.CoreWindow");
+    let inside = FindWindowExW(window, null_mut(), class.as_ptr(), null());
+    let window = if inside.is_null() { window } else { inside };
     let mut pid = 0;
     GetWindowThreadProcessId(window, &mut pid);
     program(pid)

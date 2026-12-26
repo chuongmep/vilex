@@ -52,6 +52,7 @@ unsafe fn start(show: bool) {
         return;
     }
     tray::start_watching();
+    keyboard::watch_front_window();
     if show {
         ui::open();
     }
