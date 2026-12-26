@@ -29,6 +29,7 @@ mod keys {
     pub const RETURN: i64 = 36;
     pub const TAB: i64 = 48;
     pub const DELETE: i64 = 51;
+    pub const ESCAPE: i64 = 53;
     pub const SHIFT_LEFT: i64 = 56;
     pub const CONTROL_LEFT: i64 = 59;
     pub const SHIFT_RIGHT: i64 = 60;
@@ -244,7 +245,8 @@ unsafe fn handle_modifier(proxy: Ptr, event: Ptr) {
 /// true: block this key
 unsafe fn handle_key(proxy: Ptr, event: Ptr) -> bool {
     let shortcut = CGEventGetFlags(event) & (CTRL | ALT_CMD) != 0;
-    let key = match CGEventGetIntegerValueField(event, KEYCODE_FIELD) {
+    let code = CGEventGetIntegerValueField(event, KEYCODE_FIELD);
+    let key = match code {
         _ if shortcut => Key::Other,
         keys::DELETE => Key::Backspace,
         keys::RETURN | keys::TAB | keys::KEYPAD_ENTER => Key::Close,
@@ -254,10 +256,10 @@ unsafe fn handle_key(proxy: Ptr, event: Ptr) -> bool {
     if matches!(key, Key::Other) {
         focus::moved();
         with(|a| {
-            a.forgetting(if shortcut {
-                "shortcut"
-            } else {
-                "arrow or other key"
+            a.forgetting(match code {
+                _ if shortcut => "shortcut",
+                keys::ESCAPE => return a.ends_word(),
+                _ => "arrow or other key",
             })
         });
     }

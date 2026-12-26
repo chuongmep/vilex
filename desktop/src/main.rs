@@ -18,6 +18,8 @@ fn main() {
                 println!("{}", app::try_keys(&line));
             }
         }
+        // the same as the Vim item in the menu
+        Some("--vim") => println!("Vim: {}", if app::toggle_vim() { "bật" } else { "tắt" }),
         Some("--cai-dat") => ui::run(),
         arg => os::run(arg),
     }

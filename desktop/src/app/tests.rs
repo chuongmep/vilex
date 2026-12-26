@@ -110,7 +110,8 @@ fn choosing_a_method() {
     let mut a = App::at(Some(d.clone()));
     let marked = |a: &App| {
         Item::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .filter(|i| a.checked(*i))
             .collect::<Vec<_>>()
     };
@@ -767,4 +768,31 @@ fn a_click_that_moves_nothing_changes_nothing() {
             );
         }
     }
+}
+/// Vim waits a moment after Esc, so the o that opens a line may come before Vim has told that keys are commands. It must
+/// not join the next word: odd
+#[test]
+fn a_late_vim_starts_a_new_word() {
+    let dir = std::env::temp_dir().join(format!("vilex-vim-app-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |text: &str| {
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        std::fs::write(dir.join("vim.txt"), text).unwrap();
+    };
+    let mut a = App::at(Some(dir.clone()));
+    write("text 0");
+    assert_eq!(feed(&mut a, "hocj o"), "học o");
+    write("commands 0");
+    write("text 0");
+    assert_eq!(feed(&mut a, "dd"), "đ");
+    write("commands 0");
+    assert_eq!(feed(&mut a, "dd"), "dd");
+    // ZZ after Esc does not go on with bài on screen
+    write("text 0");
+    feed(&mut a, "baif");
+    a.forgetting("arrow or other key");
+    assert!(a.needs_word(Key::Char('Z')));
+    a.ends_word();
+    assert!(!a.needs_word(Key::Char('Z')));
+    let _ = std::fs::remove_dir_all(dir);
 }

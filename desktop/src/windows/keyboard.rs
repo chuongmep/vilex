@@ -1,10 +1,16 @@
 //! Keyboard and mouse hooks: receive keys, fix text with SendInput.
 
-use super::{ffi::*, password::in_password_field, tray, WM_SYNC, WM_TAP};
+use super::{
+    admin,
+    ffi::*,
+    password::{in_address_bar, in_password_field, leaves_page},
+    tray, WM_SYNC, WM_TAP,
+};
 use crate::app::{is_browser, with, App, FrontApp, Key, Mod, Tap, CLEAR};
 use std::{
     cell::Cell,
     mem::size_of,
+    path::Path,
     ptr::{null, null_mut},
 };
 use vilex_core::typer::Edit;
@@ -15,6 +21,10 @@ const MAGIC: usize = 0x6774_6875;
 const SILENCE_MS: i32 = 3000;
 /// Scan code of the backspace key
 const BACK_SCAN: u16 = 0x0E;
+const DELETE_SCAN: u16 = 0x53;
+/// Longest wait for an answer of another app inside the hook
+const TIMEOUT_MS: u32 = 30;
+const SMTO_ABORTIFHUNG: u32 = 2;
 
 thread_local! {
     static HOOKS: Cell<[Ptr; 2]> = const { Cell::new([null_mut(); 2]) };
@@ -146,6 +156,9 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
     let shortcut = [VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
         .into_iter()
         .any(|vk| is_held(vk));
+    if BROWSER.get() && (vk == VK_F6 || shortcut && moves_cursor_away(vk)) {
+        leaves_page();
+    }
     let key = match vk {
         _ if shortcut => Key::Other,
         VK_BACK => Key::Backspace,
@@ -160,6 +173,14 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
     true
 }
 
+/// Together with Ctrl or Alt this key may move the cursor to the address bar or another box: Ctrl+L, Ctrl+T, Alt+D.
+/// Shortcuts for editing text do not
+fn moves_cursor_away(vk: u16) -> bool {
+    const EDITING: &[u8] = b"ABCIUVXYZ";
+    let key = u8::try_from(vk).unwrap_or(0);
+    key.is_ascii_alphanumeric() && !EDITING.contains(&key)
+}
+
 /// The window in use. If it is not the one of the last key, the word being typed stays behind there:
 /// changing it now would delete text in the new window
 pub unsafe fn follow_front_window() -> Ptr {
@@ -169,9 +190,14 @@ pub unsafe fn follow_front_window() -> Ptr {
         let path = program_of_window(front);
         BROWSER.set(is_browser(&path));
         // the tray menu acts on the app before it, so the taskbar and the menu itself do not count
-        if front != tray::window() && !is_taskbar(front) && with(|a| a.enter_app(front_app(&path)))
-        {
-            PostMessageW(tray::window(), WM_SYNC, 1, 0);
+        if front != tray::window() && !is_taskbar(front) {
+            let app = front_app(&path);
+            if let Some(app) = &app {
+                admin::warn(front, app);
+            }
+            if with(|a| a.enter_app(app)) {
+                PostMessageW(tray::window(), WM_SYNC, 1, 0);
+            }
         }
     }
     front
@@ -262,8 +288,6 @@ unsafe fn uses_other_ime(front: Ptr) -> bool {
     const IMC_GETCONVERSIONMODE: usize = 1;
     const IMC_GETOPENSTATUS: usize = 5;
     const IME_CMODE_NATIVE: usize = 1;
-    const SMTO_ABORTIFHUNG: u32 = 2;
-    const TIMEOUT_MS: u32 = 30;
 
     let language = keyboard_layout(front) as usize & 0x3ff;
     if !matches!(language, CHINESE | JAPANESE | KOREAN) {
@@ -320,14 +344,74 @@ pub unsafe fn program(pid: u32) -> String {
         len = 0;
     }
     CloseHandle(process);
-    String::from_utf16_lossy(&buffer[..len as usize])
+    let path = String::from_utf16_lossy(&buffer[..len as usize]);
+    before_update(&path, |path| Path::new(path).exists()).unwrap_or(path)
+}
+
+/// Firefox may update while it is open. Until it restarts, its program is `tobedeleted\moz` and random letters, in the
+/// folder where the new program now has the old name. None: this is not such a path
+fn before_update(path: &str, exists: impl Fn(&str) -> bool) -> Option<String> {
+    let (folder, _) = path.split_once(r"\tobedeleted\moz")?;
+    ["firefox", "zen", "librewolf", "waterfox", "thunderbird"]
+        .iter()
+        .map(|name| format!(r"{folder}\{name}.exe"))
+        .find(|path| exists(path))
+}
+
+/// This process has not ended
+pub unsafe fn is_running(pid: u32) -> bool {
+    const SYNCHRONIZE: u32 = 0x10_0000;
+    const WAIT_TIMEOUT: u32 = 0x102;
+    let process = OpenProcess(SYNCHRONIZE, 0, pid);
+    if process.is_null() {
+        return false;
+    }
+    let running = WaitForSingleObject(process, 0) == WAIT_TIMEOUT;
+    CloseHandle(process);
+    running
 }
 
 // ---- fixing text
 
+/// The cursor is at the end of a one-line box, where Windows may have filled in the rest of a suggestion and selected
+/// it: co gives co[ng ty]. The first backspace would then only delete the selected part, so cos gives coó
+unsafe fn may_suggest(front: Ptr) -> bool {
+    const GWL_STYLE: i32 = -16;
+    const ES_MULTILINE: i32 = 4;
+    const EM_GETSEL: u32 = 0xB0;
+    const WM_GETTEXTLENGTH: u32 = 0x0E;
+
+    let mut input: ThreadInput = std::mem::zeroed();
+    input.size = size_of::<ThreadInput>() as u32;
+    let thread = GetWindowThreadProcessId(front, null_mut());
+    if GetGUIThreadInfo(thread, &mut input) == 0 || input.focus.is_null() {
+        return false;
+    }
+    // Edit, and what other libraries build on it: WindowsForms10.EDIT.app.0
+    let mut buffer = [0u16; 64];
+    let len = GetClassNameW(input.focus, buffer.as_mut_ptr(), buffer.len() as i32);
+    let class = String::from_utf16_lossy(&buffer[..len.max(0) as usize]).to_lowercase();
+    let one_line = GetWindowLongW(input.focus, GWL_STYLE) & ES_MULTILINE == 0;
+    if !class.contains("edit") || !one_line {
+        return false;
+    }
+    let ask = |message| {
+        let mut answer = 0;
+        let flags = SMTO_ABORTIFHUNG;
+        let ok = SendMessageTimeoutW(input.focus, message, 0, 0, flags, TIMEOUT_MS, &mut answer);
+        (ok != 0).then_some(answer)
+    };
+    let (Some(selection), Some(length)) = (ask(EM_GETSEL), ask(WM_GETTEXTLENGTH)) else {
+        return false;
+    };
+    // the end of the selection is in the high half
+    length > 0 && selection >> 16 & 0xffff == length
+}
+
 /// Deletes, then types again. then: the key to send after the fix, as key code and scan code
 pub unsafe fn send(edit: &Edit, then: Option<(u16, u16)>) {
     const INPUT_KEYBOARD: u32 = 1;
+    const KEYEVENTF_EXTENDEDKEY: u32 = 1;
     const KEYEVENTF_KEYUP: u32 = 2;
     const KEYEVENTF_UNICODE: u32 = 4;
     let key = |vk, scan, flags| Input {
@@ -344,9 +428,13 @@ pub unsafe fn send(edit: &Edit, then: Option<(u16, u16)>) {
     let press = |vk, scan, flags| [key(vk, scan, flags), key(vk, scan, flags | KEYEVENTF_KEYUP)];
 
     let mut inputs = Vec::with_capacity(2 * (edit.delete + edit.insert.len() + 3));
-    let clear = edit.delete > 0 && BROWSER.get();
+    // a page may drop CLEAR, and then the extra backspace takes the letter before the fix, so sửa becomes ửa
+    let clear = edit.delete > 0 && BROWSER.get() && in_address_bar();
     if clear {
         inputs.extend(press(0, CLEAR as u16, KEYEVENTF_UNICODE));
+    } else if edit.delete > 0 && !BROWSER.get() && may_suggest(GetForegroundWindow()) {
+        // removes the suggestion if there is one. At the end of the text it does nothing else
+        inputs.extend(press(VK_DELETE, DELETE_SCAN, KEYEVENTF_EXTENDEDKEY));
     }
     for _ in 0..edit.delete + clear as usize {
         inputs.extend(press(VK_BACK, BACK_SCAN, 0));
@@ -363,4 +451,19 @@ pub unsafe fn send(edit: &Edit, then: Option<(u16, u16)>) {
         inputs.as_ptr(),
         size_of::<Input>() as i32,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn firefox_updated_while_open() {
+        let new = r"C:\Program Files\Mozilla Firefox\firefox.exe";
+        let old =
+            r"C:\Program Files\Mozilla Firefox\tobedeleted\moz7bcdd277-b1a7-4fa2-84e8-6f7ba64ce5a6";
+        assert_eq!(before_update(old, |p| p == new).as_deref(), Some(new));
+        assert_eq!(before_update(old, |_| false), None);
+        assert_eq!(before_update(new, |_| true), None);
+    }
 }

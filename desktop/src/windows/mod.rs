@@ -1,12 +1,14 @@
 //! Windows: a keyboard hook, text fixes with SendInput, an icon in the tray.
 //! A single process that loads nothing into other apps.
 
+mod admin;
 mod ffi;
 mod keyboard;
 mod password;
 mod tray;
 mod window;
 
+pub use keyboard::is_running;
 pub use window::{close, framed, minimize, resize, window};
 
 use crate::{
@@ -36,12 +38,13 @@ pub fn run(arg: Option<&str>) {
 }
 
 unsafe fn start(show: bool) {
-    const ERROR_ALREADY_EXISTS: u32 = 183;
-    CreateMutexW(null_mut(), 0, wide("vilex-mot-ban").as_ptr());
     // a copy is already running: the same file only opens the window,
     // a different file means an old version, stop it so this one takes over
-    if GetLastError() == ERROR_ALREADY_EXISTS && !take_over() {
-        return ui::run();
+    if !admin::claim() {
+        if !take_over() {
+            return ui::run();
+        }
+        admin::claim();
     }
     with(|_| ()); // load the model before the first key
     password::watch_password_fields();
