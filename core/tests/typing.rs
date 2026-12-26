@@ -1012,6 +1012,25 @@ fn unusual_names() {
     ]);
 }
 
+/// Names from newspaper articles whose letters look like marks typed in odd places
+#[test]
+fn foreign_names_in_the_news() {
+    check_words(&[
+        ("ongo Hofer", "ông Hofer"),
+        ("teen Srun", "tên Srun"),
+        ("coong ty Ting Hsin", "công ty Ting Hsin"),
+        ("trang Al-Masry", "trang Al-Masry"),
+        ("Shaul Mofaz", "Shaul Mofaz"),
+        ("thur moon Dida", "thủ môn Dida"),
+        // tr is one consonant
+        ("cawng truongws", "căng trướng"),
+        ("Truongws bungj", "Trướng bụng"),
+        // the marks of a real name may still come late
+        ("Sauja Gira Dduwcs Tranaf", "Sậu Giả Đức Trần"),
+        ("Krongo Phokos", "Krông Phốk"),
+    ]);
+}
+
 /// A number right after a word, and terms with a digit in the middle
 #[test]
 fn numbers_after_words() {
