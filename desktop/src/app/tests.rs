@@ -555,3 +555,50 @@ fn a_shift_tap_after_a_pause_still_changes_the_word() {
         assert_eq!(with_a_shift_tap("mix ", 3, pause), "mĩ ", "{pause} ms");
     }
 }
+
+/// Turned off in one app: keys and taps go straight through there, everywhere else Vilex keeps working
+#[test]
+fn stays_off_in_chosen_apps() {
+    let d = std::env::temp_dir().join(format!("vilex-ung-dung-{}", std::process::id()));
+    let app = |id: &str| {
+        Some(FrontApp {
+            id: id.into(),
+            name: id.to_uppercase(),
+        })
+    };
+    let mut a = App::at(Some(d.clone()));
+    a.toggle(Item::SkipApp); // no app yet: nothing to turn off
+    assert!(a.config.skipped.is_empty() && !a.checked(Item::SkipApp));
+    assert_eq!(a.label(Item::SkipApp), "Tắt trong ứng dụng này");
+
+    assert!(!a.enter_app(app("game.exe")));
+    assert_eq!(a.label(Item::SkipApp), "Tắt trong GAME.EXE");
+    assert_eq!(feed(&mut a, "vieetj "), "việt ");
+    a.toggle(Item::SkipApp);
+    assert!(a.checked(Item::SkipApp) && a.checked(Item::Mix) && a.is_skipping());
+    assert_eq!(feed(&mut a, "vieetj "), "vieetj ");
+    a.mod_key(Mod::Ctrl, true);
+    a.mod_key(Mod::Shift, true);
+    assert_eq!(a.mod_key(Mod::Shift, false), None);
+
+    // the settings window of Vilex itself: typing works, the menu still names the last app
+    assert!(a.enter_app(None));
+    assert!(a.checked(Item::SkipApp) && !a.is_skipping());
+    assert_eq!(feed(&mut a, "vieetj "), "việt ");
+    assert!(a.enter_app(app("game.exe")));
+    assert!(a.enter_app(app("word.exe")));
+    assert!(!a.checked(Item::SkipApp));
+    assert_eq!(feed(&mut a, "vieetj "), "việt ");
+    a.toggle(Item::SkipApp);
+
+    // still remembered after reopening, and the settings window does not lose the list
+    let mut window = Config::at(Some(d.clone()));
+    assert_eq!(window.skipped, ["game.exe", "word.exe"]);
+    // telex is longer than mix: two writes of the same size in one clock tick look the same on Windows
+    window.toggle(Item::Telex);
+    window.save();
+    assert!(a.sync() && a.is_skipping());
+    a.toggle(Item::SkipApp);
+    assert_eq!(Config::at(Some(d.clone())).skipped, ["game.exe"]);
+    let _ = fs::remove_dir_all(d);
+}

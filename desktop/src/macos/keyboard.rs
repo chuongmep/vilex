@@ -1,7 +1,7 @@
 //! Event tap: receives keys and mouse for the whole computer, fixes text with synthetic keys.
 
 use super::{ffi::*, menu::refresh};
-use crate::app::{is_browser, with, App, Item, Key, Mod, Tap, CLEAR};
+use crate::app::{is_browser, with, App, FrontApp, Item, Key, Mod, Tap, CLEAR};
 use std::{cell::Cell, ptr::null_mut};
 use vilex_core::typer::Edit;
 
@@ -278,19 +278,24 @@ unsafe fn typed_char(event: Ptr) -> Option<char> {
     char::from_u32(buffer[0] as u32).filter(|c| !c.is_control() && !FUNCTION_KEYS.contains(c))
 }
 
-/// Identifier of the app in use, such as com.apple.Safari
-unsafe fn front_application() -> String {
+/// The app in use, with an identifier such as com.apple.Safari. None: Vilex itself, or unknown
+pub unsafe fn front_app() -> Option<FrontApp> {
     let pool = objc_autoreleasePoolPush();
     let workspace = msg!(class(c"NSWorkspace"), c"sharedWorkspace");
     let application = msg!(workspace, c"frontmostApplication");
-    let name = text(msg!(application, c"bundleIdentifier"));
+    let app = FrontApp {
+        id: text(msg!(application, c"bundleIdentifier")),
+        name: text(msg!(application, c"localizedName")),
+    };
+    let bundle = msg!(class(c"NSBundle"), c"mainBundle");
+    let own = text(msg!(bundle, c"bundleIdentifier"));
     objc_autoreleasePoolPop(pool);
-    name
+    (!app.id.is_empty() && app.id != own).then_some(app)
 }
 
 /// Deletes, then types again. Keys sent through the proxy reach the app before the current key and do not come back here
 unsafe fn send(proxy: Ptr, edit: &Edit) {
-    let clear = edit.delete > 0 && is_browser(&front_application());
+    let clear = edit.delete > 0 && front_app().is_some_and(|app| is_browser(&app.id));
     if clear {
         post(proxy, 0, &[CLEAR as u16]);
     }

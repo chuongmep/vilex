@@ -90,6 +90,7 @@ To get a new version, click Update in the Vilex window or run the command again.
 | Drag the red area | Moves the window, on Windows and macOS |
 | Close the window | Vilex keeps running in the tray or the menu bar |
 | Pause | Leaves every key to the system's other input methods |
+| Turn off in this app, in the tray or menu bar menu | Vilex stays off in the app you were using, such as a game or Photoshop, and works everywhere else. Choose it again to turn Vilex back on there. Windows and macOS only |
 
 ## Please note
 

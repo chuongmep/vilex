@@ -66,6 +66,32 @@ unsafe extern "C" fn on_choose(_: Ptr, _: Ptr, sender: Ptr) {
     refresh();
 }
 
+/// Follows the app in front, so that Vilex can stay off in some of them
+pub unsafe fn watch_front_app() {
+    let observer = new_object(
+        c"VilexFrontApp",
+        &[(c"changed:", on_front_app as *const c_void, c"v@:@")],
+    );
+    let workspace = msg!(class(c"NSWorkspace"), c"sharedWorkspace");
+    let center = msg!(workspace, c"notificationCenter");
+    msg!(
+        center,
+        c"addObserver:selector:name:object:",
+        observer => Ptr,
+        sel_registerName(c"changed:".as_ptr()) => Ptr,
+        string("NSWorkspaceDidActivateApplicationNotification") => Ptr,
+        null_mut() => Ptr,
+    );
+    on_front_app(null_mut(), null_mut(), null_mut());
+}
+
+unsafe extern "C" fn on_front_app(_: Ptr, _: Ptr, _: Ptr) {
+    let app = keyboard::front_app();
+    with(|a| a.enter_app(app));
+    // the menu shows the name of the app
+    refresh();
+}
+
 /// Vilex.app was double-clicked while running
 unsafe extern "C" fn on_reopen(_: Ptr, _: Ptr, _: Ptr, _: i8) -> i8 {
     ui::open();
@@ -76,7 +102,7 @@ unsafe extern "C" fn on_reopen(_: Ptr, _: Ptr, _: Ptr, _: i8) -> i8 {
 pub unsafe fn refresh() {
     const IMAGE_ONLY: usize = 1;
     const IMAGE_LEFT: usize = 2;
-    let (mode, english) = with(|a| (a.mode(), a.english()));
+    let (mode, english, skipping) = with(|a| (a.mode(), a.english(), a.is_skipping()));
     let wait = !keyboard::is_ready();
     let tip = match (wait, mode, english) {
         (true, _, false) => "Vilex: chờ quyền Trợ năng",
@@ -85,6 +111,8 @@ pub unsafe fn refresh() {
         (_, Mode::Viet, true) => "Vilex is on",
         (_, Mode::Off, false) => "Vilex: đang gõ tiếng Anh",
         (_, Mode::Off, true) => "Vilex is typing English",
+        (_, Mode::Paused, false) if skipping => "Vilex: đang tắt trong ứng dụng này",
+        (_, Mode::Paused, true) if skipping => "Vilex is off in this app",
         (_, Mode::Paused, false) => "Vilex: tạm dừng",
         (_, Mode::Paused, true) => "Vilex is paused",
     };
@@ -109,7 +137,7 @@ pub unsafe fn refresh() {
             with(|a| a.checked(item))
         };
         let row = msg!(MENU.get(), c"itemWithTag:", item as isize => isize);
-        msg!(row, c"setTitle:", string(item.label(english)) => Ptr);
+        msg!(row, c"setTitle:", string(&with(|a| a.label(item))) => Ptr);
         msg!(row, c"setState:", checked as isize => isize);
     }
 }

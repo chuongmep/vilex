@@ -18,18 +18,20 @@ pub enum Item {
     Telex,
     Vni,
     English,
+    SkipApp,
 }
 
 impl Item {
     /// Items in menu order. On is missing because Mix, Telex, VNI and English are there
     #[allow(dead_code)]
-    pub const ALL: [Item; 11] = [
+    pub const ALL: [Item; 12] = [
         Item::Settings,
         Item::Mix,
         Item::Telex,
         Item::Vni,
         Item::English,
         Item::Pause,
+        Item::SkipApp,
         Item::Guess,
         Item::NewStyle,
         Item::CtrlSwitch,
@@ -76,6 +78,7 @@ impl Item {
                 "Tạm dừng, dùng bộ gõ của máy",
                 "Pause, use the system input",
             ),
+            Item::SkipApp => ("Tắt trong ứng dụng này", "Turn off in this app"),
         };
         if english {
             english_label

@@ -125,7 +125,6 @@ unsafe fn show_menu(hwnd: Ptr) {
     const TPM_RETURNCMD: u32 = 0x100;
 
     let menu = CreatePopupMenu();
-    let english = with(|a| a.english());
     for item in Item::ALL {
         if item.starts_group() {
             AppendMenuW(menu, MF_SEPARATOR, 0, null());
@@ -136,7 +135,7 @@ unsafe fn show_menu(hwnd: Ptr) {
             with(|a| a.checked(item))
         };
         let flags = if checked { MF_CHECKED } else { 0 };
-        let label = wide(item.label(english));
+        let label = wide(&with(|a| a.label(item)));
         AppendMenuW(menu, flags, item as usize, label.as_ptr());
     }
     let mut at = Point { x: 0, y: 0 };
@@ -155,7 +154,7 @@ pub unsafe fn tray(action: TrayAction) {
     const NIF_ICON: u32 = 2;
     const NIF_TIP: u32 = 4;
 
-    let (mode, english) = with(|a| (a.mode(), a.english()));
+    let (mode, english, skipping) = with(|a| (a.mode(), a.english(), a.is_skipping()));
     let mut data: NotifyIcon = zeroed();
     data.size = size_of::<NotifyIcon>() as u32;
     data.hwnd = WINDOW.get();
@@ -168,6 +167,8 @@ pub unsafe fn tray(action: TrayAction) {
         (Mode::Viet, true) => "Vilex is on. Double-click to open",
         (Mode::Off, false) => "Vilex: đang gõ tiếng Anh. Bấm để gõ tiếng Việt",
         (Mode::Off, true) => "Vilex is typing English. Click for Vietnamese",
+        (Mode::Paused, false) if skipping => "Vilex: đang tắt trong ứng dụng này",
+        (Mode::Paused, true) if skipping => "Vilex is off in this app",
         (Mode::Paused, false) => "Vilex: tạm dừng, máy đang dùng bộ gõ khác",
         (Mode::Paused, true) => "Vilex is paused for another input method",
     });
