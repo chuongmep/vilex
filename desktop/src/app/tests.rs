@@ -537,6 +537,10 @@ fn a_brush_on_shift_while_typing_changes_nothing() {
             "chỉnh chu và phân tích chuyên sâu ",
         ),
         ("thieetj laf phuwcs tapj quas ", "thiệt là phức tạp quá "),
+        (
+            "xem thuwr cho tooi taij sao cacs banr caif ddawtj ",
+            "xem thử cho tôi tại sao các bản cài đặt ",
+        ),
     ] {
         for at in 0..keys.len() {
             for pause in [0, 40, 100, 150] {
@@ -639,6 +643,12 @@ fn a_page_that_drops_the_narrow_space_loses_no_letter() {
         ),
         ("sarn phaamr ", "sản phẩm ", "phẩm", "pẩm"),
         ("phuwcs tapj quas ", "phức tạp quá ", "quá", "qá"),
+        (
+            "xem thuwr cho tooi taij sao cacs banr caif ddawtj ",
+            "xem thử cho tôi tại sao các bản cài đặt ",
+            "bản",
+            "ản",
+        ),
     ] {
         let type_all = |in_page| {
             (0..keys.len())

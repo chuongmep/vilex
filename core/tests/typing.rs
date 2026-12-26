@@ -1380,6 +1380,35 @@ fn sua_loi_in_the_reported_sentence() {
     }
 }
 
+/// Reported on macOS as a sentence that could not be typed. The core has it right in every key order people use
+#[test]
+fn tai_sao_in_the_reported_sentence() {
+    let mut e = plain();
+    let want = "xem thử cho tôi tại sao các bản cài đặt ";
+    for thu in ["thuwr", "thurw", "thwr"] {
+        for toi in ["tooi", "toio"] {
+            for tai in ["taij", "taji"] {
+                for dat in ["ddawtj", "ddawjt", "ddatwj", "dawtdj", "datwjd"] {
+                    let keys = format!("xem {thu} cho {toi} {tai} sao cacs banr caif {dat} ");
+                    for method in [Method::Mix, Method::Telex] {
+                        e.method = method;
+                        assert_eq!(
+                            simulate(&mut e, Kind::Vilex, &keys),
+                            want,
+                            "{method:?} {keys}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+    let keys = "xem thu73 cho to6i ta5i sao ca1c ba3n ca2i d9a85t ";
+    for method in [Method::Mix, Method::Vni] {
+        e.method = method;
+        assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "{method:?}");
+    }
+}
+
 /// Each row: method, keys (< is Backspace), text
 fn check(rows: &[(Method, &str, &str)]) {
     let mut e = plain();
