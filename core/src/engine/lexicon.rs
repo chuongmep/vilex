@@ -127,6 +127,15 @@ const HINTS: &[Hint] = &[
         vi_after: "",
         bound: true,
     },
+    // VDD, the supply voltage of a chip, or VĐ, vô địch
+    Hint {
+        raw: "vdd",
+        before: " chân nguồn áp điện mức the pin to from of vcc gnd vss ",
+        after: " pin pins gnd vss vcc rail supply voltage is and to of ",
+        vi_before: "",
+        vi_after: "",
+        bound: false,
+    },
     // docs or dóc
     bound(
         "docs",
@@ -263,12 +272,12 @@ pub(super) const OPENING_VOWELS: &str = " a2 e6 o6 o7 y1 ";
 /// English initials with two d's: a hard disk, memory types, development methods
 pub(super) const ENGLISH_INITIALS: &str =
     " bdd ddc ddd ddk ddos ddp ddr dds ddx fdd hdd mdd pdd sdd \
-    ssdd tdd vdd ";
+    ssdd tdd ";
 
 /// English acronyms whose keys give a rare syllable: IMS is not ÍM, POS is not PÓ.
-/// Not GIF, UPS or AIS: gì, úp and ái are words people write in capitals
+/// ASAP is not ẤP either, nobody types it that way. Not GIF, UPS or AIS: gì, úp and ái are words people write in capitals
 pub(super) const ENGLISH_ACRONYMS: &str =
-    " ats emr ems eof eor gis imf ims inf inr ips ir mis oms os pes pis pos sos ux wms ";
+    " asap ats emr ems eof eor gis imf ims inf inr ips ir mis oms os pes pis pos ses sos ufm ux wms ";
 
 /// English words that are also a very common Vietnamese word typed with the tone before the vowel mark
 pub(super) const HAT_AFTER_TONE_WORDS: &str = " there these ";
@@ -280,8 +289,13 @@ pub(super) const NAMES_IN_SMALL: &str = " ana dana lana mari maya mori nero quee
 /// More acronyms, whose keys give a syllable people do write in capitals: GIF or GÌ, UPS or ÚP. They stay as typed
 /// only next to a word in small letters, where nobody writes a lone Vietnamese word in capitals
 pub(super) const ACRONYMS_BESIDE_SMALL: &str =
-    " af ais aix arn asc bof boj cfo coo cups dasd ddb dde dos eps gif hex hof ifs luks mas mips mos \
-    posix tar ucs ups uri urn vax vips wmf xor zwj zws ";
+    " af ais aix aps arn ars asc asm ast boj caf cfo coo cups dasd ddb dde dos eps esp gif hex hof ifs \
+    iss lex lis luks mas mips mor mos posix rex ser tar ter tis tsa ucs ups uri urn vax vips vus wmf xor \
+    zwj zws ";
+
+/// Acronyms whose syllable never stands alone, so only a word in capitals beside it makes it one: VIX is VĨ in VIX ĐẠI,
+/// HUST is HÚT in CẤM HÚT THUỐC, VAR is VẢ in VẤT VẢ
+pub(super) const ACRONYMS_NOT_IN_CAPITALS: &str = " dax har hus hust lux mi5 ors var vix vor ";
 
 /// English words in small letters that start with dd and have no vowel
 pub(super) const ENGLISH_SHORT_FORMS: &str = " ddl ddr dds ddp ddx ddns ";
@@ -312,6 +326,8 @@ pub(super) const LOAN_WORDS: &str = " app asan asap bar bias boom boost boot boo
 /// add it here with its marks
 #[rustfmt::skip]
 pub(super) const JOINED_WORDS: &[&str] = &[
+    // Đông Nam Á, the only initials with a tone
+    "đná",
     // vehicles, building, clothes
     "ôtô", "môtô", "vôlăng", "ximăng", "bêtông", "côngtenơ", "nilông", "balô", "sơmi", "ăngten",
     // units and money

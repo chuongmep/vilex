@@ -1583,6 +1583,34 @@ fn these_and_theme_beside_vietnamese() {
     ]);
 }
 
+/// Acronyms that gained marks, and Vietnamese initials that lost theirs
+#[test]
+fn acronyms_that_give_a_syllable() {
+    check(&[
+        (Method::Mix, "tuyeenr sinh HUST ", "tuyển sinh HUST "),
+        (Method::Mix, "SSI, VIX, VCI ", "SSI, VIX, VCI "),
+        (Method::Mix, "trongj taif xem VAR ", "trọng tài xem VAR "),
+        (Method::Mix, "guiwr ASAP nhes ", "gửi ASAP nhé "),
+        (
+            Method::Mix,
+            "truwowngf (UFM), phim MI5 ",
+            "trường (UFM), phim MI5 ",
+        ),
+        (Method::Mix, "nhaf VDD chaau Aau ", "nhà VĐ châu Âu "),
+        (Method::Mix, "DDVDD chaau Aau ", "ĐVĐ châu Âu "),
+        (Method::Mix, "bongs ddas DDNAS ", "bóng đá ĐNÁ "),
+        (Method::Mix, "bo1ng d9a1 D9NA1 ", "bóng đá ĐNÁ "),
+        // words in capitals stay words
+        (Method::Mix, "CAAMS HUTS THUOOCS ", "CẤM HÚT THUỐC "),
+        (Method::Mix, "CAAMS HUST THUOOCS ", "CẤM HÚT THUỐC "),
+        (Method::Mix, "VAATS VAR QUAS ", "VẤT VẢ QUÁ "),
+        (Method::Mix, "GIF THEES ", "GÌ THẾ "),
+        // the supply voltage of a chip
+        (Method::Mix, "chaan VDD cuar chip ", "chân VDD của chip "),
+        (Method::Mix, "the VDD pin ", "the VDD pin "),
+    ]);
+}
+
 #[test]
 fn acronyms_and_double_letters() {
     check(&[

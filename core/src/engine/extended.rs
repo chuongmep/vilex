@@ -217,9 +217,10 @@ impl Engine {
         let horns = keys.low.starts_with("uw") as usize;
         // UWB and the like are English, ư only starts longer initials: ƯCLN, ƯBND
         let enough = bars > 0 || len >= 4;
-        // two bars only in longer initials: HĐLĐ
+        // two bars only in longer initials: HĐLĐ, or ĐVĐ
         let marks = bars + horns;
-        let few = marks == 1 || (marks == 2 && len >= 6);
+        let long = len >= 6 || (len == 5 && keys.low.starts_with("dd"));
+        let few = marks == 1 || (marks == 2 && long);
         if keys.has_digit || !few || !enough || listed(ENGLISH_INITIALS, &keys.low) {
             return;
         }

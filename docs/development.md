@@ -130,7 +130,7 @@ With guessing off, a word typed without any mark stays as typed: chuong is chuon
 
 Deleting a wrong letter after a very common English word gives that word back: Thisk and Backspace gives This, not Thí. Each Backspace still removes one letter on screen, and the word is decided when it ends. After a common Vietnamese word the text shown is kept, so nowi and Backspace is still nơ.
 
-Acronyms such as GIF, URI and UPS stay as typed next to a word in small letters, see ACRONYMS_BESIDE_SMALL in lexicon.rs. On their own or in a line of capitals they are still GÌ, ỦI and ÚP.
+Acronyms such as GIF, URI and UPS stay as typed next to a word in small letters, see ACRONYMS_BESIDE_SMALL in lexicon.rs. On their own or in a line of capitals they are still GÌ, ỦI and ÚP. HUST, VIX, VAR and the others in ACRONYMS_NOT_IN_CAPITALS also stay on their own, because HÚT, VĨ and VẢ never stand alone. In a line of capitals they are still words. ASAP is always an acronym.
 
 Short forms with đ from that round now work: ddc, ddt, sddt, d9c, D9T, HDDLDD and amounts of money such as 10.000d9. English next to them (the ddc file, install ddt, dd if=) and dates keep their letters. The word lists are SHORT_FORMS, ENGLISH_SHORT_FORMS and BEFORE_ENGLISH_NOUN in core/src/engine/lexicon.rs.
 
