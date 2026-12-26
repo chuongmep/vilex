@@ -855,6 +855,31 @@ fn held_letters() {
     ]);
 }
 
+/// Initials with đ from newspaper articles
+#[test]
+fn initials_with_bar_in_the_news() {
+    check(&[
+        (Method::Mix, "giups DDT Vieejt Nam ", "giúp ĐT Việt Nam "),
+        (Method::Mix, "DDT: 0912 ", "ĐT: 0912 "),
+        (Method::Mix, "Booj GD&DDT ", "Bộ GD&ĐT "),
+        (Method::Mix, "Booj GDDDT cho ", "Bộ GDĐT cho "),
+        (Method::Mix, "CLB GDDTLA ddas ", "CLB GĐTLA đá "),
+        (Method::Mix, "ca1c CLB GD9TLA d9a1 ", "các CLB GĐTLA đá "),
+        (Method::Mix, "to6i d9i HCD9 ", "tôi đi HCĐ "),
+        (Method::Mix, "to6i o73 HD9 na2y ", "tôi ở HĐ này "),
+        // the insecticide, and codes before the typist is known to use VNI
+        (Method::Mix, "thuoocs truwf saau DDT ", "thuốc trừ sâu DDT "),
+        (Method::Mix, "the DDT ban ", "the DDT ban "),
+        (Method::Mix, "GD9 HD9 ", "GD9 HD9 "),
+        (Method::Mix, "tooi mua HD9 ", "tôi mua HD9 "),
+        (
+            Method::Mix,
+            "SADDAM MADDOX ADDRESS ",
+            "SADDAM MADDOX ADDRESS ",
+        ),
+    ]);
+}
+
 /// def, the Python keyword, stays inside a Vietnamese sentence. dè only goes with a few words
 #[test]
 fn def_or_de() {

@@ -144,8 +144,16 @@ const HINTS: &[Hint] = &[
     },
     // ddc or đc
     short_form("ddc"),
-    // ddt or đt
-    short_form("ddt"),
+    // ddt, the insecticide, or đt, a phone or a team: ĐT Việt Nam
+    Hint {
+        raw: "ddt",
+        before: " the this that these with use used using install run running of for from and or sudo rm \
+            man brew apt thuốc sâu chất hóa hoá phun nhiễm độc lượng ",
+        after: " spray insecticide pesticide ",
+        vi_before: "",
+        vi_after: "",
+        bound: true,
+    },
     // boong or bông
     bound_oo("boong", " tàu trên khoang sàn mặt ", " tàu ke thuyền "),
     // def or dè
@@ -245,7 +253,7 @@ pub(super) const OPENING_VOWELS: &str = " a2 e6 o6 o7 y1 ";
 
 /// English initials with two d's: a hard disk, memory types, development methods
 pub(super) const ENGLISH_INITIALS: &str =
-    " bdd ddc ddd ddk ddos ddp ddr dds ddt ddx fdd hdd mdd pdd sdd \
+    " bdd ddc ddd ddk ddos ddp ddr dds ddx fdd hdd mdd pdd sdd \
     ssdd tdd vdd ";
 
 /// English acronyms whose keys give a rare syllable: IMS is not ÍM, POS is not PÓ.
