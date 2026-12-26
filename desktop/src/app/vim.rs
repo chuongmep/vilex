@@ -48,14 +48,8 @@ pub(super) struct Vim {
     command: Command,
     /// when a command came that makes Vim take text, and Vim has not said so yet
     starting: Option<Instant>,
-}
-
-fn log(line: &str) {
-    use std::io::Write;
-    let path = std::env::temp_dir().join("page.txt");
-    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(path) {
-        let _ = writeln!(f, "{} {line}", SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_millis() % 1_000_000);
-    }
+    /// Vim did not answer in time and Vilex took the keys as text. When Vim says so at last, that is no news
+    guessed: bool,
 }
 
 impl Vim {
@@ -95,7 +89,9 @@ impl Vim {
         if self.mode != Mode::Text && self.pid != 0 && !is_running(self.pid) {
             self.mode = Mode::Text;
         }
-        (self.mode, self.seen) != before
+        let changed = (self.mode, self.seen) != before;
+        let guessed = changed && std::mem::take(&mut self.guessed);
+        changed && !(guessed && self.mode == Mode::Insert)
     }
 
     /// The keys are Vim commands. front: the app that gets them
@@ -110,6 +106,7 @@ impl Vim {
     pub fn escape(&mut self) {
         self.escaped = Some(Instant::now());
         self.starting = None;
+        self.guessed = false;
         self.command = Command::default();
     }
 
@@ -117,8 +114,6 @@ impl Vim {
     /// true: Vim told a mode, as for follow
     pub fn wait(&mut self, front: Option<&str>) -> bool {
         let mut told = self.follow(front);
-        let since = |t: Option<Instant>| t.map(|t| t.elapsed().as_millis());
-        log(&format!("VIM key told={told} takes={} escaped={:?} starting={:?} mode={}", self.takes(front), since(self.escaped), since(self.starting), self.mode as u8));
         let Some(start) = self.starting.take() else {
             return told;
         };
@@ -126,10 +121,10 @@ impl Vim {
             sleep(Duration::from_millis(2));
             told |= self.follow(front);
         }
-        log(&format!("VIM waited until {} ms, takes={} mode={}", start.elapsed().as_millis(), self.takes(front), self.mode as u8));
         if self.takes(front) {
-            // Esc did something else there, such as closing a list
+            // Vim may hold Esc and o until yet another key, or Esc only closed a list there. Text follows in both cases
             self.escaped = None;
+            self.guessed = self.mode == Mode::Insert;
         }
         told
     }

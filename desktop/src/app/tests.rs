@@ -817,6 +817,13 @@ fn waits_for_a_late_vim() {
     });
     assert_eq!(feed(&mut a, "dd"), "đ");
     vim.join().unwrap();
+    // Vim holds Esc and o until the first d
+    a.escape();
+    assert_eq!(feed(&mut a, "od"), "od");
+    std::fs::write(dir.join("vim.txt"), "commands 0").unwrap();
+    std::fs::write(dir.join("vim.txt"), "insert 0").unwrap();
+    let edit = a.press(Key::Char('d')).unwrap();
+    assert_eq!((edit.delete, edit.insert.as_str()), (1, "đ"));
     // Esc only closed a list and Vim stayed in Insert mode: i passes as it is, and typing goes on after a short wait
     a.escape();
     assert_eq!(feed(&mut a, "i"), "i");
