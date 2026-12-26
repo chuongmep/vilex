@@ -145,6 +145,8 @@ pub(super) const LONG_ENGLISH_MAX: u8 = 3;
 pub(super) const ENGLISH_STREAK_MAX: u8 = 6;
 /// Bonus when a neighbouring word tells which reading is right, see HINTS
 pub(super) const HINT: f32 = 6.0;
+/// The same for boong, toong, xoong: these are much rarer than the words with ô, so their neighbours count more
+pub(super) const HINT_DOUBLE_O: f32 = 12.0;
 /// With no neighbour yet, lean towards exactly the keys typed, the next word can still change it
 pub(super) const HINT_ALONE: f32 = 2.0;
 /// Penalty for a Vietnamese syllable next to an unfamiliar word when the keys are also common English.

@@ -30,14 +30,20 @@ const fn bound(raw: &'static str, vi_before: &'static str, vi_after: &'static st
     }
 }
 
-/// Keys that spell a word with oo exactly as typed, but usually the word with ô
-const fn bound_oo(raw: &'static str, before: &'static str, after: &'static str) -> Hint {
+/// Keys that spell a word with oo exactly as typed, but usually the word with ô.
+/// after_hat: comes after the word with ô, for when the word before fits both: vào xoong, vào xông hơi
+const fn double_o(
+    raw: &'static str,
+    before: &'static str,
+    after: &'static str,
+    after_hat: &'static str,
+) -> Hint {
     Hint {
         raw,
         before,
         after,
         vi_before: "",
-        vi_after: "",
+        vi_after: after_hat,
         bound: false,
     }
 }
@@ -155,7 +161,19 @@ const HINTS: &[Hint] = &[
         bound: true,
     },
     // boong or bông
-    bound_oo("boong", " tàu trên khoang sàn mặt ", " tàu ke thuyền "),
+    double_o(
+        "boong",
+        " tàu trên khoang sàn lên xuống ",
+        " tàu ke thuyền ghe hạm ",
+        " hoa tai gòn băng lúa ",
+    ),
+    // coong or công. Only the sound of a bell
+    double_o(
+        "coong",
+        " kính loong leng boong ",
+        "",
+        " nghiệp trình nghệ ty cộng cường suất viên an dụng việc ",
+    ),
     // def or dè
     bound(
         "def",
@@ -170,6 +188,8 @@ const HINTS: &[Hint] = &[
         " nữa sau nền sàn gạch đá đường sân mỏng bánh thịt cá chanh cam giò chả phô khoai dứa \
           xoài chuối vỉa ",
     ),
+    // loong or lông: loong toong, a messenger or a sound
+    double_o("loong", " kính leng ", " toong coong bia ", ""),
     // low or lơ
     bound(
         "low",
@@ -226,8 +246,20 @@ const HINTS: &[Hint] = &[
         vi_after: " điểm sinh nghiệm chủ mạng ",
         bound: false,
     },
+    // toong or tông: ba toong, loong toong
+    double_o(
+        "toong",
+        " ba loong boong ",
+        " teng ",
+        " màu đồ xe vào phải trúng ",
+    ),
     // xoong or xông
-    bound_oo("xoong", " cái nồi chiếc bộ rửa nắp quai đáy ", " nồi chảo canh "),
+    double_o(
+        "xoong",
+        " cái nồi chiếc bộ rửa nắp quai đáy vào trong chảo một hai mấy từng bắc bưng xách cọ ",
+        " nồi chảo canh cháo cơm thịt nhôm inox ",
+        " hơi đất nhà khói hương mũi trầm pha tới lên ra vào thẳng ",
+    ),
     // trust or trút
     bound(
         "trust",

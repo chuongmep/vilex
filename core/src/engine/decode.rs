@@ -780,11 +780,20 @@ fn is_number(text: &str) -> bool {
 }
 
 impl Hint {
+    /// How much a neighbour in the table counts
+    fn weight(&self) -> f32 {
+        if self.raw.contains("oo") {
+            HINT_DOUBLE_O
+        } else {
+            HINT
+        }
+    }
+
     /// A word in the table comes after left and is read as text. alone: the previous word is unknown
     fn score_after(&self, left: &str, text: &str, alone: bool) -> f32 {
         if !text.eq_ignore_ascii_case(self.raw) {
             return if listed(self.vi_before, left) {
-                HINT
+                self.weight()
             } else {
                 0.0
             };
@@ -793,7 +802,7 @@ impl Hint {
             return if self.bound { 0.0 } else { HINT_ALONE };
         }
         if listed(self.before, left) {
-            HINT + 2.0
+            self.weight() + 2.0
         } else {
             0.0
         }
@@ -804,14 +813,14 @@ impl Hint {
         let number = is_number(text);
         if left.eq_ignore_ascii_case(self.raw) {
             if listed(self.after, text) {
-                HINT
-            } else if number && text.len() < 4 {
+                self.weight()
+            } else if number && text.len() < 4 && !self.raw.contains("oo") {
                 HINT / 2.0
             } else {
                 0.0
             }
         } else if listed(self.vi_after, text) || (number && text.len() > 3) {
-            HINT
+            self.weight()
         } else {
             0.0
         }

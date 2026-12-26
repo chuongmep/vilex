@@ -117,7 +117,7 @@ core/tests/spoken.rs types 84,540 cases of everyday conversation in about a minu
 
 - A single vowel typed with VNI, nearly always a capital (2,051 before, 198 now): U72 and O62 stayed as typed instead of Ừ and Ồ. They are words now, and at the start of a sentence so are U27, and A2, E6, O6, O7 and Y1 once the typist is known to use VNI. The rest are A2 and the like as the very first word in Mix, where nothing shows the style yet. A1, A4, U17, U23 and codes after a comma stay as typed.
 - đ in chat spelling (now fixed): dc9 and dcd give đc, ddag and dag9 give đag, qtqdd gives qtqđ. The lists are LATE_BAR_FORMS, LATE_BAR_VNI and SHORT_FORMS.
-- Marks nobody meant (93 before, 5 now): nghen gave nghẽn, Nora gave Nỏa, boong and xoong gave bông and xông. boong and xoong need a word such as tàu or nồi next to them, because bông and xông have the same keys.
+- Marks nobody meant (93 before, 5 now): nghen gave nghẽn, Nora gave Nỏa, boong and xoong gave bông and xông. boong, xoong, toong, loong and coong need a word such as tàu, nồi or ba next to them, because bông, xông, tông, lông and công have the same keys. A hyphen hides the neighbour, so Loong-toong still gives Lông-tông.
 - A period right before a closing single quote (now fixed): 'dduwowcj.' stayed as typed.
 - One letter too many, then Backspace (now fixed): khoasm gave khoá, tranhh gave tảnh, contactlessv gave contactles. Deleting a letter that is no mark key now brings back the exact keys before it.
 - Other words (41), such as ua3 alo and a single aj or af after an English word.

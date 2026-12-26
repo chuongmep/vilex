@@ -1477,6 +1477,43 @@ fn no_marks_that_were_not_typed() {
     ]);
 }
 
+/// Words with a real oo: a pot, a deck, a walking stick, a messenger. They share keys with common words with ô
+#[test]
+fn words_with_a_real_double_o() {
+    check(&[
+        (Method::Mix, "cho vaof xoong nuowcs ", "cho vào xoong nước "),
+        (Method::Mix, "trong xoong cos gif ", "trong xoong có gì "),
+        (Method::Mix, "leen boong hosng gios ", "lên boong hóng gió "),
+        (Method::Mix, "chieecs ba toong cux ", "chiếc ba toong cũ "),
+        (
+            Method::Mix,
+            "nguowif loong toong, tieengs kinhs coong ",
+            "người loong toong, tiếng kính coong ",
+        ),
+        // the words with ô stay
+        (Method::Mix, "vaof xoong hoiw nhes ", "vào xông hơi nhé "),
+        (
+            Method::Mix,
+            "khawn mawtj boong trawngs ",
+            "khăn mặt bông trắng ",
+        ),
+        (
+            Method::Mix,
+            "treen mawtj boong tauf ",
+            "trên mặt boong tàu ",
+        ),
+        (Method::Mix, "ddeo leen boong tai ", "đeo lên bông tai "),
+        (Method::Mix, "ba toong mauf khacs ", "ba tông màu khác "),
+        (Method::Mix, "kinhs coong nghieepj ", "kính công nghiệp "),
+        (
+            Method::Mix,
+            "mua 50 boong 10 nghinf ",
+            "mua 50 bông 10 nghìn ",
+        ),
+        (Method::Mix, "cais loong gaf ", "cái lông gà "),
+    ]);
+}
+
 #[test]
 fn chat_spelling_with_the_bar_typed_late() {
     check(&[
