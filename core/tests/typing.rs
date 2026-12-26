@@ -1164,6 +1164,21 @@ fn a_period_before_a_closing_quote() {
     ]);
 }
 
+/// The VNI method dropped the number of an aircraft or a football team
+#[test]
+fn numbers_after_one_capital_in_vni() {
+    use Method::Vni;
+    check(&[
+        (Vni, "ma1y bay A320 va2 A321 ", "máy bay A320 và A321 "),
+        (Vni, "VCK U20 cha6u ", "VCK U20 châu "),
+        (Vni, "d9o65i U23 ", "đội U23 "),
+        (Vni, "gia61y A4 va2 A50 ", "giấy A4 và A50 "),
+        // marks, and a tone changed in small letters
+        (Vni, "O73 d9a6y U72 ", "Ở đây Ừ "),
+        (Vni, "ma23 a12 ", "mả à "),
+    ]);
+}
+
 #[test]
 fn one_vowel_that_starts_a_sentence_in_vni() {
     let vni = Method::Vni;
