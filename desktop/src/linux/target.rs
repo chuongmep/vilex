@@ -35,6 +35,17 @@ const EDITORS: &[&str] = &[
     "windsurf",
 ];
 
+/// Browsers that change a word after an arrow key correctly: tried in Edge and Firefox. The others are built from the same
+/// code as Edge
+const BROWSERS: &[&str] = &[
+    "microsoft-edge",
+    "google-chrome",
+    "chromium",
+    "chromium-browser",
+    "brave-browser",
+    "firefox",
+];
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Way {
     /// keep the word in the temporary text area. Also for everything unknown
@@ -51,6 +62,8 @@ pub enum Way {
 /// What IBus tells about the box with the cursor
 pub struct Target {
     client: String,
+    /// window class of an XIM app, else empty
+    window: String,
     pub capabilities: u32,
     pub purpose: u32,
 }
@@ -59,14 +72,16 @@ impl Target {
     pub const fn new() -> Target {
         Target {
             client: String::new(),
+            window: String::new(),
             capabilities: 0,
             purpose: 0,
         }
     }
 
     /// IBus tells the capabilities and the purpose again only when they differ from the last box
-    pub fn enter(&mut self, client: String) {
+    pub fn enter(&mut self, client: String, window: String) {
         self.client = client;
+        self.window = window;
     }
 
     pub fn way(&self) -> Way {
@@ -90,13 +105,27 @@ impl Target {
         }
     }
 
+    pub fn is_xim(&self) -> bool {
+        self.client == "xim"
+    }
+
     /// With temporary text: whether the first consonants may go to the app early, for programs that wait for one key and
     /// for suggestions. Firefox, and Quill in every browser, reset the input method after each letter they get.
     /// Vilex then forgot the g of giaf and wrote gìa
     pub fn takes_letters_early(&self) -> bool {
         match self.client.split_once(':') {
             Some((_, app)) => EDITORS.contains(&app),
-            None => self.client == "xim",
+            None => self.is_xim(),
+        }
+    }
+
+    /// With temporary text: whether a word that an arrow key put in the app can still change. Vilex presses Backspace for
+    /// that, which an app that was never tried may ignore, and then the word would be there twice
+    pub fn changes_after_arrows(&self) -> bool {
+        match self.client.split_once(':') {
+            Some((_, app)) => EDITORS.contains(&app) || BROWSERS.contains(&app),
+            // Alacritty handles an arrow key before the text that came earlier
+            None => self.is_xim() && self.window == "XTerm",
         }
     }
 }
@@ -245,7 +274,7 @@ mod tests {
     fn way(client: &str, capabilities: u32, purpose: u32) -> Way {
         let mut target = Target::new();
         (target.capabilities, target.purpose) = (capabilities, purpose);
-        target.enter(client.into());
+        target.enter(client.into(), String::new());
         target.way()
     }
 
@@ -272,12 +301,33 @@ mod tests {
     fn letters_go_early_only_where_the_app_keeps_quiet() {
         let early = |client: &str| {
             let mut target = Target::new();
-            target.enter(client.into());
+            target.enter(client.into(), String::new());
             target.takes_letters_early()
         };
         assert!(early("xim") && early("gtk3-im:code"));
-        for client in ["gtk3-im:firefox", "gtk3-im:msedge", "gnome-shell", ""] {
+        for client in [
+            "gtk3-im:firefox",
+            "gtk3-im:microsoft-edge",
+            "gnome-shell",
+            "",
+        ] {
             assert!(!early(client), "{client}");
+        }
+    }
+
+    #[test]
+    fn changes_words_after_arrows_only_where_it_was_tried() {
+        let changes = |client: &str, window: &str| {
+            let mut target = Target::new();
+            target.enter(client.into(), window.into());
+            target.changes_after_arrows()
+        };
+        assert!(changes("xim", "XTerm") && !changes("xim", "Alacritty") && !changes("xim", ""));
+        for app in ["code", "microsoft-edge", "firefox"] {
+            assert!(changes(&format!("gtk3-im:{app}"), ""), "{app}");
+        }
+        for client in ["gtk3-im:soffice", "gnome-shell", ""] {
+            assert!(!changes(client, ""), "{client}");
         }
     }
 
