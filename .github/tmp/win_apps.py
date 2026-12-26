@@ -291,6 +291,28 @@ LA=os.environ['LOCALAPPDATA']
 def slack(): look('Slack',[LA+r'\slack\slack.exe',PF+r'\Slack\slack.exe',LA+r'\Microsoft\WindowsApps\slack.exe'])
 def zalo(): look('Zalo',[LA+r'\Programs\Zalo\Zalo.exe',PF+r'\Zalo\Zalo.exe'])
 def teams(): look('Teams',[LA+r'\Microsoft\WindowsApps\ms-teams.exe'])
+def excelraw():
+    # the same cells without Vilex: is it Excel that completes them
+    S.run('taskkill /f /im vilex.exe',shell=True,stdout=S.DEVNULL); h=office('Excel','EXCEL.EXE',[])
+    for w in ['phẩm chất','có thể','sửa chữa','phẩm ','có ','sửa ']: rawtext(w); time.sleep(.2); keys('\n'); time.sleep(.2)
+    time.sleep(.7); print('   back Excel without Vilex',repr(grab())); S.run('taskkill /f /im EXCEL.EXE',shell=True,stdout=S.DEVNULL)
+def np12():
+    # the new Notepad with its spelling correction on, then off, with Vilex and without
+    off=ps('off','Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes;$r=[Windows.Automation.AutomationElement]::RootElement;$w=$r.FindFirst("Children",(New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ClassNameProperty,"Notepad")));function f($n){$w.FindAll("Descendants",[Windows.Automation.Condition]::TrueCondition)|?{$_.Current.Name -match $n}};$g=f "^Settings$"|select -First 1;$g.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke();sleep 3;foreach($e in (f "correct|pell")){$p=$null;$ok=$e.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$p);"   back "+$e.Current.Name+" | "+$e.Current.ControlType.ProgrammaticName+" "+$ok;if($ok -and $p.Current.ToggleState -eq "On"){$p.Toggle();"   back now "+$p.Current.ToggleState}}')
+    def go(label,f,exp):
+        old=windows(); pop(['notepad',txt('nw%d.txt'%(int(time.time())%100000))]); h=front(old,40); time.sleep(6)
+        for i in range(5): f(); time.sleep(.8); rep('Notepad 11',f'{label} {i}',grab(),exp); wipe()
+        S.run('taskkill /f /im Notepad.exe',shell=True,stdout=S.DEVNULL); time.sleep(2)
+    def slow():
+        for w in WMAIN.split(' ')[:-1]: rawtext(w+' '); time.sleep(.1)
+    go('correction on, Vilex',lambda:keys(MAIN),WMAIN)
+    old=windows(); pop(['notepad',txt('nset.txt')]); h=front(old,40); time.sleep(4); print(S.run(off,stdout=S.PIPE,stderr=S.STDOUT).stdout.decode('utf8','replace')[:1500]); shot('Notepad settings'); S.run('taskkill /f /im Notepad.exe',shell=True,stdout=S.DEVNULL); time.sleep(2)
+    go('correction off, Vilex',lambda:keys(MAIN),WMAIN); go('correction off, Vilex fast',lambda:fast(MAIN),WMAIN)
+def np13():
+    S.run('taskkill /f /im vilex.exe',shell=True,stdout=S.DEVNULL); old=windows(); pop(['notepad',txt('nz.txt')]); h=front(old,40); time.sleep(6)
+    for i in range(5):
+        for w in WMAIN.split(): rawtext(w+' '); time.sleep(.15)
+        time.sleep(1); rep('Notepad 11',f'correction on, no Vilex {i}',grab(),WMAIN); wipe()
 def vimfast():
     watch()
     global VIMS
