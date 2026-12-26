@@ -11,7 +11,7 @@ mod taps;
 mod tests;
 mod vim;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 pub use browser::is_browser;
 #[cfg(any(windows, target_os = "macos"))]
 pub use browser::CLEAR;
@@ -21,7 +21,7 @@ pub use config::{config_dir, Config};
 #[cfg(any(windows, target_os = "macos"))]
 pub use icon::icon_at;
 pub use item::Item;
-pub use taps::{Mod, Tap};
+pub use taps::{is_jetbrains, Mod, Tap, DOUBLE_MS};
 pub use vim::toggle as toggle_vim;
 
 use config::Stamp;
@@ -42,6 +42,9 @@ pub enum Key {
     Backspace,
     /// Enter, Tab
     Close,
+    /// the arrow keys, alone
+    Left,
+    Right,
     /// a key or the mouse moved the cursor elsewhere
     Other,
 }
@@ -71,6 +74,10 @@ pub struct App {
     yielded: bool,
     /// when a word lost its first letters, if nothing was typed since
     lost: Option<(u128, &'static str)>,
+    /// the app in front opens something when Shift or Ctrl is tapped twice
+    double_taps: bool,
+    /// the switch key was tapped in such an app: the word changes unless a second tap follows
+    waiting: bool,
     /// the last app that was in front, not counting Vilex itself
     front: Option<FrontApp>,
     /// that app gets the keys now
@@ -114,6 +121,8 @@ impl App {
             dirty: false,
             yielded: false,
             lost: None,
+            double_taps: false,
+            waiting: false,
             front: None,
             in_front_app: false,
         };
@@ -198,7 +207,7 @@ impl App {
 
     /// The word is over and later letters do not go on with it. After Esc they are commands: Vim waits a moment before it
     /// leaves Insert mode, and until then Z looks like a letter of the last word
-    fn ends_word(&mut self) {
+    pub fn ends_word(&mut self) {
         self.typer.forget();
         self.lost = None;
     }
@@ -218,7 +227,7 @@ impl App {
     /// the f of vaf after a click, or an after deleting back to pha
     #[allow(dead_code)] // only macOS can look at the screen
     pub fn needs_word(&self, key: Key) -> bool {
-        self.lost.is_some()
+        (self.lost.is_some() || !self.typer.is_at_end())
             && self.mode() == Mode::Viet
             && matches!(key, Key::Char(c) if is_word(c))
     }
@@ -280,8 +289,10 @@ impl App {
         // what Vim wrote until now is about the app that was in front
         self.follow_vim();
         self.in_front_app = app.is_some();
-        if app.is_some() {
-            self.front = app;
+        if let Some(app) = app {
+            self.double_taps = is_jetbrains(&app.id);
+            self.waiting = false;
+            self.front = Some(app);
         }
         let changed = self.mode() != before;
         // macOS reports the app a moment late, so a word may already be underway: forget it only if needed
@@ -410,6 +421,11 @@ impl App {
         let ms = self.now();
         if down {
             self.taps.down(modifier, ms);
+            // the second tap belongs to the app, and so did the first
+            if std::mem::take(&mut self.waiting) {
+                self.diagnose("switch key ignored: tapped twice");
+                self.taps.interrupt();
+            }
             return None;
         }
         let switch = if self.config.ctrl_switch {
@@ -422,7 +438,25 @@ impl App {
             self.diagnose("switch key ignored: pressed while still typing");
             return None;
         }
+        if tap == Some(Tap::Switch) && self.double_taps {
+            self.waiting = true;
+            return Some(Tap::Wait);
+        }
         tap
+    }
+
+    /// The app in front has shortcuts such as Shift twice. enter_app finds this out where the system tells the app
+    #[cfg(target_os = "linux")]
+    pub fn expect_double_taps(&mut self, app: &str) {
+        self.double_taps = is_jetbrains(app);
+        self.waiting = false;
+    }
+
+    /// DOUBLE_MS after Tap::Wait: no second tap came, so the word changes now
+    pub fn switch_after_wait(&mut self) -> Option<Edit> {
+        std::mem::take(&mut self.waiting)
+            .then(|| self.switch())
+            .flatten()
     }
 
     /// Shift or Ctrl pressed or released while Alt, Cmd or Super is held: a shortcut, not a tap
@@ -439,6 +473,34 @@ impl App {
     /// A key was just pressed. None: the app gets the key itself.
     /// Some: block the key and change the text as told (Enter and Tab are sent again after the change)
     pub fn press(&mut self, key: Key) -> Option<Edit> {
+        // still waiting for a second tap: change the word first, in one go with this key
+        let switched = match key {
+            Key::Char(_) | Key::Backspace | Key::Close => self.switch_after_wait(),
+            _ => None,
+        };
+        self.waiting = false;
+        let edit = self.press_alone(key);
+        let Some(switched) = switched else {
+            return edit;
+        };
+        let edit = edit.unwrap_or_else(|| match key {
+            Key::Char(c) => Edit {
+                delete: 0,
+                insert: c.into(),
+            },
+            Key::Backspace => Edit {
+                delete: 1,
+                insert: String::new(),
+            },
+            _ => Edit {
+                delete: 0,
+                insert: String::new(),
+            },
+        });
+        Some(switched.then(edit))
+    }
+
+    fn press_alone(&mut self, key: Key) -> Option<Edit> {
         let now = self.now();
         self.taps.key(now);
         if self.mode() != Mode::Viet {
@@ -447,6 +509,11 @@ impl App {
         if self.is_vim_command(key) {
             self.ends_word();
             return None;
+        }
+        // typing on in the middle of the known text: letters after the cursor are out of reach for a fix
+        if !matches!(key, Key::Left | Key::Right) && !self.typer.is_at_end() {
+            self.forgetting("typed before the end of the text");
+            self.typer.forget();
         }
         match key {
             Key::Char(c) => {
@@ -474,6 +541,13 @@ impl App {
                 self.save_habit();
                 (!edit.is_empty()).then_some(edit)
             }
+            Key::Left | Key::Right => {
+                if !self.typer.step(key == Key::Right) {
+                    self.forgetting("arrow key");
+                    self.typer.forget();
+                }
+                None
+            }
             Key::Other => {
                 self.typer.forget();
                 None
@@ -484,7 +558,8 @@ impl App {
     /// Changes the last word to its next reading
     pub fn switch(&mut self) -> Option<Edit> {
         self.follow_vim();
-        if self.mode() != Mode::Viet || self.vim.takes(self.key_app()) {
+        let is_command = self.vim.takes(self.key_app());
+        if self.mode() != Mode::Viet || is_command || !self.typer.is_at_end() {
             return None;
         }
         let edit = self.typer.edit_switch(&mut self.engine);

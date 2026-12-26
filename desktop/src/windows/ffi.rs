@@ -43,6 +43,8 @@ pub const HKLM: usize = 0x8000_0002u32 as i32 as usize;
 
 pub const VK_BACK: u16 = 0x08;
 pub const VK_TAB: u16 = 0x09;
+pub const VK_LEFT: u16 = 0x25;
+pub const VK_RIGHT: u16 = 0x27;
 pub const VK_RETURN: u16 = 0x0D;
 pub const VK_SHIFT: u16 = 0x10;
 pub const VK_CONTROL: u16 = 0x11;

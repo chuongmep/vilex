@@ -1,8 +1,13 @@
-//! The input method inside IBus: takes keys, shows temporary text, hands text to the app.
+//! The input method inside IBus: takes keys, hands text to the app and fixes it there, or shows temporary text in apps
+//! where a fix is not safe.
 
-use super::{ffi::*, IBUS_NAME};
+use super::{
+    ffi::*,
+    target::{window_class, Target, Trail, Way},
+    IBUS_NAME,
+};
 use crate::{
-    app::{with, App, Item, Key, Mod, Mode, Tap},
+    app::{with, App, Item, Key, Mod, Mode, Tap, DOUBLE_MS},
     ui,
 };
 use std::{
@@ -10,7 +15,7 @@ use std::{
     ffi::{c_char, c_int, c_uint, c_void, CStr, CString},
     ptr::null_mut,
 };
-use vilex_core::typer::is_word;
+use vilex_core::typer::{is_word, Edit};
 
 /// Input boxes for passwords and PINs, from IBusInputPurpose
 const PASSWORD: c_uint = 8;
@@ -24,6 +29,7 @@ const SINGLE_LINE: c_uint = 1;
 const BUTTON: c_uint = 0;
 const TOGGLE: c_uint = 1;
 
+const SHIFT: c_uint = 1;
 /// The key was just released
 const RELEASE: c_uint = 1 << 30;
 /// The five mouse buttons being held
@@ -38,6 +44,10 @@ mod keys {
     use super::c_uint;
 
     pub const BACKSPACE: c_uint = 0xff08;
+    /// its place on the keyboard, as Linux counts
+    pub const BACKSPACE_CODE: c_uint = 14;
+    pub const LEFT: c_uint = 0xff51;
+    pub const RIGHT: c_uint = 0xff53;
     pub const TAB: c_uint = 0xff09;
     pub const ENTER: c_uint = 0xff0d;
     pub const KEYPAD_ENTER: c_uint = 0xff8d;
@@ -73,6 +83,14 @@ thread_local! {
     static SECRET: Cell<bool> = const { Cell::new(false) };
     /// the temporary text being shown
     static SHOWN: RefCell<String> = const { RefCell::new(String::new()) };
+    /// what IBus tells about the box with the cursor
+    static TARGET: RefCell<Target> = const { RefCell::new(Target::new()) };
+    /// the engine with the cursor
+    static ENGINE: Cell<Ptr> = const { Cell::new(null_mut()) };
+    /// the text before the cursor, if the app tells
+    static BEFORE: RefCell<Option<String>> = const { RefCell::new(None) };
+    /// what Vilex just typed, to recognize it when the app tells
+    static TRAIL: RefCell<Trail> = const { RefCell::new(Trail::new()) };
 }
 
 /// Connects to IBus and runs until IBus stops
@@ -104,7 +122,11 @@ unsafe extern "C" fn on_create(_: Ptr, name: *const c_char, _: Ptr) -> Ptr {
     let id = COUNT.get() + 1;
     COUNT.set(id);
     let path = CString::new(format!("/org/freedesktop/IBus/Engine/Vilex/{id}")).unwrap();
-    let engine = ibus_engine_new(name, path.as_ptr(), CONNECTION.get());
+    let engine = new_engine(name, path.as_ptr());
+    if tells_app() {
+        connect(engine, c"focus-in-id", on_focus_in_id as *const c_void);
+        connect(engine, c"focus-out-id", on_focus_out_id as *const c_void);
+    }
     for (signal, callback) in [
         (c"process-key-event", on_key as *const c_void),
         (c"focus-in", on_focus_in as *const c_void),
@@ -113,6 +135,8 @@ unsafe extern "C" fn on_create(_: Ptr, name: *const c_char, _: Ptr) -> Ptr {
         (c"disable", on_focus_out as *const c_void),
         (c"reset", on_leave as *const c_void),
         (c"set-content-type", on_content_type as *const c_void),
+        (c"set-capabilities", on_capabilities as *const c_void),
+        (c"set-surrounding-text", on_text as *const c_void),
         (c"property-activate", on_property as *const c_void),
     ] {
         connect(engine, signal, callback);
@@ -120,7 +144,85 @@ unsafe extern "C" fn on_create(_: Ptr, name: *const c_char, _: Ptr) -> Ptr {
     engine
 }
 
+/// IBus 1.5.27 and later tells which kind of app has the cursor. Without that every app gets temporary text
+unsafe fn tells_app() -> bool {
+    let class = g_type_class_ref(ibus_engine_get_type());
+    !g_object_class_find_property(class, c"has-focus-id".as_ptr()).is_null()
+}
+
+unsafe fn new_engine(name: *const c_char, path: *const c_char) -> Ptr {
+    let (kind, connection, yes) = (ibus_engine_get_type(), CONNECTION.get(), 1 as c_int);
+    let end: *const c_char = null_mut();
+    let [name_key, path_key, connection_key] = [
+        c"engine-name".as_ptr(),
+        c"object-path".as_ptr(),
+        c"connection".as_ptr(),
+    ];
+    if !tells_app() {
+        return g_object_new(
+            kind,
+            name_key,
+            name,
+            path_key,
+            path,
+            connection_key,
+            connection,
+            end,
+        );
+    }
+    let id_key = c"has-focus-id".as_ptr();
+    g_object_new(
+        kind,
+        name_key,
+        name,
+        path_key,
+        path,
+        connection_key,
+        connection,
+        id_key,
+        yes,
+        end,
+    )
+}
+
+/// client: gtk3-im:code, QIBusInputContext, xim and the like
+unsafe extern "C" fn on_focus_in_id(engine: Ptr, _: *const c_char, client: *const c_char, _: Ptr) {
+    let client = CStr::from_ptr(client).to_string_lossy().into_owned();
+    let window = window_class(&client);
+    with(|a| a.expect_double_taps(&window));
+    TARGET.with_borrow_mut(|t| t.enter(client));
+    on_focus_in(engine, null_mut());
+    // asks IBus to pass on the text around the cursor from now on
+    ibus_engine_get_surrounding_text(engine, &mut null_mut(), &mut 0, &mut 0);
+}
+
+unsafe extern "C" fn on_focus_out_id(engine: Ptr, _: *const c_char, data: Ptr) {
+    on_focus_out(engine, data);
+}
+
+unsafe extern "C" fn on_capabilities(_: Ptr, capabilities: c_uint, _: Ptr) {
+    TARGET.with_borrow_mut(|t| t.capabilities = capabilities);
+}
+
+/// The app tells the text around its cursor, after a click for example. Each letter from Vilex brings such a message too,
+/// sometimes a few letters late, so only text that Vilex did not just make means that the cursor went elsewhere
+unsafe extern "C" fn on_text(_: Ptr, text: Ptr, cursor: c_uint, _anchor: c_uint, _: Ptr) {
+    let text = CStr::from_ptr(ibus_text_get_text(text)).to_string_lossy();
+    let before: String = text.chars().take(cursor as usize).collect();
+    if TARGET.with_borrow(Target::way) != Way::Preedit {
+        with(|a| {
+            if !TRAIL.with_borrow(|trail| trail.leads_to(&a.typer.text, &before)) {
+                a.forgetting("the cursor moved");
+                a.typer.forget();
+            }
+        });
+    }
+    BEFORE.set(Some(before));
+}
+
 unsafe extern "C" fn on_focus_in(engine: Ptr, _: Ptr) {
+    ENGINE.set(engine);
+    BEFORE.take();
     SHOWN.take();
     with(|a| {
         a.typer.forget();
@@ -136,17 +238,23 @@ unsafe extern "C" fn on_focus_out(engine: Ptr, data: Ptr) {
 
 /// The app takes the remaining temporary text itself (COMMIT_ON_LEAVE), here we only need to forget it.
 /// IBus does not report the mouse, but this signal arrives when the user clicks in the box or elsewhere
-unsafe extern "C" fn on_leave(_: Ptr, _: Ptr) {
-    SHOWN.take();
-    with(|a| {
-        a.not_a_tap();
-        a.typer.forget();
-        a.save_words();
-    });
+unsafe extern "C" fn on_leave(engine: Ptr, _: Ptr) {
+    leave(engine);
 }
 
 unsafe extern "C" fn on_content_type(_: Ptr, purpose: c_uint, _: c_uint, _: Ptr) {
+    TARGET.with_borrow_mut(|t| t.purpose = purpose);
     SECRET.set(matches!(purpose, PASSWORD | PIN));
+}
+
+unsafe fn leave(_: Ptr) {
+    SHOWN.take();
+    with(|a| {
+        a.not_a_tap();
+        a.forgetting("the app reset the input method");
+        a.typer.forget();
+        a.save_words();
+    });
 }
 
 /// The user clicked an item in the IBus menu
@@ -215,8 +323,21 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
         }
         return false;
     }
+    let way = TARGET.with_borrow(Target::way);
+    if way != Way::Preedit {
+        // the app just changed from temporary text to this
+        if is_writing() {
+            flush(engine);
+        }
+        let taken = handle_key_directly(engine, key, way);
+        // Vim: the next key is a command and does not go on with the word on screen
+        if keyval == keys::ESCAPE {
+            with(App::ends_word);
+        }
+        return taken;
+    }
     match key {
-        Key::Other => {
+        Key::Other | Key::Left | Key::Right => {
             with(|a| a.press(Key::Other));
             flush(engine);
             false
@@ -228,9 +349,7 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
         Key::Backspace => {
             let writing = is_writing();
             with(|a| a.press(Key::Backspace));
-            if writing {
-                refresh(engine);
-            }
+            refresh(engine);
             writing
         }
         Key::Char(c) => {
@@ -238,7 +357,7 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
             with(|a| a.press(Key::Char(c)));
             // a space or punctuation with no temporary text: let the key go straight to the app
             if !writing && !is_word(c) {
-                with(|a| a.typer.split());
+                with(|a| a.typer.hand_over());
                 return false;
             }
             refresh(engine);
@@ -254,13 +373,74 @@ unsafe fn handle_modifier(engine: Ptr, modifier: Mod, down: bool, state: c_uint)
     }
     match with(|a| a.mod_key(modifier, down)) {
         Some(Tap::Switch) if !SECRET.get() => {
-            if with(App::switch).is_some() {
-                refresh(engine);
-            }
+            let edit = with(App::switch);
+            show_switched(engine, edit);
+        }
+        Some(Tap::Wait) if !SECRET.get() => {
+            g_timeout_add(DOUBLE_MS, on_wait_over, null_mut());
         }
         Some(Tap::Toggle) => toggle(engine, Item::On),
         _ => {}
     }
+}
+
+/// No second tap came after Tap::Wait
+unsafe extern "C" fn on_wait_over(_: Ptr) -> c_int {
+    let engine = ENGINE.get();
+    if !engine.is_null() {
+        let edit = with(App::switch_after_wait);
+        show_switched(engine, edit);
+    }
+    0
+}
+
+unsafe fn show_switched(engine: Ptr, edit: Option<Edit>) {
+    let Some(edit) = edit else { return };
+    match TARGET.with_borrow(Target::way) {
+        Way::Preedit => refresh(engine),
+        way => fix(engine, &edit, way),
+    }
+}
+
+/// The word is already in the app, and each key changes it there. true: the key was taken
+unsafe fn handle_key_directly(engine: Ptr, key: Key, way: Way) -> bool {
+    if key == Key::Other {
+        with(|a| {
+            a.forgetting("arrow, shortcut or other key");
+            a.press(key)
+        });
+        return false;
+    }
+    if with(|a| a.needs_word(key)) {
+        let before = BEFORE.take();
+        with(|a| a.take_up(before.as_deref()));
+    }
+    let in_word = with(|a| a.typer.cur.is_some());
+    let after = with(|a| a.typer.text.last().copied());
+    let edit = with(|a| {
+        TRAIL.with_borrow_mut(|trail| trail.leave(&a.typer.text));
+        a.press(key)
+    });
+    // Letters that Vilex leaves alone also go through it, because a key handed back can reach the app after the next fix
+    let edit = edit.or_else(|| match key {
+        Key::Char(c) if in_word || is_word(c) || c == ' ' && after.is_some() => Some(Edit {
+            delete: 0,
+            insert: c.into(),
+        }),
+        Key::Backspace if in_word || after == Some(' ') => Some(Edit {
+            delete: 1,
+            insert: String::new(),
+        }),
+        _ => None,
+    });
+    let Some(edit) = edit else {
+        // The key changes the text. TeXstudio does not tell the new text, and the old one would come back as a word
+        BEFORE.take();
+        return false;
+    };
+    fix(engine, &edit, way);
+    // the corrected text goes first, then Enter or Tab as usual
+    key != Key::Close
 }
 
 unsafe fn meaning(keyval: c_uint, state: c_uint) -> Key {
@@ -268,6 +448,9 @@ unsafe fn meaning(keyval: c_uint, state: c_uint) -> Key {
         return Key::Other;
     }
     match keyval {
+        // with Shift they select
+        keys::LEFT if state & SHIFT == 0 => Key::Left,
+        keys::RIGHT if state & SHIFT == 0 => Key::Right,
         keys::BACKSPACE => Key::Backspace,
         keys::ENTER | keys::KEYPAD_ENTER | keys::TAB => Key::Close,
         _ => char::from_u32(ibus_keyval_to_unicode(keyval))
@@ -301,9 +484,34 @@ fn is_writing() -> bool {
 
 /// Hands the certain part to the app, the rest stays in the temporary text area
 unsafe fn refresh(engine: Ptr) {
-    let (ready, rest) = with(|a| a.typer.split());
+    let (ready, rest) = with(|a| a.typer.hand_over());
     commit(engine, &ready);
     show(engine, rest);
+}
+
+/// Deletes, then types, in the text of the app
+unsafe fn fix(engine: Ptr, edit: &Edit, way: Way) {
+    // what the app told is old now
+    BEFORE.take();
+    let count = edit.delete;
+    match way {
+        _ if count == 0 => commit(engine, &edit.insert),
+        Way::Surrounding => {
+            ibus_engine_delete_surrounding_text(engine, -(count as c_int), count as c_uint);
+            commit(engine, &edit.insert);
+        }
+        Way::DeleteChar => {
+            let deletes = "\u{7f}".repeat(count);
+            commit(engine, &(deletes + &edit.insert));
+        }
+        Way::Backspace | Way::Preedit => {
+            for state in [0, RELEASE].repeat(count) {
+                let (key, code) = (keys::BACKSPACE, keys::BACKSPACE_CODE);
+                ibus_engine_forward_key_event(engine, key, code, state);
+            }
+            commit(engine, &edit.insert);
+        }
+    }
 }
 
 /// Hands all temporary text to the app, then forgets it

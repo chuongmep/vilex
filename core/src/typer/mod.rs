@@ -68,6 +68,8 @@ pub struct Typer {
     undo: Option<Vec<(Vec<char>, usize)>>,
     /// the part before this point was handed to the app and cannot be changed (IBus only)
     sent: usize,
+    /// this many letters after sent are in the app too, because no later key changes them
+    given: usize,
     /// Japanese spellings of the word about to finish, passed in by the caller
     pub ja: Vec<String>,
     /// inside a word that is too long: letters go straight through until the word ends

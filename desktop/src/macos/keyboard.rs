@@ -1,7 +1,9 @@
 //! Event tap: receives keys and mouse for the whole computer, fixes text with synthetic keys.
 
 use super::{ffi::*, focus, menu::refresh, spotlight};
-use crate::app::{needs_clear, with, App, FrontApp, Item, Key, Mod, Tap, CLEAR};
+use crate::app::{
+    is_browser, needs_clear, with, App, FrontApp, Item, Key, Mod, Tap, CLEAR, DOUBLE_MS,
+};
 use std::{cell::Cell, ptr::null_mut};
 use vilex_core::typer::Edit;
 
@@ -36,7 +38,12 @@ mod keys {
     pub const CONTROL_RIGHT: i64 = 62;
     pub const KEYPAD_ENTER: i64 = 76;
     pub const FORWARD_DELETE: i64 = 117;
+    pub const LEFT: i64 = 123;
+    pub const RIGHT: i64 = 124;
 }
+
+/// kCGAnnotatedSessionEventTap: events posted there come after the tap of Vilex, so they do not come back here
+const AFTER_TAP: u32 = 2;
 
 /// Each event can only carry this many UTF-16 units
 const MAX_UNITS: usize = 20;
@@ -234,6 +241,7 @@ unsafe fn handle_modifier(proxy: Ptr, event: Ptr) {
                 send(proxy, &edit);
             }
         }
+        Some(Tap::Wait) => add_timer(DOUBLE_MS as f64 / 1000.0, 0.0, switch_after_wait),
         Some(Tap::Toggle) => {
             with(|a| a.toggle(Item::On));
             refresh();
@@ -242,14 +250,25 @@ unsafe fn handle_modifier(proxy: Ptr, event: Ptr) {
     }
 }
 
+unsafe extern "C" fn switch_after_wait(_: Ptr, _: Ptr) {
+    if let Some(edit) = with(App::switch_after_wait) {
+        send(null_mut(), &edit);
+    }
+}
+
 /// true: block this key
 unsafe fn handle_key(proxy: Ptr, event: Ptr) -> bool {
-    let shortcut = CGEventGetFlags(event) & (CTRL | ALT_CMD) != 0;
+    let flags = CGEventGetFlags(event);
+    let shortcut = flags & (CTRL | ALT_CMD) != 0;
     let code = CGEventGetIntegerValueField(event, KEYCODE_FIELD);
+    // with Shift they select
+    let moves = || flags & SHIFT == 0 && moves_one_letter();
     let key = match code {
         _ if shortcut => Key::Other,
         keys::DELETE => Key::Backspace,
         keys::RETURN | keys::TAB | keys::KEYPAD_ENTER => Key::Close,
+        keys::LEFT if moves() => Key::Left,
+        keys::RIGHT if moves() => Key::Right,
         _ => typed_char(event).map_or(Key::Other, Key::Char),
     };
     let close = matches!(key, Key::Close);
@@ -276,6 +295,13 @@ unsafe fn handle_key(proxy: Ptr, event: Ptr) -> bool {
     }
     // the corrected text goes first, then Enter or Tab as usual
     edit.is_some() && !close
+}
+
+/// Whether an arrow key moves the cursor by one letter. Spotlight and the address bar select their suggestion, and then
+/// it moves by another amount
+unsafe fn moves_one_letter() -> bool {
+    let in_browser = front_app().is_some_and(|app| is_browser(&app.id));
+    !spotlight::has_keys() && (!in_browser || focus::in_page() == Some(true))
 }
 
 unsafe fn typed_char(event: Ptr) -> Option<char> {
@@ -305,7 +331,8 @@ pub unsafe fn front_app() -> Option<FrontApp> {
     (!app.id.is_empty() && app.id != own).then_some(app)
 }
 
-/// Deletes, then types again. Keys sent through the proxy reach the app before the current key and do not come back here
+/// Deletes, then types again. Keys sent through the proxy reach the app before the current key and do not come back here.
+/// proxy: null when no key is being handled
 unsafe fn send(proxy: Ptr, edit: &Edit) {
     let mut delete = edit.delete;
     if delete > 0 && spotlight::may_suggest() {
@@ -336,7 +363,11 @@ unsafe fn post(proxy: Ptr, code: u16, text: &[u16]) {
         if !text.is_empty() {
             CGEventKeyboardSetUnicodeString(event, text.len(), text.as_ptr());
         }
-        CGEventTapPostEvent(proxy, event);
+        if proxy.is_null() {
+            CGEventPost(AFTER_TAP, event);
+        } else {
+            CGEventTapPostEvent(proxy, event);
+        }
         CFRelease(event);
     }
 }
