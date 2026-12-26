@@ -10,8 +10,12 @@ mod taps;
 #[cfg(test)]
 mod tests;
 
+#[cfg(windows)]
+pub use browser::is_browser;
+#[cfg(target_os = "macos")]
+pub use browser::needs_clear;
 #[cfg(any(windows, target_os = "macos"))]
-pub use browser::{is_browser, CLEAR};
+pub use browser::CLEAR;
 pub use config::{config_dir, Config};
 #[cfg(any(windows, target_os = "macos"))]
 pub use icon::icon_at;

@@ -57,6 +57,14 @@ pub fn is_browser(name: &str) -> bool {
     }
 }
 
+/// Whether to type CLEAR and one more backspace before a fix. Not inside a web page: a page may drop CLEAR,
+/// and then the extra backspace takes the letter before the fix, so sửa becomes ửa.
+/// in_page: None if the browser does not tell
+#[cfg(any(target_os = "macos", test))]
+pub fn needs_clear(app: &str, in_page: impl FnOnce() -> Option<bool>) -> bool {
+    is_browser(app) && in_page() != Some(true)
+}
+
 #[cfg(all(test, not(target_os = "macos")))]
 mod tests {
     use super::*;
@@ -78,5 +86,8 @@ mod tests {
         ] {
             assert!(!is_browser(n), "{n}");
         }
+        // the Claude app is no browser: fixes there never type CLEAR
+        let claude = "com.anthropic.claudefordesktop";
+        assert!(!MACOS_PREFIXES.iter().any(|p| claude.starts_with(p)));
     }
 }

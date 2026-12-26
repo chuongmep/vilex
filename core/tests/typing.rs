@@ -1228,6 +1228,25 @@ fn phan_after_a_link_in_the_reported_sentence() {
     }
 }
 
+/// Reported on macOS: sửa came out as ửa in this sentence. The core has it right in every key order people use
+#[test]
+fn sua_loi_in_the_reported_sentence() {
+    let mut e = plain();
+    for sua in ["suwar", "suwra", "swar", "suawr"] {
+        for loi in ["looxi", "looix", "loxoi"] {
+            let keys = format!("markup laf {sua} {loi} hay laf report aj ");
+            for method in [Method::Mix, Method::Telex] {
+                e.method = method;
+                assert_eq!(
+                    simulate(&mut e, Kind::Vilex, &keys),
+                    "markup là sửa lỗi hay là report ạ ",
+                    "{method:?} {keys}"
+                );
+            }
+        }
+    }
+}
+
 /// Each row: method, keys (< is Backspace), text
 fn check(rows: &[(Method, &str, &str)]) {
     let mut e = plain();

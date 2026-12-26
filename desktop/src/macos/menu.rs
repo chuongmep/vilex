@@ -1,6 +1,6 @@
 //! The menu bar icon and its menu items.
 
-use super::{ffi::*, keyboard, login, set_login, warnings};
+use super::{ffi::*, focus, keyboard, login, set_login, warnings};
 use crate::{
     app::{icon_at, with, App, Item, Mode},
     ui,
@@ -118,6 +118,7 @@ pub unsafe fn watch_front_app() {
 
 unsafe extern "C" fn on_front_app(_: Ptr, _: Ptr, _: Ptr) {
     let app = keyboard::front_app();
+    focus::moved();
     with(|a| a.enter_app(app));
     // the menu shows the name of the app
     refresh();
