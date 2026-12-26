@@ -9,13 +9,15 @@ let s:file = '@FILE@'
 let s:id = has('win32unix') ? 0 : getpid()
 let s:told = ''
 let s:word = 'commands'
+" Vim starts slowly, and its window may still be behind another one
+let s:opened = ''
 
 " commands: the keys are commands. insert: they are text until Esc. text: they are text
 function! s:Write(word) abort
   if a:word !=# s:told
     let s:told = a:word
     try
-      call writefile([a:word . ' ' . s:id], s:file, 'S')
+      call writefile([a:word . ' ' . s:id . s:opened], s:file, 'S')
     catch
     endtry
   endif
@@ -30,6 +32,12 @@ endfunction
 function! s:Again() abort
   let s:told = ''
   call s:Write(s:word)
+endfunction
+
+function! s:Open() abort
+  let s:opened = ' opened'
+  call s:Again()
+  let s:opened = ''
 endfunction
 
 " Insert, Replace, Select and Terminal take text. So do / and ?, but not :
@@ -47,7 +55,7 @@ endfunction
 
 augroup vilex
   autocmd!
-  autocmd VimEnter * call s:Again()
+  autocmd VimEnter * call s:Open()
   autocmd VimLeave * call s:Write('text')
   if exists('##ModeChanged')
     autocmd ModeChanged * call s:Mode(v:event.new_mode)
