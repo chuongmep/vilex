@@ -9,6 +9,6 @@ jobs:
       - uses: actions/checkout@v7
       - shell: bash
         run: |
-          cd desktop; cargo test --no-run 2>&1 | tail -1; t=$(ls target/debug/deps/vilex-*.exe | head -1)
+          cd desktop; cargo test --no-run 2>&1 | tail -1; t=$(find target/debug -name 'vilex-*.exe' | head -1)
           $t --list | grep test
-          for x in $($t --list | grep ': test' | sed 's/: test//'); do n=0; s=$SECONDS; for i in $(seq 60); do [ $((SECONDS-s)) -gt 12 ] && break; $t --exact $x >/tmp/o 2>&1 || { n=$((n+1)); cp /tmp/o /tmp/bad; }; done; echo "RUNS $x failed $n of $i"; [ $n -gt 0 ] && grep -A4 panicked /tmp/bad; done; exit 0
+          set +e; for x in $($t --list | grep ': test' | sed 's/: test//'); do n=0; s=$SECONDS; for i in $(seq 60); do [ $((SECONDS-s)) -gt 12 ] && break; $t --exact $x >/tmp/o 2>&1 || { n=$((n+1)); cp /tmp/o /tmp/bad; }; done; echo "RUNS $x failed $n of $i"; [ $n -gt 0 ] && grep -A4 panicked /tmp/bad; done
