@@ -155,6 +155,9 @@ pub(super) const ALONE: f32 = 10.0;
 pub(super) const RETYPED_TONE: f32 = 6.0;
 /// Penalty for each mark added by the machine when Guess missing marks is off
 pub(super) const GUESS_OFF: f32 = 12.0;
+/// Cost of a word without marks kept as typed when Guess missing marks is off: chuong. Below English that is not in the
+/// dictionary, but high enough that the switch key still offers readings with two or three guessed marks, such as được
+pub(super) const UNMARKED_WORD: f32 = 18.0;
 /// When the two ways of typing marks (letters, digits) differ by more than this, we know which one
 /// this person uses. One typed mark is enough, see other_channel
 pub(super) const SURE_CHANNEL: f32 = 2.0;

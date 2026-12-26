@@ -126,6 +126,8 @@ Another 230 words are Telex keys that are also an English word, such as max (mã
 
 desktop/src/app/tests.rs replays 14 more reports about Enter, mouse clicks, Backspace, Shift and English mode. All of them pass. Bugs inside other apps and operating systems cannot be tested here.
 
+With guessing off, a word typed without any mark stays as typed: chuong is chuong, not chương. It used to get marks whenever the keys on their own were no word, or when the word before suggested one: 378 syllables, such as nguoi, truoc and giup. The marked readings are still in the switch key list, and once one is chosen there it is used from then on. See Slot::offered in decode.rs and three tests in core/tests/typing.rs, one of which tries every syllable of the model.
+
 Deleting a wrong letter after a very common English word gives that word back: Thisk and Backspace gives This, not Thí. Each Backspace still removes one letter on screen, and the word is decided when it ends. After a common Vietnamese word the text shown is kept, so nowi and Backspace is still nơ.
 
 Acronyms such as GIF, URI and UPS stay as typed next to a word in small letters, see ACRONYMS_BESIDE_SMALL in lexicon.rs. On their own or in a line of capitals they are still GÌ, ỦI and ÚP.

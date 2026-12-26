@@ -69,6 +69,11 @@ impl Evidence {
         self.missing() == 0
     }
 
+    /// Every mark would be a guess: chuong read as chương
+    pub fn only_missing(&self) -> bool {
+        self.typed() == 0 && !self.is_full()
+    }
+
     /// Number of mark keys, whether letters or digits
     pub fn mark_keys(&self) -> u8 {
         self.letters + self.digits
@@ -334,6 +339,12 @@ impl Engine {
     pub fn reset(&mut self) {
         self.habits = [0.0; STYLES];
         self.fixed.clear();
+    }
+
+    /// The entry of a word the user changed, if this is the text they chose for these keys
+    fn user_choice(&self, raw: &str, text: &str) -> Option<&(String, String, f32)> {
+        let entry = self.fixed.iter().find(|f| f.0.eq_ignore_ascii_case(raw))?;
+        (entry.1 == text.to_lowercase()).then_some(entry)
     }
 
     /// The user just changed a word: remember it at once, forget it if changed back
