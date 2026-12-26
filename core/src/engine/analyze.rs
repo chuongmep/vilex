@@ -278,7 +278,9 @@ impl Engine {
 
     /// Doubling a mark key cancels the mark: hass gives has
     fn add_cancelled_marks(&self, keys: &Keys, found: &mut Vec<Candidate>) {
-        if keys.has_digit || self.method == Method::Vni {
+        // off is a word people write, not of with a cancelled f
+        let common = self.is_english(&keys.low, COMMON_ENGLISH);
+        if keys.has_digit || common || self.method == Method::Vni {
             return;
         }
         let k = &keys.chars;
