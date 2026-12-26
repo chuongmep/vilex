@@ -39,8 +39,13 @@ mod keys {
 /// Each event can only carry this many UTF-16 units
 const MAX_UNITS: usize = 20;
 
+/// After a permission change anywhere, let every key through for this many seconds before asking macOS again
+const SETTLE: f64 = 1.0;
+
 thread_local! {
     static TAP: Cell<Ptr> = const { Cell::new(null_mut()) };
+    /// do not turn the tap back on before this time
+    static HOLD_UNTIL: Cell<f64> = const { Cell::new(0.0) };
 }
 
 /// Whether the Accessibility permission was granted
@@ -48,17 +53,14 @@ pub fn is_trusted() -> bool {
     unsafe { AXIsProcessTrustedWithOptions(null_mut()) != 0 }
 }
 
-/// Receiving keys, or able to as soon as needed. false: still waiting for the Accessibility permission
+/// Receiving keys. false: still waiting for the Accessibility permission
 pub fn is_ready() -> bool {
-    !TAP.get().is_null() || is_trusted()
+    !TAP.get().is_null()
 }
 
 /// Starts receiving keys. false: no permission yet
 pub unsafe fn listen() -> bool {
-    // kCGSessionEventTap, kCGHeadInsertEventTap, kCGEventTapOptionDefault
-    const SESSION: u32 = 1;
     const HEAD_INSERT: u32 = 0;
-    const DEFAULT: u32 = 0;
     if !is_trusted() {
         return false;
     }
@@ -71,7 +73,7 @@ pub unsafe fn listen() -> bool {
     ]
     .iter()
     .fold(0, |mask, kind| mask | 1u64 << kind);
-    let tap = CGEventTapCreate(SESSION, HEAD_INSERT, DEFAULT, mask, on_event, null_mut());
+    let tap = create_tap(HEAD_INSERT, mask);
     if tap.is_null() {
         return false;
     }
@@ -81,6 +83,74 @@ pub unsafe fn listen() -> bool {
     CGEventTapEnable(tap, true);
     TAP.set(tap);
     true
+}
+
+/// An event tap that may change and block events. null: no Accessibility permission
+unsafe fn create_tap(place: u32, mask: u64) -> Ptr {
+    // kCGSessionEventTap, kCGEventTapOptionDefault
+    const SESSION: u32 = 1;
+    const DEFAULT: u32 = 0;
+    CGEventTapCreate(SESSION, place, DEFAULT, mask, on_event, null_mut())
+}
+
+/// Whether macOS still lets Vilex change keys. AXIsProcessTrusted keeps saying yes after Vilex is removed from the
+/// Accessibility list, so also try to create a second tap
+unsafe fn may_filter() -> bool {
+    const TAIL_APPEND: u32 = 1;
+    if !is_trusted() {
+        return false;
+    }
+    let probe = create_tap(TAIL_APPEND, 1 << KEY_DOWN);
+    if probe.is_null() {
+        return false;
+    }
+    CFMachPortInvalidate(probe);
+    CFRelease(probe);
+    true
+}
+
+/// Called regularly: starts receiving keys once the permission is granted, and stops when it is taken away.
+/// A tap left behind without the permission makes macOS hold back every key and click of the whole computer:
+/// https://developer.apple.com/forums/thread/844416
+pub unsafe fn check() {
+    let tap = TAP.get();
+    if CFAbsoluteTimeGetCurrent() < HOLD_UNTIL.get() {
+        return;
+    }
+    if tap.is_null() {
+        if listen() {
+            refresh();
+        }
+    } else if !may_filter() {
+        CGEventTapEnable(tap, false);
+        CFMachPortInvalidate(tap);
+        CFRelease(tap);
+        TAP.set(null_mut());
+        with(|a| {
+            a.diagnose("event tap removed: no Accessibility permission");
+            a.typer.forget();
+        });
+        refresh();
+    } else if !CGEventTapIsEnabled(tap) {
+        CGEventTapEnable(tap, true);
+    }
+}
+
+/// The Accessibility list just changed, maybe for another app. Let keys through at once, check decides later
+pub unsafe fn hold() {
+    HOLD_UNTIL.set(CFAbsoluteTimeGetCurrent() + SETTLE);
+    let tap = TAP.get();
+    if !tap.is_null() {
+        CGEventTapEnable(tap, false);
+        with(|a| {
+            a.forgetting("Accessibility list changed");
+            a.typer.forget();
+        });
+    }
+}
+
+unsafe extern "C" fn check_once(_: Ptr, _: Ptr) {
+    check();
 }
 
 unsafe extern "C" fn on_event(proxy: Ptr, kind: u32, event: Ptr, _: Ptr) -> Ptr {
@@ -106,7 +176,8 @@ unsafe extern "C" fn on_event(proxy: Ptr, kind: u32, event: Ptr, _: Ptr) -> Ptr 
                 a.forgetting("event tap paused");
                 a.typer.forget();
             });
-            CGEventTapEnable(TAP.get(), true);
+            // never turn it back on from here: the pause may mean that the permission is gone
+            add_timer(0.0, 0.0, check_once);
         }
         // mouse
         _ => {

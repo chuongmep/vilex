@@ -78,7 +78,7 @@ To get a new version, click Update in the Vilex window or run the command again.
 | System | Do once after installing | Uninstall |
 | --- | --- | --- |
 | Windows | Nothing | Turn off Open at login, quit Vilex, delete vilex.exe (if you installed with the command or the Update button, it is in %LOCALAPPDATA%\Programs\Vilex, with a Vilex shortcut in Start), then delete %APPDATA%\vilex and %LOCALAPPDATA%\Vilex |
-| macOS 11 or later, Apple M1 chip or later | Turn on Vilex under Accessibility. If the build is not notarized by Apple, macOS blocks the first launch: go to System Settings, Privacy & Security, and click Open Anyway | Quit Vilex, delete Vilex.app and ~/Library/Application Support/vilex |
+| macOS 11 or later, Apple M1 chip or later | Turn on Vilex under Accessibility. If the build is not notarized by Apple, macOS blocks the first launch: go to System Settings, Privacy & Security, and click Open Anyway | Quit Vilex from the menu bar icon first, then turn it off under Accessibility and delete Vilex.app and ~/Library/Application Support/vilex |
 | Linux with IBus | GNOME: Vilex adds itself to the keyboard list on first launch, press Super+Space to select it. Others: add Vietnamese (Vilex) in your keyboard settings | Remove the vilex package in your software manager, or run setup.sh --go if you installed with the command |
 
 ## Use

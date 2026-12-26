@@ -128,6 +128,9 @@ fn install() -> bool {
     if cfg!(windows) {
         shell.args(["-NoProfile", "-Command", "-"]);
     }
+    // the installer stops Vilex and must outlive it, so it gets its own process group
+    #[cfg(target_os = "macos")]
+    std::os::unix::process::CommandExt::process_group(&mut shell, 0);
     if let Ok(exe) = std::env::current_exe() {
         shell.env("VILEX_DANG_CHAY", exe);
     }
