@@ -32,6 +32,8 @@ const MAX_UNDO: usize = 200;
 const MAX_WORD: usize = 64;
 /// English words more common than this are not turned into Japanese
 const COMMON_ENGLISH: f32 = 13.0;
+/// English words more common than this may be the name of a class or a function after a period: JS.Max
+const SURE_ENGLISH: f32 = 12.0;
 /// Vietnamese syllables more common than this are words people type on purpose
 const COMMON_SYLLABLE: f32 = 9.0;
 /// File extensions and codes that share keys with a Vietnamese word but are rare or missing in the English dictionary: 1.exe, 2.tif
@@ -364,9 +366,21 @@ impl Typer {
         let english = engine.model.en.get(low);
         let likely = word.after_dot == AfterDot::Likely;
         let standard = parse(text).is_some_and(|(base, tone)| engine.rules.level(&base, tone) == 2);
+        // tieenf.Mor hofn: a new sentence with the space forgotten. Code writes a small letter there, and after a number
+        // the capital may be a list of English words: 1.Max
+        let after_number = word.before_dot.is_none()
+            && word.start > 1
+            && self.text[word.start - 2].is_ascii_digit();
+        let mut letters = keys.chars();
+        let sentence = likely
+            && !after_number
+            && letters.next().is_some_and(char::is_uppercase)
+            && letters.all(char::is_lowercase);
+        let rare_english = english.is_none_or(|cost| *cost >= SURE_ENGLISH);
         match (token.marks.typed(), likely) {
+            (0, true) => sentence && standard,
             (0, _) | (1, false) => false,
-            (1, true) => standard && english.is_none(),
+            (1, true) => standard && (english.is_none() || (sentence && rare_english)),
             (_, false) => standard && token.marks.is_full() && english.is_none(),
             // hoof is English too, but TP.Hoof must be Hồ
             (_, true) => english.is_none_or(|cost| *cost >= COMMON_ENGLISH),
