@@ -217,12 +217,34 @@ def watch():
     def go():
         last=None
         while 1:
-            try: a=open(f).read().strip()
+            try: a=open(f).read().strip()+' %.2f'%(os.path.getmtime(f)%1000)
             except Exception as e: a=repr(e)[:60]
             b=who(u.GetForegroundWindow())[:40]
             if (a,b)!=last: print('   W',k.GetTickCount(),a,'|',b,flush=True); last=(a,b)
             time.sleep(.01)
     threading.Thread(target=go,daemon=True).start()
+def up(h):
+    for i in range(6):
+        if u.GetForegroundWindow()==h: return
+        one(0x12,0); u.SetForegroundWindow(h); one(0x12,1); time.sleep(.1)
+def behind():
+    # Vim starts slowly in a new window while the desktop is in front
+    watch(); f=os.path.join(TMP,'vb.txt'); vt=os.path.join(os.environ['APPDATA'],'vilex','vim.txt'); desk=u.FindWindowW('Progman',None)
+    for n in range(16):
+        S.run('taskkill /f /im SystemPropertiesPerformance.exe',shell=True,stdout=S.DEVNULL,stderr=S.DEVNULL)
+        focus=n%2; open(f,'w',newline='\n').write('mot nam\nhai ba\nbon\n')
+        if os.path.exists(vt): os.remove(vt)
+        old=windows(); si=S.STARTUPINFO(); si.dwFlags=1; si.wShowWindow=5 if focus else 4
+        S.Popen([PF+r'\Git\usr\bin\mintty.exe','-o','Locale=C','-o','Charset=UTF-8',PF+r'\Git\usr\bin\vim.exe','--cmd','sleep 2','-N','-n','-u',RC,'-i','NONE',f.replace('\\','/')],startupinfo=si,stdin=S.DEVNULL,stdout=S.DEVNULL,stderr=S.DEVNULL)
+        t=time.time(); h=None
+        while time.time()-t<15 and not (h and os.path.exists(vt)):
+            new=[x for x in windows() if x not in old]; h=new[0] if new else h
+            if h: up(desk)
+            time.sleep(.05)
+        print('   BEHIND',os.path.exists(vt),u.GetForegroundWindow()==desk); time.sleep(.5)
+        u.ShowWindow(h,5); up(h); time.sleep(1.2); print('   T0',u.GetForegroundWindow()==h,flush=True)
+        keys('ddohocj ',120); time.sleep(.4); keys('!'); time.sleep(.5); keys('ZZ',120); time.sleep(1); rep('Vim behind','new window %d focus %d'%(n,focus),open(f,encoding='utf8').read(),'hai ba\nhọc \nbon\n'); 
+        if h in windows(): close(h)
 def vimfast():
     watch()
     global VIMS

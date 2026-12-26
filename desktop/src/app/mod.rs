@@ -290,6 +290,7 @@ impl App {
         self.follow_vim();
         self.in_front_app = app.is_some();
         if let Some(app) = app {
+            self.vim.enter(&app.id);
             self.double_taps = is_jetbrains(&app.id);
             self.waiting = false;
             self.front = Some(app);

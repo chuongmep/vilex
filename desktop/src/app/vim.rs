@@ -41,6 +41,8 @@ pub(super) struct Vim {
     pid: u32,
     /// the app in front when Vim said so
     app: Option<String>,
+    /// Vim just started and has had no command yet. Its window may still have been behind another one
+    opened: bool,
     /// what was written before this belongs to a window that was left
     since: Option<SystemTime>,
     /// when Esc was pressed in Insert mode. The keys after it are commands, even if Vim has not said so yet
@@ -74,7 +76,12 @@ impl Vim {
         } else if stamp != self.seen {
             let text = path.and_then(|path| fs::read_to_string(path).ok());
             // Vim may be in the middle of writing it: look again at the next key
-            if let Some((word, pid)) = text.as_deref().and_then(|t| t.trim().split_once(' ')) {
+            if let Some((word, rest)) = text.as_deref().and_then(|t| t.trim().split_once(' ')) {
+                let (pid, opened) = match rest.split_once(' ') {
+                    Some((pid, word)) => (pid, word == "opened"),
+                    None => (rest, false),
+                };
+                self.opened = opened;
                 self.seen = stamp;
                 self.mode = match word {
                     "commands" => Mode::Commands,
@@ -100,6 +107,13 @@ impl Vim {
         let escaped = self.escaped.is_some_and(|at| at.elapsed() < ESCAPE);
         let commands = self.mode == Mode::Commands || self.mode == Mode::Insert && escaped;
         commands && self.app.as_deref() == front && !self.seen.is_some_and(old)
+    }
+
+    /// This app comes to the front. A Vim that just started is there, not in the app before it
+    pub fn enter(&mut self, app: &str) {
+        if self.opened && may_hold_vim(app) {
+            self.app = Some(app.into());
+        }
     }
 
     /// Esc is on its way to Vim
@@ -131,6 +145,7 @@ impl Vim {
 
     /// This key goes to Vim as a command
     pub fn read(&mut self, key: Key) {
+        self.opened = false;
         let starts = self.command.starts_text(key);
         self.starting = starts.then(Instant::now);
     }
@@ -196,6 +211,31 @@ impl Command {
             }
         }
     }
+}
+
+/// Terminals, and Vim with a window of its own. app: executable name on Windows, app identifier on macOS
+fn may_hold_vim(app: &str) -> bool {
+    const NAMES: &[&str] = &[
+        "vim",
+        "neovide",
+        "term",
+        "mintty",
+        "cmd.exe",
+        "powershell",
+        "pwsh",
+        "conhost",
+        "conemu",
+        "alacritty",
+        "kitty",
+        "ghostty",
+        "warp",
+        "tabby",
+        "hyper",
+        "bash",
+        "wsl",
+    ];
+    let app = app.to_lowercase();
+    NAMES.iter().any(|name| app.contains(name))
 }
 
 /// Places where Vim and Neovim look for plugins
@@ -321,6 +361,31 @@ mod tests {
         write(&vim, "commands 2147483646\n");
         vim.follow(None);
         assert!(!vim.takes(None));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    /// Vim starts slowly, and says its mode while its window is still behind another one
+    #[test]
+    fn finds_the_window_of_a_new_vim() {
+        let dir = std::env::temp_dir().join(format!("vilex-vim-new-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let mut vim = Vim::at(Some(dir.clone()));
+        let d = Key::Char('d');
+        write(&vim, "commands 0 opened\n");
+        vim.follow(Some("explorer.exe"));
+        vim.enter("notepad.exe");
+        assert!(!vim.takes(Some("notepad.exe")) && !vim.takes(Some("mintty.exe")));
+        vim.enter("mintty.exe");
+        assert!(vim.takes(Some("mintty.exe")));
+        // it got a command there, so it is not in the next window
+        vim.read(d);
+        vim.enter("WindowsTerminal.exe");
+        assert!(vim.takes(Some("mintty.exe")) && !vim.takes(Some("WindowsTerminal.exe")));
+        // a change of mode is always about the app in front
+        write(&vim, "commands 0\n");
+        vim.follow(Some("Code.exe"));
+        vim.enter("WindowsTerminal.exe");
+        assert!(vim.takes(Some("Code.exe")) && !vim.takes(Some("WindowsTerminal.exe")));
         let _ = fs::remove_dir_all(dir);
     }
 

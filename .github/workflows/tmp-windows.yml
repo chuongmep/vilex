@@ -14,14 +14,14 @@ jobs:
           mkdir o; export RUSTFLAGS="-C target-feature=+crt-static"; cd desktop
           cargo test --release 2>&1 | tail -45
           cargo build --release && cp target/release/vilex.exe ../o/new.exe
-          git fetch -q origin main; git checkout 0e915cc5350b9ba756bcf1397608d73828310474 -- . && touch src/main.rs src/app/*.rs src/windows/*.rs && cargo build --release && cp target/release/vilex.exe ../o/main.exe
+          git fetch -q origin main; git checkout 07ab2e5 -- . && touch src/main.rs src/app/*.rs src/windows/*.rs && cargo build --release && cp target/release/vilex.exe ../o/main.exe
           curl -sfL -o ../o/beta10.exe https://github.com/chuongmep/vilex/releases/download/v0.1.0-beta.10/vilex-windows-x64.exe
           cp ../o/new.exe ../o/none.exe; ls -la ../o; md5sum ../o/*
       - uses: actions/upload-artifact@v7
         with: { name: exe, path: o }
   loss:
     needs: build
-    strategy: { fail-fast: false, matrix: { include: [{ apps: winforms, exe: new, os: windows-2025 }, { apps: chrome, exe: new, os: windows-11-arm }] } }
+    strategy: { fail-fast: false, matrix: { apps: [behind], exe: [new, main], os: [windows-11-arm, windows-2025] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env: { APPS: "${{ matrix.apps }}", CHOCO: "", EXE: "${{ matrix.exe }}" }
@@ -32,7 +32,7 @@ jobs:
       - run: Copy-Item built/$env:EXE.exe built/vilex.exe; powershell -NoProfile -ExecutionPolicy Bypass -File .github/tmp/win.ps1; exit 0
   vim:
     needs: build
-    strategy: { fail-fast: false, matrix: { exe: [new], n: [1, 2, 3, 4], os: [windows-11-arm] } }
+    strategy: { fail-fast: false, matrix: { exe: [new], n: [1], os: [windows-11-arm, windows-2025] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env: { APPS: "vimfast", CHOCO: "", EXE: "${{ matrix.exe }}" }
