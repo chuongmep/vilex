@@ -23,7 +23,7 @@ pub use params::Params;
 use crate::model::{Model, NONE, SENTENCE_START, UNKNOWN};
 use crate::syl::Rules;
 use lexicon::{listed, BEFORE_ENGLISH_NOUN, DATABASE_WORDS, LOAN_WORDS};
-use params::{BASIC_ENGLISH, COMMON_ENGLISH, ENGLISH_STREAK_MAX, SHARED_WORD};
+use params::{BASIC_ENGLISH, COMMON_ENGLISH, ENGLISH_STREAK_MAX, SHARED_WORD, SURE_CHANNEL};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Lang {
@@ -215,7 +215,7 @@ impl Engine {
         self.is_english(word, SHARED_WORD)
     }
 
-    fn is_basic(&self, word: &str) -> bool {
+    pub(crate) fn is_basic(&self, word: &str) -> bool {
         self.is_english(word, BASIC_ENGLISH)
     }
 
@@ -311,6 +311,23 @@ impl Engine {
         for habit in &mut self.habits {
             *habit -= best;
         }
+    }
+
+    /// Whether this person types marks as digits (VNI) or as letters (Telex). None: not sure yet
+    pub fn types_digits(&self) -> Option<bool> {
+        let h = &self.habits;
+        let lean = h[0].min(h[1]) - h[2].min(h[3]);
+        (lean.abs() > SURE_CHANNEL).then_some(lean > 0.0)
+    }
+
+    /// Starts from what types_digits said last time. Weak enough that one word typed the other way undoes it
+    pub fn expect_digits(&mut self, digits: bool) {
+        let other = 2.0 * SURE_CHANNEL;
+        self.habits = if digits {
+            [other, other, 0.0, 0.0, 0.0]
+        } else {
+            [0.0, 0.0, other, other, 0.0]
+        };
     }
 
     /// Forgets all habits and changed words

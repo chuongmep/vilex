@@ -295,6 +295,11 @@ impl Engine {
             text.remove(i);
             let text: String = text.into_iter().collect();
             let (cost, known) = self.model.en_cost(&text.to_ascii_lowercase());
+            // sysstat and passthrough really have two letters, systat is no word. AAAA is a date pattern
+            let inside = i + 1 < k.len() || k.iter().all(|c| *c == k[0]);
+            if inside && !known && k[i] != 'w' {
+                continue;
+            }
             let unknown = if known {
                 0.0
             } else {

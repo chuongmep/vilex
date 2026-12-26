@@ -2,7 +2,10 @@
 //! before it, the typing habit and the chance that this is English.
 use super::{
     keys::split_quotes,
-    lexicon::{find_hint, listed, Hint, CODES, LONE_CODES, OPENING_VNI, OPENING_VOWELS},
+    lexicon::{
+        find_hint, listed, Hint, ACRONYMS_BESIDE_SMALL, CODES, HAT_AFTER_TONE_WORDS, LONE_CODES,
+        OPENING_VNI, OPENING_VOWELS,
+    },
     next_english_run,
     params::*,
     Candidate, Context, Engine, Evidence, Lang, Method, Token, STYLES,
@@ -120,6 +123,8 @@ impl Engine {
                 c.cost = c.cost.max(OPENING_CODE);
             }
         }
+        self.keep_acronyms(words, &mut candidates);
+        self.lift_hat_after_tone(words, &mut candidates);
         let hints: Vec<Vec<f32>> = (0..words.len())
             .map(|i| self.hint_scores(words, &candidates, i, before))
             .collect();
@@ -179,6 +184,49 @@ impl Engine {
             }
         }
         found
+    }
+
+    /// GIF next to a word in small letters is the acronym, not GÌ
+    fn keep_acronyms(&self, words: &[&str], candidates: &mut [Vec<Candidate>]) {
+        let small = |word: &&str| word.contains(|c: char| c.is_ascii_lowercase());
+        for (i, word) in words.iter().enumerate() {
+            let capitals = word.chars().all(|c| c.is_ascii_uppercase());
+            let beside = i.checked_sub(1).is_some_and(|k| small(&words[k]))
+                || words.get(i + 1).is_some_and(small);
+            if capitals && beside && listed(ACRONYMS_BESIDE_SMALL, word) {
+                for c in candidates[i].iter_mut().filter(|c| c.text != **word) {
+                    c.cost += ACRONYM;
+                }
+            }
+        }
+    }
+
+    /// these is thế and there is thể next to a Vietnamese word typed with its marks: These thif, nhuw there
+    fn lift_hat_after_tone(&self, words: &[&str], candidates: &mut [Vec<Candidate>]) {
+        let vietnamese: Vec<bool> = words
+            .iter()
+            .zip(candidates.iter())
+            .map(|(word, found)| {
+                !self.is_english(word, COMMON_ENGLISH)
+                    && found.iter().any(|c| {
+                        c.is_known_syllable()
+                            && c.cost < 1.0
+                            && c.marks.typed() > 0
+                            && c.marks.is_full()
+                    })
+            })
+            .collect();
+        for (i, word) in words.iter().enumerate() {
+            let beside = i.checked_sub(1).is_some_and(|k| vietnamese[k])
+                || vietnamese.get(i + 1).is_some_and(|v| *v);
+            if beside && listed(HAT_AFTER_TONE_WORDS, word) {
+                for c in candidates[i].iter_mut() {
+                    if c.lang == Lang::Vi && c.text != **word {
+                        c.cost -= HAT_AFTER_TONE;
+                    }
+                }
+            }
+        }
     }
 
     /// When someone types marks as letters and writes a4, co2, top1, the digit is a real digit, not a tone.
