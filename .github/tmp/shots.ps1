@@ -11,7 +11,7 @@ public class K {
  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
  public static void Press(byte v){ byte s=(byte)MapVirtualKey(v,0); keybd_event(v,s,0,UIntPtr.Zero); keybd_event(v,s,2,UIntPtr.Zero); System.Threading.Thread.Sleep(70);} }
 "@
-function Type($s) { $s.ToCharArray() | % { [K]::Press([byte][int]$_) }; Start-Sleep 1 }
+function Keys($s) { $s.ToCharArray() | % { [K]::Press([byte][int]$_) }; Start-Sleep 1 }
 function Shot($n) { $b = New-Object Drawing.Bitmap 760, 470; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(20, 20, 0, 0, $b.Size); $b.Save("$PWD\out\$n.png") }
 function Menu { [K]::SetCursorPos(400, 130) | Out-Null; [K]::PostMessage([K]::FindWindow("Vilex", "Vilex"), 0x8001, [IntPtr]::Zero, [IntPtr]0x0205) | Out-Null; Start-Sleep 2 }
 mkdir out -Force | Out-Null
@@ -21,13 +21,13 @@ mkdir "$env:APPDATA\vilex" -Force | Out-Null; [IO.File]::WriteAllText("$env:APPD
 $v = Start-Process "$PWD\desktop\target\debug\vilex.exe" --an -PassThru; Start-Sleep 4
 $n = Start-Process notepad -PassThru; Start-Sleep 3; $h = $n.MainWindowHandle
 [K]::MoveWindow($h, 40, 40, 700, 430, $true) | Out-Null; [K]::SetForegroundWindow($h) | Out-Null; Start-Sleep 1
-Type "TOOI GOX TIEENGS VIEETJ "; Shot 1-on
+Keys "TOOI GOX TIEENGS VIEETJ "; Shot 1-on
 Menu; Shot 2-menu
 1..7 | % { [K]::Press(0x28) }; Shot 3-choose; [K]::Press(0x0D); Start-Sleep 1
-[K]::SetForegroundWindow($h) | Out-Null; Start-Sleep 1; [K]::Press(0x0D); Type "TOOI GOX TIEENGS VIEETJ "; Shot 4-off
+[K]::SetForegroundWindow($h) | Out-Null; Start-Sleep 1; [K]::Press(0x0D); Keys "TOOI GOX TIEENGS VIEETJ "; Shot 4-off
 Menu; Shot 5-checked
 Get-Content "$env:APPDATA\vilex\cai-dat.txt"
 1..7 | % { [K]::Press(0x28) }; [K]::Press(0x0D); Start-Sleep 1
-[K]::SetForegroundWindow($h) | Out-Null; Start-Sleep 1; [K]::Press(0x0D); Type "TOOI GOX TIEENGS VIEETJ "; Shot 6-again
+[K]::SetForegroundWindow($h) | Out-Null; Start-Sleep 1; [K]::Press(0x0D); Keys "TOOI GOX TIEENGS VIEETJ "; Shot 6-again
 "after"; Get-Content "$env:APPDATA\vilex\cai-dat.txt"
 $v.Kill(); $n.Kill()
