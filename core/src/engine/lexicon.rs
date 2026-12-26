@@ -298,17 +298,23 @@ pub(super) const LOAN_WORDS: &str = " app asan asap bar bias boom boost boot boo
 /// Words without marks that the model has never seen, so it would add a mark nobody typed: nghen is a southern nhé
 pub(super) const PLAIN_WORDS: &str = " nghen ";
 
-/// Loanwords of several syllables written as one word. To add one, add it here with its marks
-pub(super) const JOINED_WORDS: [&str; 9] = [
-    "ôtô",
-    "môtô",
-    "kilôgam",
-    "kilômét",
-    "rôbốt",
-    "ôxi",
-    "ôxy",
-    "ximăng",
-    "vôlăng",
+/// Loanwords and foreign places of several syllables written as one word, in the way newspapers write them. To add one,
+/// add it here with its marks
+#[rustfmt::skip]
+pub(super) const JOINED_WORDS: &[&str] = &[
+    // vehicles, building, clothes
+    "ôtô", "môtô", "vôlăng", "ximăng", "bêtông", "côngtenơ", "nilông", "balô", "sơmi", "ăngten",
+    // units and money
+    "kilôgam", "kilômét", "kilomét", "xentimét", "centimét", "milimét", "nanômét", "nanomét", "đôla", "côta",
+    // chemistry, medicine, machines
+    "ôxi", "ôxy", "ôxít", "ôxýt", "ôzôn", "nitơ", "magiê", "hyđrô", "hiđrô", "điôxít", "điôxin", "cácbon", "mêtan",
+    "êtanol", "prôtêin", "văcxin", "vắcxin", "hêrôin", "côcain", "nơron", "rôbốt", "rađa", "môđun", "lôgic", "lôgíc",
+    // food
+    "sôcôla", "sôđa", "sođa", "xirô", "ôliu", "patê", "philê",
+    // show business, sport
+    "êkíp", "cátsê", "cátxê", "ghisê", "ôpêra", "karatê", "môtíp",
+    // places and names. xcơ is the middle of Mát-xcơ-va
+    "matxcơva", "mátxcơva", "xcơ", "libăng", "inđônêxia", "canađa", "ảrập", "niê",
 ];
 
 pub(super) fn find_hint(raw: &str) -> Option<&'static Hint> {
