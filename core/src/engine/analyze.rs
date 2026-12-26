@@ -1,7 +1,7 @@
 //! Lists every reading of a word: Vietnamese, English, loanword, code. Does not look at neighbours yet.
 use super::{
     keys::{is_tone_letter, to_keys},
-    lexicon::{find_hint, listed, CAPITAL_VNI, CODES, DIGIT_TERMS, ENGLISH_ACRONYMS, PLAIN_WORDS},
+    lexicon::{find_hint, listed, CAPITAL_VNI, CODES, DIGIT_TERMS, ENGLISH_ACRONYMS},
     params::*,
     readings::{readings, Reading, TypedMarks},
     Candidate, Engine, Evidence, Lang, Method,
@@ -252,9 +252,6 @@ impl Engine {
         let bound = find_hint(&keys.low).is_some_and(|h| h.bound);
         if self.is_loan(&keys.low) || bound {
             found.push(keys.literal(Lang::Vi, UNKNOWN, self.params.loan_word));
-        }
-        if !self.guess && listed(PLAIN_WORDS, &keys.low) {
-            found.push(keys.literal(Lang::Vi, UNKNOWN, 0.0));
         }
         found
     }
@@ -627,19 +624,34 @@ impl Engine {
         }
     }
 
+    /// chuong typed without any mark stays chuong when guessing is off. It is still a Vietnamese word, so it does not
+    /// turn the sentence into English. See Slot::offered for the marked readings
+    fn keep_unmarked(&self, keys: &Keys, found: &mut Vec<Candidate>) {
+        let mut syllables = found.iter().filter(|c| c.is_known_syllable()).peekable();
+        // anh is a word already, and coong is công typed with its mark, not coóng with one missing
+        if syllables.peek().is_some() && syllables.all(|c| c.marks.only_missing()) {
+            found.push(keys.literal(Lang::Vi, UNKNOWN, UNMARKED_WORD));
+        }
+    }
+
     /// The guessing setting, and the words the user changed
-    fn apply_user_choices(&self, keys: &Keys, found: &mut [Candidate]) {
+    fn apply_user_choices(&self, keys: &Keys, found: &mut Vec<Candidate>) {
+        let chosen = |c: &Candidate| self.user_choice(&keys.low, &c.text);
         if !self.guess {
-            for c in found.iter_mut() {
+            // a word the user picked with the switch key is not a guess
+            for c in found.iter_mut().filter(|c| chosen(c).is_none()) {
                 c.cost += GUESS_OFF * c.marks.missing() as f32;
+            }
+            if !found
+                .iter()
+                .any(|c| c.text != keys.raw && chosen(c).is_some())
+            {
+                self.keep_unmarked(keys, found);
             }
         }
         for c in found.iter_mut() {
-            let low = c.text.to_lowercase();
-            for (raw, text, bonus) in &self.fixed {
-                if *raw == keys.low && *text == low {
-                    c.cost -= bonus;
-                }
+            if let Some((_, _, bonus)) = chosen(c) {
+                c.cost -= bonus;
             }
         }
     }

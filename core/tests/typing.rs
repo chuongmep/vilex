@@ -122,6 +122,112 @@ fn only_typed_marks_by_default() {
     }
 }
 
+/// Guessing off: a word typed without any mark stays that way, alone, in a sentence and in capitals
+#[test]
+fn no_guess_without_a_mark() {
+    use Method::*;
+    for (keys, want) in [
+        (
+            "sua loi khi toi go chuong thi tu dong ",
+            "sua loi khi toi go chuong thi tu dong ",
+        ),
+        ("chuong ", "chuong "),
+        ("Chuong ", "Chuong "),
+        ("CHUONG ", "CHUONG "),
+        ("'chuong' ", "'chuong' "),
+        ("tooi teen laf Chuong, ", "tôi tên là Chuong, "),
+        ("Nguyeenx Vawn Chuong ", "Nguyễn Văn Chuong "),
+        ("chuong trinhf ", "chuong trình "),
+        ("truong DDaij hocj ", "truong Đại học "),
+        (
+            "nguoi muon truoc giup thuong ngoc ",
+            "nguoi muon truoc giup thuong ngoc ",
+        ),
+        // the word before still shows that this is Vietnamese
+        ("ban chuong max soos ", "ban chuong mã số "),
+        // typed marks work as before
+        ("chuowng ", "chương "),
+        ("chuoong ", "chuông "),
+        ("nguoif ", "người "),
+    ] {
+        for method in [Mix, Telex] {
+            let mut e = plain();
+            e.method = method;
+            assert_eq!(
+                simulate(&mut e, Kind::Vilex, keys),
+                want,
+                "keys {keys:?} in {method:?}"
+            );
+        }
+    }
+    let mut e = plain();
+    e.method = Vni;
+    let got = simulate(&mut e, Kind::Vilex, "chuong chuong7 nguoi ");
+    assert_eq!(got, "chuong chương nguoi ");
+}
+
+/// Guessing off, every syllable of the model without its marks, alone and next to other words
+#[test]
+fn no_syllable_gains_a_mark() {
+    let mut e = plain();
+    let is_plain = |w: &str| {
+        let mut seen = String::new();
+        w.len() > 1
+            && w.char_indices().all(|(i, c)| {
+                // these could be a mark typed on purpose: w, s f r x j z after the first letter, aa, ee, oo, dd
+                let mark = c == 'w'
+                    || i > 0 && "sfrxjz".contains(c)
+                    || "aeod".contains(c) && seen.contains(c);
+                seen.push(c);
+                c.is_ascii_lowercase() && !mark
+            })
+    };
+    let mut words: Vec<String> = e.model.by_plain.keys().map(|w| w.to_string()).collect();
+    words.retain(|w| is_plain(w));
+    words.sort();
+    assert!(words.len() > 700, "only {} syllables", words.len());
+    let mut wrong = vec![];
+    for word in &words {
+        for (before, after, want) in [
+            ("", " ", ""),
+            ("tooi teen laf ", " ", "tôi tên là "),
+            ("toi di ", " ban ", "toi di "),
+        ] {
+            let got = simulate(&mut e, Kind::Vilex, &format!("{before}{word}{after}"));
+            if got != format!("{want}{word}{after}") {
+                wrong.push(got);
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{} gained marks: {wrong:?}", wrong.len());
+}
+
+/// Guessing off: the switch key still offers the marks, and the choice is remembered
+#[test]
+fn switch_key_still_adds_marks() {
+    for (keys, want) in [
+        ("chuong ^", "chương "),
+        ("chuong ^chuong ", "chương chương "),
+        ("toi ^toi ", "tôi tôi "),
+        ("chuong ^vaf toi chuong ", "chương và toi chương "),
+        // a full cycle back to the keys forgets the choice
+        ("chuong ^^^^^^^^chuong ", "chuong chuong "),
+    ] {
+        assert_eq!(
+            simulate(&mut plain(), Kind::Vilex, keys),
+            want,
+            "keys {keys:?}"
+        );
+    }
+    for (word, marked) in [("nguoi", "người"), ("duoc", "được"), ("truong", "trường")] {
+        let found = (1..8).any(|taps| {
+            let keys = format!("{word} {}", "^".repeat(taps));
+            simulate(&mut plain(), Kind::Vilex, &keys) == format!("{marked} ")
+        });
+        assert!(found, "{word} never gives {marked}");
+    }
+}
+
 /// Mix: when marks are typed as letters, a4, co2, top1 are real digits. When marks are typed as digits, they are
 /// still marks. When the style is not known yet, only common codes are real digits
 #[test]

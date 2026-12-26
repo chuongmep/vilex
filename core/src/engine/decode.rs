@@ -36,6 +36,8 @@ struct Slot {
     /// text left as typed that both languages use
     is_shared: Vec<bool>,
     doubts: Vec<Doubt>,
+    /// all marks would be a guess while guessing is off: offered by the switch key, never chosen by itself
+    offered: Vec<bool>,
     /// bonus for each pair (previous word, this word), ordered by previous word. Empty: no word in
     /// HINTS
     hints: Vec<f32>,
@@ -56,6 +58,8 @@ struct Hypothesis {
     /// penalty because the previous word stands alone, returned if the next word often goes with it; negative: not counted yet
     alone: f32,
     context: Context,
+    /// goes through a reading in Slot::offered
+    offered: bool,
     /// the hypothesis of the previous step, and the reading chosen at this step
     from: usize,
     candidate: usize,
@@ -135,7 +139,9 @@ impl Engine {
             .iter()
             .zip(candidates)
             .zip(hints.into_iter().zip(twins))
-            .map(|((word, candidates), (hints, twin))| {
+            .enumerate()
+            .map(|(i, ((word, candidates), (hints, twin)))| {
+                let locked = locked.get(i).is_some_and(|lock| !lock.is_empty());
                 let name = self.foreign_name(&word.to_ascii_lowercase());
                 let shared = self.is_shared(word);
                 let literal = |c: &Candidate| c.lang == Lang::Vi && c.text == **word;
@@ -149,11 +155,20 @@ impl Engine {
                         .collect(),
                     is_shared: candidates.iter().map(|c| literal(c) && shared).collect(),
                     doubts: self.doubts(word, &candidates),
+                    offered: candidates
+                        .iter()
+                        .map(|c| !locked && self.is_only_offered(word, c))
+                        .collect(),
                     hints,
                     candidates,
                 }
             })
             .collect()
+    }
+
+    /// See Slot::offered. A word the user picked with the switch key before is no guess
+    fn is_only_offered(&self, word: &str, c: &Candidate) -> bool {
+        !self.guess && c.marks.only_missing() && self.user_choice(word, &c.text).is_none()
     }
 
     /// first: there is no word before it yet
@@ -522,6 +537,7 @@ impl Engine {
             cost: self.habits[style] + self.params.style_prior[style],
             alone: 0.0,
             context: before,
+            offered: false,
             from: 0,
             candidate: 0,
         }]);
@@ -560,6 +576,7 @@ impl Engine {
                     cost: h.cost + doubt + typing[k] + language + rare - hint,
                     alone,
                     context,
+                    offered: h.offered || slot.offered[k],
                     from,
                     candidate: k,
                 };
@@ -731,6 +748,7 @@ impl Hypothesis {
             && a.last == b.last
             && a.lang == b.lang
             && self.candidate == other.candidate
+            && self.offered == other.offered
     }
 }
 
@@ -739,7 +757,7 @@ impl Search {
     fn collect(&mut self, beams: &[Vec<Hypothesis>]) {
         let count = beams.len() - 1;
         for (end, h) in beams[count].iter().enumerate() {
-            let better = h.cost < self.best;
+            let better = h.cost < self.best && !h.offered;
             if better {
                 self.best = h.cost;
             }

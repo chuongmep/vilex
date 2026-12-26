@@ -299,9 +299,6 @@ pub(super) const LOAN_WORDS: &str = " app asan asap bar bias boom boost boot boo
     taxi team test text themes tips toast tool top topic tour toxic trap \
     trend trip type update user vest video view virus visa vs wax web week wow zoom ";
 
-/// Words without marks that the model has never seen, so it would add a mark nobody typed: nghen is a southern nhé
-pub(super) const PLAIN_WORDS: &str = " nghen ";
-
 /// Loanwords and foreign places of several syllables written as one word, in the way newspapers write them. To add one,
 /// add it here with its marks
 #[rustfmt::skip]
