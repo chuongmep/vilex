@@ -979,6 +979,21 @@ fn cancelled_far_mark() {
     ]);
 }
 
+/// off keeps both letters, while a doubled key still cancels a mark
+#[test]
+fn off_is_not_of() {
+    check_words(&[
+        (
+            "Hop On Hop Off laf loaij hinhf",
+            "Hop On Hop Off là loại hình",
+        ),
+        ("hoom nay off laf ddungs", "hôm nay off là đúng"),
+        ("casi off ddos", "cái off đó"),
+        ("boss class pass laf", "boss class pass là"),
+        ("tesst hass", "test has"),
+    ]);
+}
+
 /// A second vowel mark replaces the first one, ww cancels, and one stray letter does not undo a whole word
 #[test]
 fn changed_vowel_marks() {
