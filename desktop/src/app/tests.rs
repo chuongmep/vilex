@@ -470,18 +470,27 @@ fn diagnostics_hold_reasons_but_no_text() {
     feed(&mut a, "vaf ");
     assert!(a.switch().is_some());
     a.yield_to_system(true);
+    a.yield_to_system(false);
+    // back in an old word: pha is on screen, but Vilex does not know it
+    a.press(Key::Backspace);
+    a.waited += 300;
+    assert_eq!(feed(&mut a, "an "), "an ");
     let text = fs::read_to_string(&log).unwrap();
     let _ = fs::remove_dir_all(d);
     let lines: Vec<&str> = text
         .lines()
         .map(|line| line.split_once(" UTC ").unwrap().1)
+        .map(|line| line.split_once(" ms ").map_or(line, |(_, what)| what))
         .collect();
     assert_eq!(
         lines,
         [
             "forgot in the middle of a word: mouse click",
+            "after forgetting",
             "word changed with the switch key",
             "input source: another input method",
+            "input source: plain keyboard",
+            "after deleting text it did not see",
         ]
     );
 }
@@ -523,6 +532,10 @@ fn a_brush_on_shift_while_typing_changes_nothing() {
             "kiểm tra lại trong dev và cho biết ",
         ),
         ("booj gox vaf dieenx ddafn ", "bộ gõ và diễn đàn "),
+        (
+            "chirnh chu vaf phaan tichs chuyeen saau ",
+            "chỉnh chu và phân tích chuyên sâu ",
+        ),
         ("thieetj laf phuwcs tapj quas ", "thiệt là phức tạp quá "),
     ] {
         for at in 0..keys.len() {
