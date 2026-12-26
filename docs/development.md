@@ -120,7 +120,7 @@ core/tests/spoken.rs types 84,540 cases of everyday conversation in about a minu
 - Marks nobody meant (93 before, 5 now): nghen gave nghẽn, Nora gave Nỏa, boong and xoong gave bông and xông. boong and xoong need a word such as tàu or nồi next to them, because bông and xông have the same keys.
 - A period right before a closing single quote (now fixed): 'dduwowcj.' stayed as typed.
 - One letter too many, then Backspace (now fixed): khoasm gave khoá, tranhh gave tảnh, contactlessv gave contactles. Deleting a letter that is no mark key now brings back the exact keys before it.
-- Other words (41), such as ua3 alo and a single aj or af after an English word.
+- Other words (41), such as ua3 alo and a single af after an English word. aj there is ạ now.
 
 Another 230 words are Telex keys that are also an English word, such as max (mã) and queen (quên). It was 556 before these, there and theme were read as thế, thể and thêm next to Vietnamese words. They are counted apart. To see every wrong word: VILEX_LOI=loi.txt cargo test --test spoken -- --nocapture. To try your own sentences: VILEX_CAU=file.txt.
 
