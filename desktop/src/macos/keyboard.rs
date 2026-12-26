@@ -297,6 +297,9 @@ pub unsafe fn front_app() -> Option<FrontApp> {
 /// Deletes, then types again. Keys sent through the proxy reach the app before the current key and do not come back here
 unsafe fn send(proxy: Ptr, edit: &Edit) {
     let mut delete = edit.delete;
+    let start = std::time::Instant::now();
+    let there = spotlight::may_suggest();
+    with(|a| a.diagnose(&format!("spotlight {there} {:?}", start.elapsed())));
     if delete > 0 && spotlight::may_suggest() {
         // removes only the filled-in text
         post(proxy, keys::FORWARD_DELETE as u16, &[]);

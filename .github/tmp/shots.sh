@@ -9,9 +9,12 @@ menu() { osascript -e "tell application \"System Events\" to click $item" >/dev/
 pick() { osascript -e "tell application \"System Events\" to click (first menu item of menu 1 of $item whose name begins with \"$1\")" 2>&1; sleep 1; }
 printf "bat=1\nkieu-go=mix\n" > "$conf/cai-dat.txt"
 echo "SPOTLIGHT before cos"; sw_vers -productVersion
-for b in before after; do install /tmp/$b.app
-  for w in cos caf tooi "ban cos caf" "vieetj nam"; do $T spotlight; $T keys "$w" 400; sleep 1; echo "$b $w: $($T text)"; screencapture -x "out/spotlight-$b-${w// /-}.png"; $T keys '!!!' 200; done
-  $T spotlight; $T keys "ban<cos" 400; sleep 1; echo "$b ban<cos in the middle: $($T text)"; $T keys '!!!' 200
-  $T spotlight; $T keys "cos caf" 60; sleep 1; echo "$b cos caf fast: $($T text)"; $T keys '!!!' 200
-done
-echo x > /tmp/t.txt; open -a TextEdit /tmp/t.txt; sleep 4; $T keys "ban <<cos" 200; sleep 1; echo "TextEdit after Spotlight, middle: $($T text)"
+touch "$conf/chan-doan.txt"
+install /tmp/after.app
+snap() { sleep 1; screencapture -x "out/$1.png"; }
+$T spotlight; $T keys "ban<cos" 400; snap middle; $T keys '!!!' 200
+$T spotlight; $T keys "cos caf" 60; snap fast; $T keys '!!!' 200
+$T spotlight; $T keys "cos" 60; snap fast-one; $T keys '!!!' 200
+$T spotlight; $T keys "cooong ngheej thoong tin" 60; snap fast-long; $T keys '!!!' 200
+echo x > /tmp/t.txt; open -a TextEdit /tmp/t.txt; sleep 4; $T keys "ban <<cos caf " 200; snap textedit
+cat "$conf/chan-doan.txt"
