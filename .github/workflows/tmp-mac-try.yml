@@ -1,0 +1,27 @@
+name: tmp-mac-try
+on: { push: { branches: [claude/tmp-mac-try] } }
+permissions: { contents: read }
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          set +e; sw_vers
+          (cd desktop && cargo test 2>&1 | grep -E "result|FAILED"; ./macos/package-app.sh) & swiftc -O .github/tmp/type.swift -o typer & swiftc -O .github/tmp/spot.swift -o spot & wait
+          id=io.github.chuongmep.vilex; db="/Library/Application Support/com.apple.TCC/TCC.db"; conf="$HOME/Library/Application Support/vilex"
+          cp -R desktop/target/Vilex.app /Applications/; mkdir -p "$conf"; touch "$conf/chan-doan.txt"
+          /Applications/Vilex.app/Contents/MacOS/vilex --an & sleep 4; pkill -x vilex; sleep 1
+          sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,flags,indirect_object_identifier) VALUES('kTCCServiceAccessibility','$id',0,2,4,1,0,'UNUSED');"; sudo pkill -9 -x tccd; sleep 2
+          menu() { osascript -e 'tell application "System Events" to tell process "Vilex" to get {title of menu bar item 1 of menu bar 2, help of menu bar item 1 of menu bar 2, name of menu items of menu 1 of menu bar item 1 of menu bar 2}' 2>&1 | head -3; }
+          try() { pkill -x vilex; sleep 1; printf "bat=1\nkieu-go=mix\n$2" > "$conf/cai-dat.txt"; open /Applications/Vilex.app --args --an; sleep 4; pkill TextEdit; sleep 1; echo > /tmp/$1.txt; open -a TextEdit /tmp/$1.txt; sleep 4; echo "## $1"; sudo ./typer type "vieetj nam "; menu; }
+          defaults write -g NSAutomaticSpellingCorrectionEnabled -bool false
+          try plain ""
+          try skipped "bo-qua=com.apple.TextEdit\n"
+          defaults write -g NSAutomaticSpellingCorrectionEnabled -bool true; sleep 3; echo "## spelling on"; menu
+          ./typer secure 20 & sleep 14; echo "## secure input"; menu; wait
+          sleep 3; echo "## after"; menu
+          cat "$conf/chan-doan.txt"; pkill -x vilex; screencapture -x /tmp/s.png
+          sudo ./spot
+          exit 0
