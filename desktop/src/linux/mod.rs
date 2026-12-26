@@ -18,6 +18,7 @@ Vilex chạy qua IBus. Cài bằng gói .deb hoặc setup.sh.
   --ibus   do IBus tự gọi
   --xml    in tệp khai báo cho IBus
   --dang-ky   thêm Vilex vào danh sách bàn phím GNOME, một lần cho mỗi người dùng
+  --vim    bật hoặc tắt phần hiểu phím lệnh của Vim và Neovim
   --thu    gõ thử, mỗi dòng nhập là một chuỗi phím";
 
 pub fn run(arg: Option<&str>) {

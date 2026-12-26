@@ -19,12 +19,15 @@ pub enum Item {
     Vni,
     English,
     SkipApp,
+    Vim,
+    /// Windows only
+    Admin,
 }
 
 impl Item {
     /// Items in menu order. On is missing because Mix, Telex, VNI and English are there
     #[allow(dead_code)]
-    pub const ALL: [Item; 12] = [
+    pub const ALL: &[Item] = &[
         Item::Settings,
         Item::Mix,
         Item::Telex,
@@ -32,18 +35,19 @@ impl Item {
         Item::English,
         Item::Pause,
         Item::SkipApp,
+        Item::Vim,
         Item::Guess,
         Item::NewStyle,
         Item::CtrlSwitch,
+        #[cfg(windows)]
+        Item::Admin,
         Item::Login,
         Item::Quit,
     ];
 
     pub fn from_id(id: usize) -> Option<Item> {
-        Self::ALL
-            .into_iter()
-            .chain([Item::On])
-            .find(|i| *i as usize == id)
+        let mut items = Self::ALL.iter().chain(&[Item::On]);
+        items.find(|i| **i as usize == id).copied()
     }
 
     pub fn label(self, english: bool) -> &'static str {
@@ -77,6 +81,14 @@ impl Item {
             Item::Pause => (
                 "Tạm dừng, dùng bộ gõ của máy",
                 "Pause, use the system input",
+            ),
+            Item::Vim => (
+                "Hiểu phím lệnh của Vim và Neovim",
+                "Understand Vim and Neovim commands",
+            ),
+            Item::Admin => (
+                "Gõ cả trong ứng dụng quản trị (tới khi thoát)",
+                "Type in administrator apps too (until you quit)",
             ),
             Item::SkipApp => ("Tắt trong ứng dụng này", "Turn off in this app"),
         };

@@ -10,6 +10,7 @@ pub type EventProc = unsafe extern "system" fn(Ptr, u32, Ptr, i32, i32, u32, u32
 
 // ---- Windows messages
 
+pub const WM_NULL: u32 = 0;
 pub const WM_DESTROY: u32 = 0x02;
 pub const WM_MOVE: u32 = 0x03;
 pub const WM_SIZE: u32 = 0x05;
@@ -48,8 +49,10 @@ pub const VK_CONTROL: u16 = 0x11;
 /// the Alt key
 pub const VK_MENU: u16 = 0x12;
 pub const VK_CAPITAL: u16 = 0x14;
+pub const VK_DELETE: u16 = 0x2E;
 pub const VK_LWIN: u16 = 0x5B;
 pub const VK_RWIN: u16 = 0x5C;
+pub const VK_F6: u16 = 0x75;
 pub const VK_NUMLOCK: u16 = 0x90;
 pub const VK_SCROLL: u16 = 0x91;
 pub const VK_LSHIFT: u16 = 0xA0;
@@ -178,12 +181,27 @@ pub struct Monitor {
     pub flags: u32,
 }
 
+/// GUITHREADINFO
+#[repr(C)]
+pub struct ThreadInput {
+    pub size: u32,
+    pub flags: u32,
+    pub active: Ptr,
+    pub focus: Ptr,
+    pub capture: Ptr,
+    pub menu_owner: Ptr,
+    pub moving: Ptr,
+    pub caret: Ptr,
+    pub caret_place: Rect,
+}
+
 // ---- functions
 
 #[link(name = "user32")]
 extern "system" {
     pub fn AppendMenuW(m: Ptr, flags: u32, id: usize, s: *const u16) -> i32;
     pub fn CallNextHookEx(h: Ptr, code: i32, w: usize, l: isize) -> isize;
+    pub fn ChangeWindowMessageFilterEx(h: Ptr, m: u32, action: u32, info: Ptr) -> i32;
     pub fn CreateIcon(
         inst: Ptr,
         w: i32,
@@ -223,11 +241,13 @@ extern "system" {
     pub fn GetDC(h: Ptr) -> Ptr;
     pub fn GetDpiForWindow(h: Ptr) -> u32;
     pub fn GetForegroundWindow() -> Ptr;
+    pub fn GetGUIThreadInfo(thread: u32, i: *mut ThreadInput) -> i32;
     pub fn GetKeyState(vk: i32) -> i16;
     pub fn GetKeyboardLayout(thread: u32) -> Ptr;
     pub fn GetLastInputInfo(i: *mut LastInput) -> i32;
     pub fn GetMessageW(m: *mut Msg, h: Ptr, a: u32, b: u32) -> i32;
     pub fn GetMonitorInfoW(m: Ptr, i: *mut Monitor) -> i32;
+    pub fn GetWindowLongW(h: Ptr, what: i32) -> i32;
     pub fn GetWindowRect(h: Ptr, r: *mut Rect) -> i32;
     pub fn GetWindowThreadProcessId(h: Ptr, pid: *mut u32) -> u32;
     pub fn IsIconic(h: Ptr) -> i32;
@@ -296,6 +316,14 @@ extern "system" {
 
 #[link(name = "shell32")]
 extern "system" {
+    pub fn ShellExecuteW(
+        h: Ptr,
+        verb: *const u16,
+        file: *const u16,
+        args: *const u16,
+        dir: *const u16,
+        show: i32,
+    ) -> isize;
     pub fn Shell_NotifyIconW(op: u32, d: *const NotifyIcon) -> i32;
 }
 
@@ -323,6 +351,10 @@ extern "system" {
 
 #[link(name = "advapi32")]
 extern "system" {
+    pub fn GetSidSubAuthority(sid: Ptr, n: u32) -> *const u32;
+    pub fn GetSidSubAuthorityCount(sid: Ptr) -> *const u8;
+    pub fn GetTokenInformation(t: Ptr, what: i32, out: Ptr, n: u32, need: *mut u32) -> i32;
+    pub fn OpenProcessToken(p: Ptr, access: u32, t: *mut Ptr) -> i32;
     pub fn RegDeleteKeyValueW(k: usize, sub: *const u16, name: *const u16) -> i32;
     pub fn RegGetValueW(
         k: usize,
@@ -347,6 +379,8 @@ extern "system" {
 extern "system" {
     pub fn CloseHandle(h: Ptr) -> i32;
     pub fn CreateMutexW(a: Ptr, own: i32, n: *const u16) -> Ptr;
+    pub fn GetCurrentProcess() -> Ptr;
+    pub fn GetCurrentThreadId() -> u32;
     pub fn GetLastError() -> u32;
     pub fn GetModuleHandleW(n: *const u16) -> Ptr;
     pub fn GetProcAddress(m: Ptr, n: *const u8) -> Ptr;

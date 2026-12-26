@@ -35,7 +35,7 @@ pub unsafe fn build() {
     msg!(application(), c"setDelegate:", target => Ptr);
     let menu = msg!(class(c"NSMenu"), c"new");
     add_notices(menu, target);
-    for item in Item::ALL {
+    for &item in Item::ALL {
         if item.starts_group() {
             let separator = msg!(class(c"NSMenuItem"), c"separatorItem");
             msg!(menu, c"addItem:", separator => Ptr);
@@ -185,7 +185,7 @@ pub unsafe fn refresh() {
     }
     let end = msg!(MENU.get(), c"itemWithTag:", NOTICE_END_TAG => isize);
     msg!(end, c"setHidden:", !any as i8 => i8);
-    for item in Item::ALL {
+    for &item in Item::ALL {
         let checked = if item == Item::Login {
             login() == Some(true)
         } else {

@@ -51,13 +51,14 @@ mod keys {
     pub const ALT_GR: c_uint = 0xfe03;
 }
 
-const ITEMS: [Item; 9] = [
+const ITEMS: [Item; 10] = [
     Item::Settings,
     Item::Mix,
     Item::Telex,
     Item::Vni,
     Item::English,
     Item::Pause,
+    Item::Vim,
     Item::Guess,
     Item::NewStyle,
     Item::CtrlSwitch,
@@ -107,8 +108,8 @@ unsafe extern "C" fn on_create(_: Ptr, name: *const c_char, _: Ptr) -> Ptr {
         (c"process-key-event", on_key as *const c_void),
         (c"focus-in", on_focus_in as *const c_void),
         (c"enable", on_focus_in as *const c_void),
-        (c"focus-out", on_leave as *const c_void),
-        (c"disable", on_leave as *const c_void),
+        (c"focus-out", on_focus_out as *const c_void),
+        (c"disable", on_focus_out as *const c_void),
         (c"reset", on_leave as *const c_void),
         (c"set-content-type", on_content_type as *const c_void),
         (c"property-activate", on_property as *const c_void),
@@ -125,6 +126,11 @@ unsafe extern "C" fn on_focus_in(engine: Ptr, _: Ptr) {
         a.sync();
     });
     show_menu(engine);
+}
+
+unsafe extern "C" fn on_focus_out(engine: Ptr, data: Ptr) {
+    on_leave(engine, data);
+    with(App::leave_box);
 }
 
 /// The app takes the remaining temporary text itself (COMMIT_ON_LEAVE), here we only need to forget it.
@@ -194,6 +200,14 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
         (keys::CAPS_LOCK..=keys::HYPER_RIGHT).contains(&keyval) || keyval == keys::ALT_GR;
     if other_modifier || SECRET.get() || with(|a| a.mode()) != Mode::Viet {
         with(App::not_a_tap);
+        return false;
+    }
+    // the letters go to Vim itself, not to the temporary text area
+    if with(App::is_vim_command) {
+        with(App::not_a_tap);
+        if is_writing() {
+            flush(engine);
+        }
         return false;
     }
     match meaning(keyval, state) {

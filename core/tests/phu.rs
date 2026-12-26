@@ -300,7 +300,9 @@ fn cases(e: &Engine) -> Vec<Case> {
         // thist without its last t is this: a very common English word comes back, see english_comes_back in typing.rs
         let english = |k: &str| e.model.en.get(k).is_some_and(|cost| *cost < 6.3);
         let back = cut == 1 && english(&k[..k.len() - 1].to_lowercase());
-        let g = if vague(&k) || odd(b, *t) || unusual(&left) || back {
+        // chown is the command, not chơn, so there are other letters to delete
+        let command = k == "chown";
+        let g = if vague(&k) || odd(b, *t) || unusual(&left) || back || command {
             VAGUE
         } else if run == Run::System {
             "A. Backspace, then end the word, system input"

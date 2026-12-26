@@ -1,6 +1,6 @@
 //! The tray icon, the menu, and the hidden window that receives every message of the input method.
 
-use super::{ffi::*, keyboard, login, set_login, CLASS, WM_SYNC, WM_TAP};
+use super::{admin, ffi::*, keyboard, login, set_login, CLASS, WM_SYNC, WM_TAP};
 use crate::{
     app::{icon_at, with, App, Item, Mode},
     ui,
@@ -13,6 +13,8 @@ use std::{
 
 /// Message of the tray icon
 const WM_TRAY: u32 = 0x8001;
+/// The user clicked the message shown by explain_admin
+const NIN_BALLOONUSERCLICK: u32 = 0x405;
 const WATCH_TIMER: usize = 1;
 const WATCH_EVERY_MS: u32 = 5000;
 /// Side of the icon, in pixels
@@ -69,10 +71,15 @@ pub unsafe fn create() {
         null_mut(),
     ));
     TASKBAR_CREATED.set(RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()));
+    // these come from programs with fewer rights when Vilex runs as administrator
+    const MSGFLT_ALLOW: u32 = 1;
+    for message in [WM_SYNC, WM_TRAY, TASKBAR_CREATED.get()] {
+        ChangeWindowMessageFilterEx(WINDOW.get(), message, MSGFLT_ALLOW, null_mut());
+    }
     tray(TrayAction::Add);
 }
 
-/// Checks every few seconds whether the hook was removed
+/// Checks every few seconds whether the hook was removed and which window is in front
 pub unsafe fn start_watching() {
     SetTimer(WINDOW.get(), WATCH_TIMER, WATCH_EVERY_MS, null_mut());
 }
@@ -98,9 +105,15 @@ unsafe extern "system" fn on_message(hwnd: Ptr, msg: u32, wparam: usize, lparam:
             WM_LBUTTONUP => choose(Item::On),
             WM_LBUTTONDBLCLK => ui::open(),
             WM_RBUTTONUP => show_menu(hwnd),
+            // the only message with a balloon is the one about administrator rights
+            NIN_BALLOONUSERCLICK => admin::switch(),
             _ => return DefWindowProcW(hwnd, msg, wparam, lparam),
         },
-        WM_TIMER if wparam == WATCH_TIMER => keyboard::rehook_if_removed(),
+        WM_TIMER if wparam == WATCH_TIMER => {
+            keyboard::rehook_if_removed();
+            // Windows does not tell when an app run as administrator comes to the front
+            keyboard::follow_front_window();
+        }
         WM_ENDSESSION => with(App::save_words),
         _ if msg == TASKBAR_CREATED.get() && msg != 0 => tray(TrayAction::Add),
         _ => return DefWindowProcW(hwnd, msg, wparam, lparam),
@@ -113,6 +126,7 @@ unsafe fn choose(item: Item) {
         Item::Quit => PostQuitMessage(0),
         Item::Settings => return ui::open(),
         Item::Login => set_login(login() == Some(false)),
+        Item::Admin => return admin::switch(),
         _ => with(|a| a.toggle(item)),
     }
     tray(TrayAction::Update);
@@ -125,14 +139,14 @@ unsafe fn show_menu(hwnd: Ptr) {
     const TPM_RETURNCMD: u32 = 0x100;
 
     let menu = CreatePopupMenu();
-    for item in Item::ALL {
+    for &item in Item::ALL {
         if item.starts_group() {
             AppendMenuW(menu, MF_SEPARATOR, 0, null());
         }
-        let checked = if item == Item::Login {
-            login() == Some(true)
-        } else {
-            with(|a| a.checked(item))
+        let checked = match item {
+            Item::Login => login() == Some(true),
+            Item::Admin => admin::is_admin(),
+            _ => with(|a| a.checked(item)),
         };
         let flags = if checked { MF_CHECKED } else { 0 };
         let label = wide(&with(|a| a.label(item)));
@@ -178,6 +192,40 @@ pub unsafe fn tray(action: TrayAction) {
     if !old.is_null() {
         DestroyIcon(old);
     }
+}
+
+/// Shows a message at the icon: this app runs as administrator, and a click opens Vilex that way too.
+/// false: Windows did not take it, for example because the taskbar is not ready yet
+pub unsafe fn explain_admin(app: &str) -> bool {
+    const NIF_INFO: u32 = 0x10;
+    const NIIF_INFO: u32 = 1;
+    let (title, text) = if with(|a| a.english()) {
+        (
+            format!("Vilex cannot type in {app}"),
+            "It runs as administrator, so Windows hides its keys. Click here to open Vilex as administrator too.",
+        )
+    } else {
+        (
+            format!("Vilex chưa gõ được trong {app}"),
+            "Ứng dụng này chạy quyền quản trị nên Windows giấu phím với Vilex. Bấm vào đây để mở Vilex bằng quyền quản trị.",
+        )
+    };
+    let mut data: NotifyIcon = zeroed();
+    data.size = size_of::<NotifyIcon>() as u32;
+    data.hwnd = WINDOW.get();
+    data.id = 1;
+    data.flags = NIF_INFO;
+    data.info_flags = NIIF_INFO;
+    // both end with a 0
+    let copy = |to: &mut [u16], from: &str| {
+        let room = to.len() - 1;
+        for (to, from) in to[..room].iter_mut().zip(from.encode_utf16()) {
+            *to = from;
+        }
+    };
+    copy(&mut data.title, &title);
+    copy(&mut data.info, text);
+    Shell_NotifyIconW(TrayAction::Update as u32, &data) != 0
 }
 
 /// Letter V on red when on, letter E on gray when off, two bars when paused

@@ -120,6 +120,66 @@ const HINTS: &[Hint] = &[
         vi_after: " chó chuột vai mồi ",
         bound: false,
     },
+    // var, the keyword, or vả
+    bound(
+        "var",
+        " vất nhờ cây quả trái lá sung bị ăn phải cho tát đáng ",
+        " lại chăng vào mồm miệng mặt má mỏ cho vỡ đấy ",
+    ),
+    // char, the type, or chả
+    Hint {
+        raw: "char",
+        before: " const unsigned signed static extern inline register volatile wchar kiểu ",
+        after: " const ",
+        vi_before: " giò bún nem bánh cơm cá ăn còn tôi nó em anh mình chúng con tao họ thì mà cũng ",
+        vi_after: " giò biết hiểu thấy có ai là cần phải sao hề được làm muốn thèm còn ra gì bao mấy lẽ lụa cá quế mực bò leo đâu đi mua nghe ăn uống chịu khác vậy ",
+        bound: true,
+    },
+    // xor, the operation, or xỏ
+    Hint {
+        raw: "xor",
+        before: " a b c x y p q phép cổng hàm lệnh toán and or ",
+        after: " and or ",
+        vi_before: "",
+        vi_after: "",
+        bound: false,
+    },
+    // res, short for result, or ré
+    bound(
+        "res",
+        " khóc kêu la hét cười sốt bệnh ",
+        " lên khóc cười ầm to ",
+    ),
+    // chown, the command, or chơn
+    bound(
+        "chown",
+        " chân ",
+        " thành chất chánh ngã ",
+    ),
+    // dir, a folder, or dỉ
+    bound(
+        "dir",
+        " mũi gỉ ",
+        " mũi ",
+    ),
+    // cors, the browser rule, or có
+    Hint {
+        raw: "cors",
+        before: " lỗi bật tắt chặn cấu bị header policy proxy the ",
+        after: " error policy header origin ",
+        vi_before: "",
+        vi_after: "",
+        bound: false,
+    },
+    // conf, a file name ending, or còn
+    Hint {
+        raw: "conf",
+        before: " file tệp nginx ",
+        after: " file ",
+        vi_before: "",
+        vi_after: "",
+        bound: false,
+    },
     // bots or bót
     bound(
         "bots",
@@ -310,7 +370,7 @@ pub(super) const ENGLISH_INITIALS: &str =
 /// English acronyms whose keys give a rare syllable: IMS is not ÍM, POS is not PÓ.
 /// ASAP is not ẤP either, nobody types it that way. Not GIF, UPS or AIS: gì, úp and ái are words people write in capitals
 pub(super) const ENGLISH_ACRONYMS: &str =
-    " asap ats emr ems eof eor gis imf ims inf inr ips ir mis oms os pes pis pos ses sos ufm ux wms ";
+    " asap ats cors emr ems eof eor gis imf ims inf inr ips ir mis oms os pes pis pos ses sos ufm ux wms ";
 
 /// English words that are also a very common Vietnamese word typed with the tone before the vowel mark
 pub(super) const HAT_AFTER_TONE_WORDS: &str = " there these ";
@@ -393,6 +453,18 @@ pub(super) const JOINED_WORDS: &[&str] = &[
 pub(super) fn find_hint(raw: &str) -> Option<&'static Hint> {
     HINTS.iter().find(|h| h.raw.eq_ignore_ascii_case(raw))
 }
+
+/// Names programmers use whose keys give a syllable that is no word, or one that nobody types with these keys:
+/// phẩm is not typed param. They stay as typed everywhere, unless they are all in capitals
+#[rustfmt::skip]
+pub(super) const CODE_NAMES: &str = " argc aux chars curr defs desc dest dirs dist dists dword errp errs espree exe exts foo \
+    fws gsize hooks iff iteratee kws lexer lru nix os param params parm passwd perm perms pos posix props \
+    resp stderr sys syserr thisp toks usageerr usr vars win32 xpos xrefs ypos ";
+
+/// Names in code whose keys are also a word people type: chả, vả, bù, củ, còn. They stay as typed only next to other code,
+/// see typer/code.rs
+#[rustfmt::skip]
+pub(super) const NAMES_BESIDE_CODE: &str = " eof esm sof chown coro res xor asm ast bits buf cas char conf cors cos cur dd ddir deps dir eps exp ifs sin sw tw uri urn var ver ws ";
 
 /// Whether the list contains this whole word, ignoring case
 pub(super) fn listed(list: &str, word: &str) -> bool {

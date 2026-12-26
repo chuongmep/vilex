@@ -131,6 +131,8 @@ impl Rnd {
     }
 }
 
+/// Unix commands that are no word in the English dictionary: chown, also the keys of chơn, a syllable of place names
+const COMMANDS: [&str; 1] = ["chown"];
 /// A group counted separately, where the task has several answers
 const VAGUE: &str = "(Ambiguous, not counted)";
 /// VNI keys of a rare syllable that are far more often a code. On their own they stay as typed
@@ -186,7 +188,7 @@ fn cases(e: &Engine) -> Vec<Case> {
     let mut o: Vec<Case> = vec![];
     let mut r = Rnd(7);
     let word = |b: &str, t: u8| compose(b, t, false);
-    let is_en = |k: &str| e.model.en.contains_key(k);
+    let is_en = |k: &str| e.model.en.contains_key(k) || COMMANDS.contains(&k);
     // Tasks without a single answer: a word typed with no marks, or with the right tone where another more
     // common word only adds a vowel mark or the bar of đ.
     // Vilex guesses here on purpose, so they are counted separately, neither right nor wrong
@@ -1348,7 +1350,7 @@ fn one_method_at_a_time() {
 
 /// keys that are also an English word have two readings on their own
 fn e_has(d: &Data, k: &str) -> bool {
-    d.en.contains(&k)
+    d.en.contains(&k) || COMMANDS.contains(&k)
 }
 
 /// Types through the system input layer: only backspace and insert

@@ -9,6 +9,7 @@ mod item;
 mod taps;
 #[cfg(test)]
 mod tests;
+mod vim;
 
 #[cfg(windows)]
 pub use browser::is_browser;
@@ -21,6 +22,7 @@ pub use config::{config_dir, Config};
 pub use icon::icon_at;
 pub use item::Item;
 pub use taps::{Mod, Tap};
+pub use vim::toggle as toggle_vim;
 
 use config::Stamp;
 use std::{cell::RefCell, path::PathBuf, time::Instant};
@@ -30,6 +32,7 @@ use vilex_core::{
     model::Model,
     typer::{is_word, simulate, Edit, Kind, Typer},
 };
+use vim::Vim;
 
 static MODEL: &[u8] = include_bytes!("../../../model/ship.bin");
 
@@ -72,6 +75,7 @@ pub struct App {
     front: Option<FrontApp>,
     /// that app gets the keys now
     in_front_app: bool,
+    vim: Vim,
 }
 
 /// An app on this computer
@@ -85,6 +89,7 @@ pub struct FrontApp {
 impl App {
     pub fn load() -> App {
         let mut app = App::at(config_dir());
+        vim::update();
         // a pause only lasts until the next launch
         if app.config.paused {
             app.config.paused = false;
@@ -103,6 +108,7 @@ impl App {
             clock: Instant::now(),
             #[cfg(test)]
             waited: 0,
+            vim: Vim::at(dir.clone()),
             config: Config::at(dir),
             seen: [None; 2],
             dirty: false,
@@ -190,6 +196,13 @@ impl App {
         }
     }
 
+    /// The word is over and later letters do not go on with it. After Esc they are commands: Vim waits a moment before it
+    /// leaves Insert mode, and until then Z looks like a letter of the last word
+    pub fn ends_word(&mut self) {
+        self.typer.forget();
+        self.lost = None;
+    }
+
     /// Letters typed after a loss join letters on screen that Vilex does not know: pha, forget, an leaves phaan.
     /// The time tells an accidental click while typing from someone who came back to fix a word
     fn typed_after_loss(&mut self, c: char, now: u128) {
@@ -264,6 +277,8 @@ impl App {
     #[allow(dead_code)] // IBus does not tell which app is in front
     pub fn enter_app(&mut self, app: Option<FrontApp>) -> bool {
         let before = self.mode();
+        // what Vim wrote until now is about the app that was in front
+        self.follow_vim();
         self.in_front_app = app.is_some();
         if app.is_some() {
             self.front = app;
@@ -281,6 +296,31 @@ impl App {
     /// The user turned Vilex off in the app that gets the keys now
     pub fn is_skipping(&self) -> bool {
         self.in_front_app && self.skips_front()
+    }
+
+    /// The app that gets the keys, None if the system does not tell
+    fn key_app(&self) -> Option<&str> {
+        let front = self.front.as_ref().filter(|_| self.in_front_app);
+        front.map(|app| app.id.as_str())
+    }
+
+    fn follow_vim(&mut self) {
+        let front = self.front.as_ref().filter(|_| self.in_front_app);
+        if self.vim.follow(front.map(|app| app.id.as_str())) {
+            self.typer.forget();
+        }
+    }
+
+    /// Vim gets the keys and reads them as commands: dd, ciw, :w
+    pub fn is_vim_command(&mut self) -> bool {
+        self.follow_vim();
+        self.vim.takes(self.key_app())
+    }
+
+    /// The keys go to another window or box from now on
+    #[cfg(target_os = "linux")]
+    pub fn leave_box(&mut self) {
+        self.vim.leave();
     }
 
     fn skips_front(&self) -> bool {
@@ -315,12 +355,17 @@ impl App {
             Item::NewStyle => c.new_style,
             Item::CtrlSwitch => c.ctrl_switch,
             Item::SkipApp => self.skips_front(),
+            Item::Vim => vim::is_installed(),
             _ => false,
         }
     }
 
     /// Switches an on or off setting and saves it
     pub fn toggle(&mut self, item: Item) {
+        if item == Item::Vim {
+            vim::toggle();
+            return;
+        }
         self.sync();
         self.save_words();
         self.typer.forget();
@@ -384,6 +429,10 @@ impl App {
         if self.mode() != Mode::Viet {
             return None;
         }
+        if self.is_vim_command() {
+            self.ends_word();
+            return None;
+        }
         match key {
             Key::Char(c) => {
                 self.typed_after_loss(c, now);
@@ -419,7 +468,7 @@ impl App {
 
     /// Changes the last word to its next reading
     pub fn switch(&mut self) -> Option<Edit> {
-        if self.mode() != Mode::Viet {
+        if self.mode() != Mode::Viet || self.is_vim_command() {
             return None;
         }
         let edit = self.typer.edit_switch(&mut self.engine);

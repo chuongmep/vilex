@@ -22,7 +22,9 @@ pub use params::Params;
 
 use crate::model::{Model, NONE, SENTENCE_START, UNKNOWN};
 use crate::syl::Rules;
-use lexicon::{listed, BEFORE_ENGLISH_NOUN, DATABASE_WORDS, LOAN_WORDS};
+use lexicon::{
+    listed, BEFORE_ENGLISH_NOUN, CODE_NAMES, DATABASE_WORDS, LOAN_WORDS, NAMES_BESIDE_CODE,
+};
 use params::{BASIC_ENGLISH, COMMON_ENGLISH, ENGLISH_STREAK_MAX, SHARED_WORD, SURE_CHANNEL};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -192,6 +194,11 @@ fn next_english_run(run: u8, now: Lang, word: Lang, basic: bool) -> u8 {
     }
 }
 
+/// Names in code whose keys also give a Vietnamese word: char, buf, param
+pub(crate) fn is_code_name(word: &str) -> bool {
+    listed(CODE_NAMES, word) || listed(NAMES_BESIDE_CODE, word)
+}
+
 impl Engine {
     pub fn new(model: Model) -> Engine {
         Engine {
@@ -218,6 +225,15 @@ impl Engine {
 
     fn is_shared(&self, word: &str) -> bool {
         self.is_english(word, SHARED_WORD)
+    }
+
+    pub(crate) fn is_plain_english(&self, word: &str) -> bool {
+        self.is_english(word, COMMON_ENGLISH)
+    }
+
+    /// The user picked a reading for these keys with the switch key
+    pub(crate) fn is_changed(&self, word: &str) -> bool {
+        self.fixed.iter().any(|f| f.0.eq_ignore_ascii_case(word))
     }
 
     pub(crate) fn is_basic(&self, word: &str) -> bool {

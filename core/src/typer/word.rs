@@ -251,7 +251,10 @@ pub(super) fn looks_like_code(run: &[char]) -> bool {
     // YYYY-MM-DD, MM/DD: a date pattern
     let date = matches!(run, [.., 'M', 'M', '-' | '/'] | [.., 'm', 'm', '-' | '/']);
     let path_ahead = run.iter().any(|c| matches!(c, '.' | ':' | '~' | '\\'));
+    // $dir, but not 5$thôi
+    let variable = end == '$' && !(long && run[run.len() - 2].is_ascii_digit());
     matches!(end, '@' | '_' | '\\' | '#')
+        || variable
         || date
         || is_host_with_path(run)
         || run.windows(3).any(|w| w == [':', '/', '/'])
