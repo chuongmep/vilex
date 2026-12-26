@@ -26,6 +26,14 @@ pub struct Size {
     pub h: f64,
 }
 
+/// CFRange
+#[repr(C)]
+#[derive(Default)]
+pub struct Range {
+    pub start: isize,
+    pub len: isize,
+}
+
 #[link(name = "ApplicationServices", kind = "framework")]
 extern "C" {
     pub fn CGEventTapCreate(
@@ -47,9 +55,9 @@ extern "C" {
     pub fn CGEventCreateKeyboardEvent(source: Ptr, key: u16, down: bool) -> Ptr;
     pub fn CGSessionCopyCurrentDictionary() -> Ptr;
     pub fn AXUIElementCopyAttributeValue(element: Ptr, name: Ptr, value: *mut Ptr) -> i32;
-    pub fn AXUIElementCreateSystemWide() -> Ptr;
-    pub fn AXUIElementGetPid(element: Ptr, pid: *mut i32) -> i32;
+    pub fn AXUIElementCreateApplication(pid: i32) -> Ptr;
     pub fn AXUIElementSetMessagingTimeout(element: Ptr, seconds: f32) -> i32;
+    pub fn AXValueGetValue(value: Ptr, kind: u32, result: Ptr) -> u8;
     pub fn AXIsProcessTrustedWithOptions(o: Ptr) -> u8;
     pub static kAXTrustedCheckOptionPrompt: Ptr;
 }

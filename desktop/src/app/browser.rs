@@ -6,10 +6,6 @@
 #[cfg(any(windows, target_os = "macos"))]
 pub const CLEAR: char = '\u{202f}';
 
-/// Spotlight. It never becomes the app in front, so the keyboard has to be asked where the keys go
-#[cfg(target_os = "macos")]
-pub const SPOTLIGHT: &str = "com.apple.Spotlight";
-
 /// Excel fills in the rest of a cell from the cells above it, the same way
 const EXCEL: &str = if cfg!(target_os = "macos") {
     "com.microsoft.excel"

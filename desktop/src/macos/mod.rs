@@ -3,6 +3,7 @@
 mod ffi;
 mod keyboard;
 mod menu;
+mod spotlight;
 mod warnings;
 mod window;
 
