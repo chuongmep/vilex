@@ -18,6 +18,8 @@ static ADDRESS_BAR: AtomicUsize = AtomicUsize::new(0);
 /// differ for a moment, and then the other window must not be mistaken for a password box
 static FOCUSED: AtomicUsize = AtomicUsize::new(0);
 static FOCUS_MOVED: AtomicBool = AtomicBool::new(false);
+/// Goes up with every key or click that may move the cursor: an answer to an older question no longer counts
+static MOVES: AtomicU32 = AtomicU32::new(0);
 /// The thread that asks. 0: not running
 static THREAD: AtomicU32 = AtomicU32::new(0);
 
@@ -54,7 +56,18 @@ pub fn in_address_bar() -> bool {
 /// A key such as Ctrl+L is about to move the cursor, most likely to the address bar. The answer may take a while on a
 /// busy computer, so take it as such until then
 pub fn leaves_page() {
-    ADDRESS_BAR.store(unsafe { GetForegroundWindow() } as usize, Relaxed);
+    cursor_moves_to(unsafe { GetForegroundWindow() } as usize);
+}
+
+/// Enter, Tab or a click is about to move the cursor, maybe from the address bar into a page. A page that just opened may
+/// take seconds to answer
+pub fn leaves_address_bar() {
+    cursor_moves_to(0);
+}
+
+fn cursor_moves_to(bar: usize) {
+    MOVES.fetch_add(1, Relaxed);
+    ADDRESS_BAR.store(bar, Relaxed);
     unsafe { PostThreadMessageW(THREAD.load(Relaxed), WM_NULL, 0, 0) };
 }
 
@@ -115,7 +128,7 @@ unsafe fn watch(automation: Ptr) {
             if msg.msg == WM_QUIT {
                 return;
             }
-            // from leaves_page. Asking right now would only find the old box
+            // from cursor_moves_to. Asking right now would only find the old box
             ask_again |= msg.msg == WM_NULL;
             DispatchMessageW(&msg);
         }
@@ -134,6 +147,7 @@ unsafe extern "system" fn on_focus(_: Ptr, _: u32, hwnd: Ptr, _: i32, _: i32, _:
 
 unsafe fn check_focus(automation: Ptr) {
     let window = FOCUSED.load(Relaxed);
+    let moves = MOVES.load(Relaxed);
     let element = focused_element(automation);
     let mark = |yes: bool| if yes { window } else { 0 };
     let secret = element.is_some_and(|element| is_password(element));
@@ -141,7 +155,9 @@ unsafe fn check_focus(automation: Ptr) {
     let bar = element.is_some_and(|e| {
         is_browser_window(window) && is_text_box(e) && is_in_page(automation, e) == Some(false)
     });
-    ADDRESS_BAR.store(mark(bar), Relaxed);
+    if moves == MOVES.load(Relaxed) {
+        ADDRESS_BAR.store(mark(bar), Relaxed);
+    }
     if let Some(element) = element {
         release(element);
     }

@@ -3,7 +3,7 @@
 use super::{
     admin,
     ffi::*,
-    password::{in_address_bar, in_password_field, leaves_page},
+    password::{in_address_bar, in_password_field, leaves_address_bar, leaves_page},
     tray, WM_SYNC, WM_TAP,
 };
 use crate::app::{is_browser, is_jetbrains, with, App, FrontApp, Key, Mod, CLEAR};
@@ -111,6 +111,9 @@ unsafe extern "system" fn on_mouse(code: i32, wparam: usize, lparam: isize) -> i
     );
     if code == 0 && pressed {
         with(|a| a.press(Key::Other));
+        if BROWSER.get() {
+            leaves_address_bar();
+        }
     }
     CallNextHookEx(null_mut(), code, wparam, lparam)
 }
@@ -169,6 +172,9 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
     if BROWSER.get() && (vk == VK_F6 || shortcut && moves_cursor_away(vk)) {
         leaves_page();
     }
+    if vk == VK_ESCAPE && !shortcut {
+        with(App::escape);
+    }
     let key = match vk {
         _ if shortcut => Key::Other,
         VK_BACK => Key::Backspace,
@@ -179,11 +185,14 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
         _ => typed_char(event, front).map_or(Key::Other, Key::Char),
     };
     let resend = matches!(key, Key::Close);
-    let Some(edit) = with(|a| a.press(key)) else {
-        return false;
-    };
-    send(&edit, resend.then_some((vk, event.scan as u16)));
-    true
+    let edit = with(|a| a.press(key));
+    if let Some(edit) = &edit {
+        send(edit, resend.then_some((vk, event.scan as u16)));
+    }
+    if BROWSER.get() && resend {
+        leaves_address_bar();
+    }
+    edit.is_some()
 }
 
 /// Together with Ctrl or Alt this key may move the cursor to the address bar or another box: Ctrl+L, Ctrl+T, Alt+D.
