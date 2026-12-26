@@ -233,6 +233,31 @@ struct Outcome {
     keys: String,
 }
 
+/// Like Linux with temporary text: the app gets only what no later key changes
+fn hand_over_all(e: &mut Engine, keys: &str) -> Vec<String> {
+    e.reset();
+    let (mut t, mut shown) = (Typer::tail(), vec![]);
+    let (mut app, mut waiting) = (String::new(), String::new());
+    for c in keys.chars() {
+        if c == BACK {
+            t.edit_backspace();
+            // the app deletes by itself when no temporary text is left
+            if waiting.is_empty() {
+                app.pop();
+            }
+        } else {
+            t.edit_key(e, c);
+        }
+        let (ready, rest) = t.hand_over();
+        app += &ready;
+        waiting = rest;
+        if !c.is_alphanumeric() && c != BACK {
+            shown.push(format!("{app}{waiting}"));
+        }
+    }
+    shown
+}
+
 fn type_all(e: &mut Engine, keys: &str, system: bool) -> Vec<String> {
     e.reset();
     let mut shown = vec![];
@@ -306,6 +331,10 @@ fn run(e: &mut Engine, text: &str, hand: Hand, seed: u64) -> Outcome {
     }
     keys.push(' ');
     let shown = type_all(e, &keys, seed % 2 == 0);
+    if seed.is_multiple_of(4) {
+        let handed = hand_over_all(e, &keys);
+        assert_eq!(handed.last(), shown.last(), "handed over early: {keys}");
+    }
     let words = |s: &str| -> Vec<String> {
         let words = pieces(s).into_iter().filter(|p| p.0);
         words.map(|p| p.1).collect()

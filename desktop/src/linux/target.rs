@@ -1,0 +1,268 @@
+//! How to fix text in the app with the cursor.
+//!
+//! Temporary text (preedit) never needs a fix, but the app does not have the word yet: a terminal does not see the key,
+//! an editor shows no suggestions, and Qt apps throw the word away when the user goes to another window.
+
+use super::ffi::Ptr;
+use std::{
+    collections::VecDeque,
+    ffi::{c_char, c_int, c_ulong, c_void, CStr},
+    ptr::null_mut,
+    time::{Duration, Instant},
+};
+
+/// IBUS_CAP_SURROUNDING_TEXT: the app can delete letters before the cursor when told so
+const CAN_DELETE: u32 = 1 << 5;
+/// IBUS_INPUT_PURPOSE_TERMINAL
+const TERMINAL: u32 = 10;
+/// GTK apps with web pages inside, where deleting was never tried
+const UNTRIED: &[&str] = &[
+    "firefox",
+    "thunderbird",
+    "librewolf",
+    "zen",
+    "epiphany",
+    "org.gnome.epiphany",
+];
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Way {
+    /// keep the word in the temporary text area. Also for everything unknown
+    Preedit,
+    /// the app deletes when told so. It does this in order with the text it gets
+    Surrounding,
+    /// press Backspace. Only where a key sent by Vilex cannot be overtaken by the text after it. Chrome, Electron and
+    /// other GTK apps put such keys in a queue, and then the wrong letter would go
+    Backspace,
+    /// a terminal: the character of the Backspace key, as text
+    DeleteChar,
+}
+
+/// What IBus tells about the box with the cursor
+pub struct Target {
+    client: String,
+    pub capabilities: u32,
+    pub purpose: u32,
+}
+
+impl Target {
+    pub const fn new() -> Target {
+        Target {
+            client: String::new(),
+            capabilities: 0,
+            purpose: 0,
+        }
+    }
+
+    /// IBus tells the capabilities and the purpose again only when they differ from the last box
+    pub fn enter(&mut self, client: String) {
+        self.client = client;
+    }
+
+    pub fn way(&self) -> Way {
+        // gtk3-im:mousepad
+        let (kind, app) = self.client.split_once(':').unwrap_or((&self.client, ""));
+        match kind {
+            "gtk3-im" | "gtk4-im" if self.purpose == TERMINAL => Way::DeleteChar,
+            "gtk3-im" | "gtk4-im" => {
+                let can = self.capabilities & CAN_DELETE != 0 && !UNTRIED.contains(&app);
+                if can {
+                    Way::Surrounding
+                } else {
+                    Way::Preedit
+                }
+            }
+            "QIBusInputContext" => Way::Backspace,
+            // Kitty
+            "GLFW_Application" => Way::DeleteChar,
+            // xim among them: xterm and Alacritty lost letters when Vilex pressed Backspace while keys were coming in
+            _ => Way::Preedit,
+        }
+    }
+}
+
+/// The text before the cursor as it was after each of the latest keys
+pub struct Trail(VecDeque<(Instant, Vec<char>)>);
+
+impl Trail {
+    /// The app tells about a letter at most this long after the next one
+    const LATE: Duration = Duration::from_millis(700);
+    /// Enough to tell two places apart
+    const LENGTH: usize = 20;
+
+    pub const fn new() -> Trail {
+        Trail(VecDeque::new())
+    }
+
+    /// text is about to change
+    pub fn leave(&mut self, text: &[char]) {
+        let now = Instant::now();
+        self.0.retain(|(at, _)| now - *at < Self::LATE);
+        let end = &text[text.len().saturating_sub(Self::LENGTH)..];
+        self.0.push_back((now, end.to_vec()));
+    }
+
+    /// The app tells this text before the cursor: is it the text Vilex knows, or was it a moment ago?
+    pub fn leads_to(&self, text: &[char], told: &str) -> bool {
+        let told: Vec<char> = told.chars().rev().take(Self::LENGTH).collect();
+        let fits = |text: &[char]| {
+            let same = |(a, b): (&char, &char)| a == b || a.is_whitespace() && b.is_whitespace();
+            text.is_empty() || !told.is_empty() && text.iter().rev().zip(&told).all(same)
+        };
+        let recent = |(at, _): &&(Instant, Vec<char>)| at.elapsed() < Self::LATE;
+        fits(text) || self.0.iter().filter(recent).any(|(_, text)| fits(text))
+    }
+}
+
+// ---- the window of an XIM app, which IBus only calls xim
+
+#[link(name = "dl")]
+extern "C" {
+    fn dlopen(name: *const c_char, flags: c_int) -> Ptr;
+    fn dlsym(library: Ptr, name: *const c_char) -> *mut c_void;
+}
+
+#[repr(C)]
+struct ClassHint {
+    name: *mut c_char,
+    class: *mut c_char,
+}
+
+unsafe extern "C" fn ignore_error(_: Ptr, _: Ptr) -> c_int {
+    0
+}
+
+/// Window class such as jetbrains-idea. Empty if this is not an XIM app
+pub unsafe fn window_class(client: &str) -> String {
+    if client != "xim" {
+        return String::new();
+    }
+    find_class().unwrap_or_default()
+}
+
+/// Opened only when needed, so that Vilex runs on computers without X11 too
+unsafe fn find_class() -> Option<String> {
+    type OnError = unsafe extern "C" fn(Ptr, Ptr) -> c_int;
+    type SetErrorHandler = unsafe extern "C" fn(OnError) -> Ptr;
+    type OpenDisplay = unsafe extern "C" fn(*const c_char) -> Ptr;
+    type CloseDisplay = unsafe extern "C" fn(Ptr) -> c_int;
+    type GetInputFocus = unsafe extern "C" fn(Ptr, *mut c_ulong, *mut c_int) -> c_int;
+    type GetClassHint = unsafe extern "C" fn(Ptr, c_ulong, *mut ClassHint) -> c_int;
+    type QueryTree = unsafe extern "C" fn(
+        Ptr,
+        c_ulong,
+        *mut c_ulong,
+        *mut c_ulong,
+        *mut *mut c_ulong,
+        *mut u32,
+    ) -> c_int;
+    type Free = unsafe extern "C" fn(Ptr) -> c_int;
+
+    const RTLD_LAZY: c_int = 1;
+    let library = dlopen(c"libX11.so.6".as_ptr(), RTLD_LAZY);
+    if library.is_null() {
+        return None;
+    }
+    let find = |name: &CStr| {
+        let found = dlsym(library, name.as_ptr());
+        (!found.is_null()).then_some(found)
+    };
+    let set_error_handler: SetErrorHandler = std::mem::transmute(find(c"XSetErrorHandler")?);
+    let open: OpenDisplay = std::mem::transmute(find(c"XOpenDisplay")?);
+    let close: CloseDisplay = std::mem::transmute(find(c"XCloseDisplay")?);
+    let get_focus: GetInputFocus = std::mem::transmute(find(c"XGetInputFocus")?);
+    let get_class: GetClassHint = std::mem::transmute(find(c"XGetClassHint")?);
+    let query_tree: QueryTree = std::mem::transmute(find(c"XQueryTree")?);
+    let free: Free = std::mem::transmute(find(c"XFree")?);
+
+    // Without this a window that closes right now would end Vilex
+    set_error_handler(ignore_error);
+    let display = open(null_mut());
+    if display.is_null() {
+        return None;
+    }
+    let (mut window, mut revert) = (0, 0);
+    get_focus(display, &mut window, &mut revert);
+    let mut class = None;
+    // the class may be on a window around the one with the keys. 0 and 1 are not windows
+    while window > 1 && class.is_none() {
+        let mut hint = ClassHint {
+            name: null_mut(),
+            class: null_mut(),
+        };
+        if get_class(display, window, &mut hint) != 0 {
+            class = Some(CStr::from_ptr(hint.class).to_string_lossy().into_owned());
+            free(hint.name.cast());
+            free(hint.class.cast());
+            break;
+        }
+        let (mut root, mut parent, mut children, mut count) = (0, 0, null_mut(), 0);
+        let found = query_tree(
+            display,
+            window,
+            &mut root,
+            &mut parent,
+            &mut children,
+            &mut count,
+        );
+        if !children.is_null() {
+            free(children.cast());
+        }
+        window = if found == 0 || parent == root {
+            0
+        } else {
+            parent
+        };
+    }
+    close(display);
+    class
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn way(client: &str, capabilities: u32, purpose: u32) -> Way {
+        let mut target = Target::new();
+        (target.capabilities, target.purpose) = (capabilities, purpose);
+        target.enter(client.into());
+        target.way()
+    }
+
+    /// As IBus 1.5.29 told for the real apps
+    #[test]
+    fn ways() {
+        for (client, capabilities, purpose, want) in [
+            ("gtk3-im:mousepad", 41, 0, Way::Surrounding),
+            ("gtk4-im:gnome-text-editor", 41, 0, Way::Surrounding),
+            ("gtk3-im:code", 9, 0, Way::Preedit),
+            ("gtk3-im:firefox", 41, 0, Way::Preedit),
+            ("gtk3-im:xfce4-terminal", 9, 10, Way::DeleteChar),
+            ("QIBusInputContext", 41, 0, Way::Backspace),
+            ("GLFW_Application", 9, 0, Way::DeleteChar),
+            ("xim", 8, 0, Way::Preedit),
+            ("gnome-shell", 41, 0, Way::Preedit),
+            ("", 41, 0, Way::Preedit),
+        ] {
+            assert_eq!(way(client, capabilities, purpose), want, "{client}");
+        }
+    }
+
+    #[test]
+    fn notices_that_the_cursor_moved() {
+        let chars = |s: &str| s.chars().collect::<Vec<_>>();
+        let mut trail = Trail::new();
+        assert!(trail.leads_to(&[], "đi học"));
+        assert!(trail.leads_to(&chars("học"), "đi học"));
+        // text that was there before Vilex, and a line that starts in the middle of what Vilex knows
+        assert!(trail.leads_to(&chars("đi học"), "học"));
+        assert!(trail.leads_to(&chars("đi học"), "đi\u{a0}học"));
+        assert!(!trail.leads_to(&chars("học"), "đi"));
+        assert!(!trail.leads_to(&chars("học"), ""));
+        // the app is one letter late
+        trail.leave(&chars("ho"));
+        assert!(trail.leads_to(&chars("hoc"), "đi ho"));
+        trail.0[0].0 -= Trail::LATE;
+        assert!(!trail.leads_to(&chars("hoc"), "đi ho"));
+    }
+}

@@ -17,11 +17,26 @@ impl Edit {
         self.delete == 0 && self.insert.is_empty()
     }
 
+    /// This edit and then another, as one
+    pub fn then(mut self, next: Edit) -> Edit {
+        let kept = self.insert.chars().count().saturating_sub(next.delete);
+        self.delete += next.delete.saturating_sub(self.insert.chars().count());
+        self.insert = self.insert.chars().take(kept).collect();
+        self.insert.push_str(&next.insert);
+        self
+    }
+
     /// Does this to the end of a piece of text
     pub fn apply(&self, text: &mut Vec<char>) {
         text.truncate(text.len().saturating_sub(self.delete));
         text.extend(self.insert.chars());
     }
+}
+
+/// How many letters at the start of this text no later key can change: consonants, but not d and w, which give đ and ư
+fn certain_start(text: &[char]) -> usize {
+    let certain = |c: &char| !is_word(*c) || "bcfghjklmnpqrstvxz".contains(c.to_ascii_lowercase());
+    text.iter().take_while(|c| certain(c)).count()
 }
 
 impl Typer {
@@ -35,8 +50,29 @@ impl Typer {
         self.text.clear();
         self.pos = 0;
         self.sent = 0;
+        self.given = 0;
         self.skip = false;
         self.forget_words();
+    }
+
+    /// An arrow key moves the cursor by one character. false: past the text Vilex knows
+    pub fn step(&mut self, right: bool) -> bool {
+        let to = if right {
+            self.pos + 1
+        } else {
+            self.pos.wrapping_sub(1)
+        };
+        // before sent the app has the text already, and there is nothing to go back to
+        if self.text.is_empty() || !(self.sent..=self.text.len()).contains(&to) {
+            return false;
+        }
+        self.pos = to;
+        true
+    }
+
+    /// The cursor stands where Vilex left off, so the next key goes on with the last word
+    pub fn is_at_end(&self) -> bool {
+        self.pos == self.text.len()
     }
 
     pub fn edit_key(&mut self, engine: &mut Engine, c: char) -> Edit {
@@ -97,6 +133,19 @@ impl Typer {
         let ready = string(&self.text[self.sent..from]);
         self.sent = from;
         (ready, string(&self.text[from..]))
+    }
+
+    /// Like split, but hands over the first consonants of the last words as well. They stay the same whatever comes next,
+    /// so an app that waits for a single key gets it: q in less. Do not mix with split
+    pub fn hand_over(&mut self) -> (String, String) {
+        let before = self.sent;
+        let (_, rest) = self.split();
+        let rest: Vec<char> = rest.chars().collect();
+        // deleting may have taken letters of the app back
+        let had = (before + self.given).min(self.text.len());
+        let to = (self.sent + certain_start(&rest)).max(had);
+        self.given = to - self.sent;
+        (string(&self.text[had..to]), string(&self.text[to..]))
     }
 
     /// Runs f, then compares the text before and after to see what the app must change
