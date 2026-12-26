@@ -10,6 +10,7 @@ use std::{
     cell::Cell,
     ffi::c_void,
     ptr::null_mut,
+    thread,
     time::{Duration, Instant},
 };
 
@@ -25,12 +26,17 @@ const MAX_BEFORE: usize = 64;
 const CF_RANGE: u32 = 4;
 /// kAXErrorNoValue
 const NO_VALUE: i32 = -25212;
+/// Wait at most this long for an app that starts to tell where its cursor is, and look this often
+const WAKE_WAIT: Duration = Duration::from_millis(200);
+const WAKE_STEP: Duration = Duration::from_millis(5);
 
 thread_local! {
     /// the latest answer, until the cursor may have moved to another box
     static IN_PAGE: Cell<Option<(bool, Instant)>> = const { Cell::new(None) };
     /// the latest line in the diagnostic log, which stays short this way
     static NOTED: Cell<&'static str> = const { Cell::new("") };
+    /// the last process that wake_and_read waited for
+    static WOKEN: Cell<i32> = const { Cell::new(0) };
 }
 
 /// A click, a shortcut, Enter or another app: ask again before the next fix
@@ -78,24 +84,42 @@ pub unsafe fn text_before() -> Option<String> {
     }
     let pool = objc_autoreleasePoolPush();
     let app = front();
-    let before = match attribute(app, "AXFocusedUIElement") {
-        Ok(element) => read_before(element),
-        Err(NO_VALUE) => {
-            wake(app);
-            None
-        }
-        Err(_) => None,
-    };
+    let before = read_focused(app).or_else(|| wake_and_read(app));
     CFRelease(app);
     objc_autoreleasePoolPop(pool);
     before
 }
 
-/// Apps built with Electron, such as Claude, only name the box with the cursor after a program asks them to, and then
-/// need about two seconds. Too late for this word, so leave it on for the next one. Other apps refuse and stay as they are
-unsafe fn wake(app: Ptr) {
+unsafe fn read_focused(app: Ptr) -> Option<String> {
+    attribute(app, "AXFocusedUIElement")
+        .ok()
+        .and_then(|element| read_before(element))
+}
+
+/// Chrome and apps built with Electron, such as Claude, only name the box with the cursor after a program asks for the
+/// role of the app. They need about 50 ms for it, so wait. An app that still does not tell is not waited for again until
+/// another app has been
+unsafe fn wake_and_read(app: Ptr) -> Option<String> {
+    let mut pid = 0;
+    AXUIElementGetPid(app, &mut pid);
+    if WOKEN.replace(pid) == pid {
+        return None;
+    }
+    if let Ok(role) = attribute(app, "AXRole") {
+        CFRelease(role);
+    }
+    let start = Instant::now();
+    while start.elapsed() < WAKE_WAIT {
+        thread::sleep(WAKE_STEP);
+        let before = read_focused(app);
+        if before.is_some() {
+            return before;
+        }
+    }
+    // some Electron apps may only know this. It takes about two seconds, so it helps the next word. Others refuse it
     let yes = msg!(class(c"NSNumber"), c"numberWithBool:", 1 => i8);
     AXUIElementSetAttributeValue(app, string("AXManualAccessibility"), yes);
+    None
 }
 
 /// Releases element
