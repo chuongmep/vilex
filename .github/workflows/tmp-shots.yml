@@ -1,0 +1,12 @@
+name: tmp-shots
+on: { push: { branches: [claude/tmp-windows-shots] } }
+permissions: { contents: read }
+jobs:
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: cd desktop; cargo build 2>&1 | Select-Object -Last 1; cd ..; powershell -NoProfile -File .github/tmp/shots.ps1; exit 0
+      - uses: actions/upload-artifact@v7
+        with: { name: shots, path: out }
