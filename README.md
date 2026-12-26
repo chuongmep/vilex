@@ -91,6 +91,7 @@ To get a new version, click Update in the Vilex window or run the command again.
 | Close the window | Vilex keeps running in the tray or the menu bar |
 | Pause | Leaves every key to the system's other input methods |
 | Turn off in this app, in the tray or menu bar menu | Vilex stays off in the app you were using, such as a game or Photoshop, and works everywhere else. Choose it again to turn Vilex back on there. Windows and macOS only |
+| A notice at the top of the menu, on macOS | Another app has secure input on, which stops every input method, or macOS is correcting spelling and may change words you just typed. Click the second one to open Keyboard settings |
 
 ## Please note
 
