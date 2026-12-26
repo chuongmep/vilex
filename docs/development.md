@@ -134,6 +134,8 @@ Acronyms such as GIF, URI and UPS stay as typed next to a word in small letters,
 
 Short forms with đ from that round now work: ddc, ddt, sddt, d9c, D9T, HDDLDD and amounts of money such as 10.000d9. English next to them (the ddc file, install ddt, dd if=) and dates keep their letters. The word lists are SHORT_FORMS, ENGLISH_SHORT_FORMS and BEFORE_ENGLISH_NOUN in core/src/engine/lexicon.rs.
 
+Foreign names whose keys give a syllable, such as Musk and Pari, are in FOREIGN_NAMES in lexicon.rs. A syllable the model has never seen, typed with a capital and with its marks late or changed, is read as a name too: Hamas, Trojan.
+
 The single reports of that round work too: looongf, hijc, khphas, qcaos, horoo, nheree, a0 followed by Backspace, and codes such as e3e and e2e. Acronyms with the keys of a rare syllable, such as IMS and POS, are in ENGLISH_ACRONYMS. GIF, UPS and AIS are not, because gì, úp and ái are words people write in capitals. They are in ACRONYMS_BESIDE_SMALL.
 
 Chat spelling: qas gives qá (quá without u), and so do qaf and qar. An English sentence keeps qas, and QAs and qa1 always stay as typed.
