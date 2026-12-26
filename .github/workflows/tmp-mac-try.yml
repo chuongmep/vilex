@@ -1,9 +1,10 @@
 name: tmp-mac-try
-on: { push: { branches: [claude/tmp-mac-try] } }
+on: { push: { branches: [claude/tmp-mac-try-two] } }
 permissions: { contents: read }
 jobs:
   mac:
-    runs-on: macos-latest
+    runs-on: ${{ matrix.os }}
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-14] } }
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
