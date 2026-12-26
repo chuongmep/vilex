@@ -1,0 +1,24 @@
+name: tmp-main4
+on: { push: { branches: [claude/project-thread-gx3u4r], paths: [.github/workflows/tmp-main4.yml] } }
+permissions: { contents: read, actions: read }
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix: { app: [chrome, pyc] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq --no-install-recommends ibus ibus-gtk3 libibus-1.0-dev dbus-x11 openbox xdotool xclip xvfb imagemagick x11-utils fonts-noto-core libxtst6 libxi6 libxrender1 >/dev/null 2>&1
+          (cd desktop && cargo build --release 2>&1 | tail -2 && sudo cp target/release/vilex /usr/local/bin/)
+          sudo mkdir -p /usr/share/ibus/component; vilex --xml | sudo tee /usr/share/ibus/component/vilex.xml | head -3
+          vilex --phien-ban
+          sudo mkdir -p /tmp/kt; sudo chown $USER /tmp/kt; cp -r .github/tmp/* /tmp/kt/
+          if [ ${{ matrix.app }} = pyc ]; then
+            U=$(curl -s 'https://data.services.jetbrains.com/products/releases?code=PCC&latest=true&type=release' | python3 -c "import json,sys;print(json.load(sys.stdin)['PCC'][0]['downloads']['linux']['link'])"); echo $U; mkdir -p /tmp/pycharm; curl -sL $U | tar xz -C /tmp/pycharm --strip-components=1
+            printf '%s\n' '-Djb.privacy.policy.text=<!--999.999-->' '-Djb.consents.confirmation.enabled=false' '-Didea.trust.all.projects=true' '-Didea.initially.ask.config=never' '-Dide.show.tips.on.startup.default.value=false' >> /tmp/pycharm/bin/pycharm64.vmoptions
+          fi
+          google-chrome --version
+          python3 /tmp/kt/server.py 21 & sleep 1; bash /tmp/kt/go.sh 21 ${{ matrix.app }} | cut -c1-90000
