@@ -55,6 +55,7 @@ pub const VK_DELETE: u16 = 0x2E;
 pub const VK_LWIN: u16 = 0x5B;
 pub const VK_RWIN: u16 = 0x5C;
 pub const VK_F6: u16 = 0x75;
+pub const VK_ESCAPE: u16 = 0x1B;
 pub const VK_NUMLOCK: u16 = 0x90;
 pub const VK_SCROLL: u16 = 0x91;
 pub const VK_LSHIFT: u16 = 0xA0;

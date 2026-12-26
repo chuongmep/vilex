@@ -312,14 +312,17 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
         return false;
     }
     // the letters go to Vim itself, not to the temporary text area
-    if with(App::is_vim_command) {
+    let key = meaning(keyval, state);
+    if keyval == keys::ESCAPE && state & SHORTCUT == 0 {
+        with(App::escape);
+    }
+    if with(|a| a.is_vim_command(key)) {
         with(App::not_a_tap);
         if is_writing() {
             flush(engine);
         }
         return false;
     }
-    let key = meaning(keyval, state);
     let way = TARGET.with_borrow(Target::way);
     if way != Way::Preedit {
         // the app just changed from temporary text to this

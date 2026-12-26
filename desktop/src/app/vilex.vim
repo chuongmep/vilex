@@ -8,54 +8,61 @@ let s:file = '@FILE@'
 " the Vim of Git for Windows has other process numbers than Windows
 let s:id = has('win32unix') ? 0 : getpid()
 let s:told = ''
-let s:text = 0
+let s:word = 'commands'
 
-function! s:Write(text) abort
-  let l:word = a:text ? 'text' : 'commands'
-  if l:word !=# s:told
-    let s:told = l:word
+" commands: the keys are commands. insert: they are text until Esc. text: they are text
+function! s:Write(word) abort
+  if a:word !=# s:told
+    let s:told = a:word
     try
-      call writefile([l:word . ' ' . s:id], s:file, 'S')
+      call writefile([a:word . ' ' . s:id], s:file, 'S')
     catch
     endtry
   endif
 endfunction
 
-function! s:Tell(text) abort
-  let s:text = a:text
-  call s:Write(a:text)
+function! s:Tell(word) abort
+  let s:word = a:word
+  call s:Write(a:word)
 endfunction
 
 " Another window, a shell or another Vim may have written in between
 function! s:Again() abort
   let s:told = ''
-  call s:Write(s:text)
+  call s:Write(s:word)
 endfunction
 
 " Insert, Replace, Select and Terminal take text. So do / and ?, but not :
 function! s:Mode(mode) abort
   let l:first = a:mode[0]
-  call s:Tell(l:first ==# 'c' ? getcmdtype() =~# '[/?@]' : l:first =~# "[iRsSt\<C-S>]")
+  if l:first ==# 'c'
+    call s:Tell(getcmdtype() =~# '[/?@]' ? 'insert' : 'commands')
+  elseif l:first ==# 't'
+    " Esc goes to the program in the terminal
+    call s:Tell('text')
+  else
+    call s:Tell(l:first =~# "[iRsS\<C-S>]" ? 'insert' : 'commands')
+  endif
 endfunction
 
 augroup vilex
   autocmd!
   autocmd VimEnter * call s:Again()
-  autocmd VimLeave * call s:Write(1)
+  autocmd VimLeave * call s:Write('text')
   if exists('##ModeChanged')
     autocmd ModeChanged * call s:Mode(v:event.new_mode)
   else
-    autocmd InsertEnter * call s:Tell(1)
-    autocmd InsertLeave * call s:Tell(0)
+    autocmd InsertEnter * call s:Tell('insert')
+    autocmd InsertLeave * call s:Tell('commands')
   endif
   if exists('##CmdlineEnter')
-    autocmd CmdlineEnter * call s:Tell(expand('<afile>') =~# '[/?@]')
-    autocmd CmdlineLeave * call s:Tell(0)
+    autocmd CmdlineEnter * call s:Tell(expand('<afile>') =~# '[/?@]' ? 'insert' : 'commands')
+    autocmd CmdlineLeave * call s:Tell('commands')
   endif
-  autocmd FocusLost * call s:Write(1)
+  autocmd FocusLost * call s:Write('text')
   autocmd FocusGained * call s:Again()
   if exists('##VimSuspend')
-    autocmd VimSuspend * call s:Write(1)
+    autocmd VimSuspend * call s:Write('text')
     autocmd VimResume * call s:Again()
   endif
 augroup END

@@ -277,7 +277,7 @@ unsafe fn handle_key(proxy: Ptr, event: Ptr) -> bool {
         with(|a| {
             a.forgetting(match code {
                 _ if shortcut => "shortcut",
-                keys::ESCAPE => return a.ends_word(),
+                keys::ESCAPE => return a.escape(),
                 _ => "arrow or other key",
             })
         });
