@@ -214,4 +214,11 @@ def vimfast():
     global VIMS
     VIMS=[('ddohocj !odd','hai ba\nhọc \nđ\nbon\n'),('ohocj !odd','mot nam\nhọc \nđ\nhai ba\nbon\n')]*8+[('ohocj !odd','mot nam\nhọc \nđ\nhai ba\nbon\n'),('ddohocj !odd','hai ba\nhọc \nđ\nbon\n'),('odd','mot nam\nđ\nhai ba\nbon\n'),('ohocj baif','mot nam\nhọc bài\nhai ba\nbon\n'),('ciwtooi ','tôi  nam\nhai ba\nbon\n'),('dwitooi ','tôi nam\nhai ba\nbon\n'),('dd','hai ba\nbon\n'),('ohocj !uddddohocj ','bon\nhọc \n')]
     vimgit()
+def cold():
+    for i in range(6):
+        old=windows(); pop([PF+r'\Google\Chrome\Application\chrome.exe']+CH('co%d'%i)+['about:blank']); h=front(old,40); time.sleep(6)
+        for j in range(2):
+            STATE.clear(); combo('l'); setclip('http://127.0.0.1:8000/index.html?k=trim&%d'%j); combo('v'); keys('\n'); time.sleep(1.5); keys(MAIN); rep('Chrome just opened %d'%i,'trim page %d'%j,settled(),WMAIN)
+        for w in ['cos ','suwar ']: bar('Chrome just opened',w)
+        close(h); S.run('taskkill /f /im chrome.exe',shell=True,stdout=S.DEVNULL,stderr=S.DEVNULL); time.sleep(1)
 APPS={n:f for n,f in list(globals().items()) if callable(f)}
