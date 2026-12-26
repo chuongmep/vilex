@@ -259,8 +259,8 @@ pub(super) const HAT_AFTER_TONE_WORDS: &str = " there these ";
 /// More acronyms, whose keys give a syllable people do write in capitals: GIF or GÌ, UPS or ÚP. They stay as typed
 /// only next to a word in small letters, where nobody writes a lone Vietnamese word in capitals
 pub(super) const ACRONYMS_BESIDE_SMALL: &str =
-    " af ais aix asc bof cups dasd ddb dde dos eps gif hex ifs luks mips posix tar ucs ups uri \
-    urn vax vips wmf xor zwj zws ";
+    " af ais aix arn asc bof boj cfo coo cups dasd ddb dde dos eps gif hex hof ifs luks mas mips mos \
+    posix tar ucs ups uri urn vax vips wmf xor zwj zws ";
 
 /// English words in small letters that start with dd and have no vowel
 pub(super) const ENGLISH_SHORT_FORMS: &str = " ddl ddr dds ddp ddx ddns ";
