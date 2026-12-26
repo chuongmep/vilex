@@ -1,6 +1,6 @@
 //! Event tap: receives keys and mouse for the whole computer, fixes text with synthetic keys.
 
-use super::{ffi::*, menu::refresh, spotlight};
+use super::{ffi::*, focus, menu::refresh, spotlight};
 use crate::app::{is_browser, with, App, FrontApp, Item, Key, Mod, Tap, CLEAR};
 use std::{cell::Cell, ptr::null_mut};
 use vilex_core::typer::Edit;
@@ -182,6 +182,7 @@ unsafe extern "C" fn on_event(proxy: Ptr, kind: u32, event: Ptr, _: Ptr) -> Ptr 
         }
         // mouse
         _ => {
+            focus::moved();
             with(|a| {
                 a.forgetting("mouse click");
                 a.press(Key::Other)
@@ -249,7 +250,9 @@ unsafe fn handle_key(proxy: Ptr, event: Ptr) -> bool {
         keys::RETURN | keys::TAB | keys::KEYPAD_ENTER => Key::Close,
         _ => typed_char(event).map_or(Key::Other, Key::Char),
     };
+    let close = matches!(key, Key::Close);
     if matches!(key, Key::Other) {
+        focus::moved();
         with(|a| {
             a.forgetting(if shortcut {
                 "shortcut"
@@ -258,13 +261,15 @@ unsafe fn handle_key(proxy: Ptr, event: Ptr) -> bool {
             })
         });
     }
-    let close = matches!(key, Key::Close);
-    let Some(edit) = with(|a| a.press(key)) else {
-        return false;
-    };
-    send(proxy, &edit);
+    let edit = with(|a| a.press(key));
+    if let Some(edit) = &edit {
+        send(proxy, edit);
+    }
+    if close {
+        focus::moved();
+    }
     // the corrected text goes first, then Enter or Tab as usual
-    !close
+    edit.is_some() && !close
 }
 
 unsafe fn typed_char(event: Ptr) -> Option<char> {
@@ -300,7 +305,10 @@ unsafe fn send(proxy: Ptr, edit: &Edit) {
     if delete > 0 && spotlight::may_suggest() {
         // removes only the filled-in text
         post(proxy, keys::FORWARD_DELETE as u16, &[]);
-    } else if delete > 0 && front_app().is_some_and(|app| is_browser(&app.id)) {
+    } else if delete > 0
+        && front_app().is_some_and(|app| is_browser(&app.id))
+        && focus::in_page() != Some(true)
+    {
         post(proxy, 0, &[CLEAR as u16]);
         delete += 1;
     }

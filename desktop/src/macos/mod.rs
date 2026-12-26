@@ -1,6 +1,7 @@
 //! macOS: an event tap to receive keys and fix text, an icon in the menu bar. Needs the Accessibility permission.
 
 mod ffi;
+mod focus;
 mod keyboard;
 mod menu;
 mod spotlight;
