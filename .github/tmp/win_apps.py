@@ -248,6 +248,49 @@ def behind():
         if n in (2,3): shot('before %d'%n)
         keys('ddohocj ',120); time.sleep(.4); keys('!'); time.sleep(.5); keys('ZZ',120); time.sleep(1); rep('Vim behind','new window %d focus %d report %d'%(n,focus,n%4<2),open(f,encoding='utf8').read(),'hai ba\n%s \nbon\n'%('hocj' if os.environ['EXE']=='none' else 'học'));
         if h in windows(): close(h)
+OFF=PF+r'\Microsoft Office\root\Office16'
+def low1(f): return lambda: (f() or '').lower()
+def office(app,exe,args,wait=25):
+    old=windows(); pop([OFF+'\\'+exe]+args); h=front(old,60); time.sleep(wait); shot(app+' start')
+    for i in range(3): keys('!'); time.sleep(1.5)
+    up(h); time.sleep(1); shot(app+' ready'); print('   front',windows().get(u.GetForegroundWindow())); return h
+def word():
+    h=office('Word','WINWORD.EXE',['/q','/w'])
+    for r in range(2):
+        for name,f in [('normal',keys),('fast',fast)]: f(MAIN); time.sleep(1); rep('Word',f'{name} {r}',grab(),WMAIN); wipe()
+        keys(MENDS); time.sleep(1); rep('Word','backspace',grab().lower(),'tôi đi hoc'); wipe()
+        keys('banj tooi'); keys('['); keys('vieetj '); time.sleep(.5); rep('Word','insert before',grab().lower(),'việt bạn tôi'); wipe()
+        keys('hocj\nvieetj '); time.sleep(.5); rep('Word','enter',grab().lower(),'học\nviệt'); wipe()
+        keys('i tooi '); time.sleep(.5); rep('Word','autocorrect i to I',grab(),'I tôi'); wipe()
+    shot('Word end'); S.run('taskkill /f /im WINWORD.EXE',shell=True,stdout=S.DEVNULL)
+def excel():
+    h=office('Excel','EXCEL.EXE',['/e'] if 0 else [])
+    keys('phaamr chaats\ncos theer\nsuwar chuwax\n'); keys('phaamr \ncos \nsuwar \n'); time.sleep(.7); shot('Excel cells'); rep('Excel','six cells with completion',grab().replace('\t','').replace('\r',''),'phẩm chất\ncó thể\nsửa chữa\nphẩm \ncó \nsửa ')
+    for name,f in [('normal',keys),('fast',fast)]:
+        grab(); one(0x2E,0); one(0x2E,1); time.sleep(.5); one(0xA2,0); one(0x24,0); one(0x24,1); one(0xA2,1); time.sleep(.5)
+        f(MAIN); keys('\n'); time.sleep(.6); f('hocj '); keys('\n'); time.sleep(.6); rep('Excel','cells '+name,grab().replace('\t','').replace('\r',''),WMAIN+'\nhọc ')
+        # a cell opened again with F2
+        one(0x26,0); one(0x26,1); time.sleep(.3); one(0x71,0); one(0x71,1); time.sleep(.3); f('vieetj '); keys('\n'); time.sleep(.5); rep('Excel','F2 '+name,grab().replace('\t','').replace('\r',''),WMAIN+'\nhọc việt ')
+    shot('Excel end'); S.run('taskkill /f /im EXCEL.EXE',shell=True,stdout=S.DEVNULL)
+def vs2():
+    e=find(PF+r'\Microsoft Visual Studio\*\*\Common7\IDE\devenv.exe'); S.run([e,'/ResetSettings','General','/Command','File.Exit'],timeout=240)
+    for n,lead in [('vs.txt',''),('vs.cs','// ')]:
+        f=txt(n); old=windows(); pop([e,f]); h=front(old,90); time.sleep(40); shot('VS start '+n); keys('!'); time.sleep(1); up(h); time.sleep(1); shot('VS ready '+n)
+        for name,g in [('normal',keys),('fast',fast),('normal 2',keys)]:
+            keys(lead); g(MAIN); time.sleep(1); rep('Visual Studio',n+' '+name,grab(),lead+WMAIN); wipe()
+        keys(lead); keys(MENDS); time.sleep(.6); rep('Visual Studio',n+' backspace',grab(),lead+'tôi đi hoc'); wipe()
+        if n=='vs.cs': keys('class Foo { string s = "tooi hocj "; }') if 0 else None
+        shot('VS end '+n); S.run('taskkill /f /im devenv.exe',shell=True,stdout=S.DEVNULL); time.sleep(3)
+def look(app,pats,secs=30):
+    try: e=find(*pats)
+    except FileNotFoundError: print('   no window',app,'not installed'); return
+    old=windows(); pop([e]); h=front(old,60); time.sleep(secs); shot(app+' start'); print('   front',windows().get(u.GetForegroundWindow()))
+    f=__import__('PIL.ImageGrab',fromlist=['x'])
+    for i in range(1,5): keys('')or one(9,0); one(9,1); time.sleep(.3); keys(MAIN); time.sleep(.5); g=grab(); print('   back',app,'tab',i,repr(g)[:120]); shot(app+' tab%d'%i) if i<3 else None; wipe() if g!='NONE' else None
+LA=os.environ['LOCALAPPDATA']
+def slack(): look('Slack',[LA+r'\slack\slack.exe',PF+r'\Slack\slack.exe',LA+r'\Microsoft\WindowsApps\slack.exe'])
+def zalo(): look('Zalo',[LA+r'\Programs\Zalo\Zalo.exe',PF+r'\Zalo\Zalo.exe'])
+def teams(): look('Teams',[LA+r'\Microsoft\WindowsApps\ms-teams.exe'])
 def vimfast():
     watch()
     global VIMS

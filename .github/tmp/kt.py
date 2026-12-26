@@ -11,7 +11,12 @@ class H(http.server.SimpleHTTPRequestHandler):
 threading.Thread(target=http.server.ThreadingHTTPServer(('127.0.0.1',8000),H).serve_forever,daemon=True).start()
 MAIN='Tooi ddang gox tieengs vieetj phaamr quas suwar looxi vaf ddi hocj '
 MENDS='tooi ddif<<ddi hocj<<oc '
-def want(s): return S.run([VX,'--thu'],input=(s+'\n').encode(),stdout=S.PIPE).stdout.decode().rstrip('\r\n')
+VNI=os.environ.get('METHOD')=='vni'
+W2={k:v for k,v in (x.split('=') for x in 'tooi=to6i ddang=d9ang gox=go4 tieengs=tie61ng vieetj=vie65t phaamr=pha63m quas=qua1 suwar=su73a looxi=lo64i vaf=va2 ddi=d9i hocj=ho5c ddif=d9i2 banj=ba5n cos=co1 theer=the63 chaats=cha61t chuwax=chu74a chuwx=chu74 ohocj=oho5c ddohocj=ddoho5c baif=ba2i itooi=ito6i cwtooi=cwto6i ciwtooi=ciwto6i dwitooi=dwito6i uddddohocj=uddddoho5c odd=od9'.split())}
+def vn(s):
+    if not VNI: return s
+    return __import__('re').sub(r'[A-Za-z]+',lambda m:(lambda r:(r[0].upper()+r[1:] if m[0][0].isupper() else r))(W2.get(m[0].lower(),m[0])),s)
+def want(s): return S.run([VX,'--thu'],input=(vn(s)+'\n').encode(),stdout=S.PIPE).stdout.decode().rstrip('\r\n')
 WMAIN=want(MAIN); print('WANT',repr(WMAIN))
 if WIN:
     import ctypes as C, ctypes.wintypes as W, pyperclip
@@ -68,6 +73,7 @@ else:
         p='/tmp/shot.jpg'; S.run(['screencapture','-x','-t','jpg',p]); S.run(['sips','-Z','900','-s','formatOptions','35',p],stdout=S.DEVNULL)
         if os.path.exists(p): print('SHOT',n.replace(' ','_'),base64.b64encode(open(p,'rb').read()).decode())
 def keys(s,ms=60):
+    s=vn(s)
     if WIN:
         for c in s: key(c); time.sleep(ms/1000)
     else: ty('keys',s,str(ms))

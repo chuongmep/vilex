@@ -145,7 +145,8 @@ impl Vim {
 
     /// This key goes to Vim as a command
     pub fn read(&mut self, key: Key) {
-        self.opened = false;
+        // Alt+Tab brings the window of Vim to the front, and it is no command
+        self.opened &= !matches!(key, Key::Char(_));
         let starts = self.command.starts_text(key);
         self.starting = starts.then(Instant::now);
     }
@@ -373,6 +374,8 @@ mod tests {
         let d = Key::Char('d');
         write(&vim, "commands 0 opened\n");
         vim.follow(Some("explorer.exe"));
+        // Alt of Alt+Tab
+        vim.read(Key::Other);
         vim.enter("notepad.exe");
         assert!(!vim.takes(Some("notepad.exe")) && !vim.takes(Some("mintty.exe")));
         vim.enter("mintty.exe");

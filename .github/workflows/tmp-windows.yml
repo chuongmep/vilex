@@ -16,17 +16,53 @@ jobs:
           cargo build --release && cp target/release/vilex.exe ../o/new.exe
           git fetch -q origin main; git checkout 07ab2e5 -- . && touch src/main.rs src/app/*.rs src/windows/*.rs && cargo build --release && cp target/release/vilex.exe ../o/main.exe
           curl -sfL -o ../o/beta10.exe https://github.com/chuongmep/vilex/releases/download/v0.1.0-beta.10/vilex-windows-x64.exe
-          cp ../o/new.exe ../o/none.exe; ls -la ../o; md5sum ../o/*
+          ls -la ../o; md5sum ../o/*
       - uses: actions/upload-artifact@v7
         with: { name: exe, path: o }
-  loss:
+  win:
     needs: build
-    strategy: { fail-fast: false, matrix: { apps: [behind], exe: [new, main, none], os: [windows-2025] } }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { apps: behind, exe: new, method: mix, os: windows-2025 }
+          - { apps: behind, exe: main, method: mix, os: windows-2025 }
+          - { apps: "vimfast", exe: new, method: mix, os: windows-11-arm }
+          - { apps: "chrome,edge", exe: new, method: vni, os: windows-2025 }
+          - { apps: "firefox,winforms,richedit,wpf,suggest,run_box", exe: new, method: vni, os: windows-2025 }
+          - { apps: "conhost,wt,mintty,psread,vimgit,code,codeterm,npp", exe: new, method: vni, os: windows-2025, choco: "vscode notepadplusplus" }
+          - { apps: "notepad,chrome", exe: new, method: vni, os: windows-11-arm }
+          - { apps: "word,excel", exe: new, method: mix, os: windows-2025, pre: office.ps1 }
+          - { apps: "word,excel", exe: new, method: vni, os: windows-2025, pre: office.ps1 }
+          - { apps: vs2, exe: new, method: mix, os: windows-2025 }
+          - { apps: vs2, exe: new, method: vni, os: windows-2025 }
+          - { apps: "slack,zalo,teams", exe: new, method: mix, os: windows-2025, choco: "slack zalopc microsoft-teams-new-bootstrapper" }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    env: { APPS: "${{ matrix.apps }}", CHOCO: "", EXE: "${{ matrix.exe }}" }
-    steps: &steps
+    timeout-minutes: 45
+    env: { APPS: "${{ matrix.apps }}", CHOCO: "${{ matrix.choco }}", EXE: "${{ matrix.exe }}", METHOD: "${{ matrix.method }}", PRE: "${{ matrix.pre }}" }
+    steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { name: exe, path: built }
       - run: Copy-Item built/$env:EXE.exe built/vilex.exe; powershell -NoProfile -ExecutionPolicy Bypass -File .github/tmp/win.ps1; exit 0
+  mac:
+    strategy: { fail-fast: false, matrix: { include: [{ apps: "chrome,edge" }, { apps: "firefox,safari" }, { apps: "textedit,terminal,vimterm,spotlight,code,codeterm", casks: visual-studio-code }, { apps: msword, casks: "microsoft-word microsoft-excel" }] } }
+    runs-on: macos-15
+    timeout-minutes: 45
+    env: { APPS: "${{ matrix.apps }}", CASKS: "${{ matrix.casks }}", METHOD: vni }
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash .github/tmp/mac.sh; exit 0
+  win10:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: exe, path: built }
+      - run: |
+          ls -l /dev/kvm; df -h /mnt / | cat; mkdir -p oem shared; cp -r .github/tmp/* oem/; cp built/new.exe oem/vilex.exe
+          sudo mkdir -p /mnt/win; docker run -d --name win -e VERSION=10e -e RAM_SIZE=10G -e CPU_CORES=4 -e DISK_SIZE=40G -e USERNAME=thu -e PASSWORD=thu --device=/dev/kvm --device=/dev/net/tun --cap-add NET_ADMIN -v /mnt/win:/storage -v $PWD/oem:/oem -v $PWD/shared:/shared docker.io/dockurr/windows
+          for i in $(seq 200); do sleep 30; grep -aq DONE shared/out.txt 2>/dev/null && break; [ $((i % 10)) = 0 ] && { echo "min $((i / 2))"; docker logs win 2>&1 | tail -2 | cut -c1-200; tail -c 300 shared/out.txt 2>/dev/null | cut -c1-200; }; done
+          cat shared/out.txt
