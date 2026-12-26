@@ -1,0 +1,20 @@
+name: tmp-main2
+on: { push: { branches: [claude/project-thread-gx3u4r], paths: [.github/workflows/tmp-main2.yml] } }
+permissions: { contents: read, actions: read }
+jobs:
+  win:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { apps: "vimgit", choco: "" }
+          - { apps: "tui", choco: "" }
+          - { apps: "notepad2", choco: "" }
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env: { APPS: "${{ matrix.apps }}", CHOCO: "${{ matrix.choco }}", EXE: "${{ matrix.exe }}", FILE: "${{ matrix.file }}", WHERE: pycharm, N: "300", HOW: sua, DL: "${{ github.workspace }}/dl" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: main-windows, path: dl, run-id: 52024643729, github-token: "${{ github.token }}" }
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/tmp/win.ps1; exit 0
