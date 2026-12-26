@@ -476,9 +476,12 @@ unsafe fn handle_key_directly(engine: Ptr, key: Key, way: Way) -> bool {
         BEFORE.take();
         return false;
     };
+    // Kate puts the second bracket there itself, and only steps over it when the key arrives as a key
+    let mut edit = edit;
+    let own_key = way == Way::Backspace && without_key(&mut edit, key);
     fix(engine, &edit, way);
     // the corrected text goes first, then Enter or Tab as usual
-    key != Key::Close
+    key != Key::Close && !own_key
 }
 
 unsafe fn meaning(keyval: c_uint, state: c_uint) -> Key {
@@ -537,6 +540,17 @@ unsafe fn refresh(engine: Ptr) {
     let (ready, rest) = ready_and_rest();
     commit(engine, &ready);
     show(engine, rest);
+}
+
+/// Takes the pressed punctuation key off the end of the edit. true: it was there, and the app gets the key itself.
+/// Not for a space, because a key handed back can reach the app after the next fix
+fn without_key(edit: &mut Edit, key: Key) -> bool {
+    let Key::Char(c) = key else { return false };
+    let is_last = c != ' ' && !is_word(c) && edit.insert.ends_with(c);
+    if is_last {
+        edit.insert.pop();
+    }
+    is_last
 }
 
 /// Deletes, then types, in the text of the app
@@ -769,6 +783,19 @@ mod tests {
         let tap = with(|a| a.mod_key(last, false));
         with(|a| (a.mod_key(Mod::Shift, false), a.mod_key(Mod::Ctrl, false)));
         tap
+    }
+
+    #[test]
+    fn the_app_gets_a_bracket_as_a_key() {
+        let after = |insert: &str, key| {
+            let insert = insert.into();
+            let mut edit = Edit { delete: 2, insert };
+            (without_key(&mut edit, key), edit.insert)
+        };
+        assert_eq!(after("ơi)", Key::Char(')')), (true, "ơi".into()));
+        assert_eq!(after("ơi ", Key::Char(' ')), (false, "ơi ".into()));
+        assert_eq!(after("ơi", Key::Char('w')), (false, "ơi".into()));
+        assert_eq!(after("ơi", Key::Close), (false, "ơi".into()));
     }
 
     #[test]
