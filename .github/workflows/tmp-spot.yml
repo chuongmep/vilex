@@ -3,8 +3,8 @@ on: { push: { branches: [claude/tmp-spotlight-probe] } }
 permissions: { contents: read }
 jobs:
   mac:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - run: sw_vers; swiftc -O .github/tmp/spot.swift -o spot; open -a TextEdit; sleep 3; ./spot; echo SUDO; sudo ./spot
+      - run: sw_vers; swiftc -O .github/tmp/spot.swift -o spot; open -a TextEdit; sleep 3; sudo ./spot
