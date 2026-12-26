@@ -1313,6 +1313,33 @@ fn va_after_english_words() {
     }
 }
 
+/// ạ at the end of a sentence, right after an English word
+#[test]
+fn polite_word_after_english() {
+    check(&[
+        (Method::Mix, "em lafm IT aj ", "em làm IT ạ "),
+        (Method::Mix, "em owr FPT aj ", "em ở FPT ạ "),
+        (
+            Method::Mix,
+            "ok aj, em ddang deploy aj ",
+            "ok ạ, em đang deploy ạ ",
+        ),
+        (
+            Method::Telex,
+            "hopj xong meeting aj ",
+            "họp xong meeting ạ ",
+        ),
+        (
+            Method::Mix,
+            "Da5, chau1 lam2 IT a5. ",
+            "Dạ, cháu làm IT ạ. ",
+        ),
+        // a5 from someone who types marks as letters is the paper size
+        (Method::Mix, "giaays a5 ", "giấy a5 "),
+        (Method::Mix, "as a user, as if ", "as a user, as if "),
+    ]);
+}
+
 /// Reported on macOS: phân came out as phaan in this sentence. The link before it changes nothing
 #[test]
 fn phan_after_a_link_in_the_reported_sentence() {

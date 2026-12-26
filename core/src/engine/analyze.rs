@@ -235,6 +235,11 @@ impl Engine {
                 c.cost += ACRONYM;
             }
         }
+        // IT aj, thanks aj: ends a polite sentence, and no English word is written like that
+        let polite = keys.raw == "aj" || (keys.raw == "a5" && self.types_digits() == Some(true));
+        if polite && found.len() > 1 {
+            found[0].cost = found[0].cost.max(POLITE_WORD);
+        }
         self.apply_user_choices(&keys, &mut found);
         found
     }

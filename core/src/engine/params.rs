@@ -210,5 +210,7 @@ pub(super) const DOUBLED_W: f32 = 3.0;
 pub(super) const STRAY_LETTER: f32 = 4.0;
 /// Loanwords in JOINED_WORDS
 pub(super) const JOINED_WORD: f32 = 0.0;
+/// Least cost of keeping aj, or a5 from someone who types marks as digits: it is ạ
+pub(super) const POLITE_WORD: f32 = 20.0;
 /// A number written right after a word with VNI marks: đot87
 pub(super) const NUMBER_TAIL: f32 = 2.0;
