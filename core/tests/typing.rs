@@ -1284,3 +1284,30 @@ fn acronyms_and_double_letters() {
         (Method::Mix, "mays fax cux ", "máy fax cũ "),
     ]);
 }
+
+/// Acronyms in the news that share keys with a syllable people hardly ever write
+#[test]
+fn acronyms_in_the_news() {
+    check(&[
+        (Method::Mix, "cuar ISP vaf ", "của ISP và "),
+        (Method::Mix, "dichj SARS ddang lan ", "dịch SARS đang lan "),
+        (Method::Mix, "coor phieeus REE tawng ", "cổ phiếu REE tăng "),
+        (Method::Mix, "cuar BOJ veef ", "của BOJ về "),
+        (
+            Method::Mix,
+            "phaanf meemf PIMS mowis ",
+            "phần mềm PIMS mới ",
+        ),
+        (Method::Mix, "hangx MAS chuaanr bij ", "hãng MAS chuẩn bị "),
+        // Vietnamese words in capitals for emphasis
+        (Method::Mix, "tooi ghets ANHR lawsm ", "tôi ghét ẢNH lắm "),
+        (Method::Mix, "ddi HAF NOOIJ nhes ", "đi HÀ NỘI nhé "),
+        (Method::Mix, "UWF thif ddi ", "Ừ thì đi "),
+        (
+            Method::Mix,
+            "truwowngf DDH SDDT cuar tooi ",
+            "trường ĐH SĐT của tôi ",
+        ),
+        (Method::Mix, "BOJ CANHS CAM ", "BỌ CÁNH CAM "),
+    ]);
+}

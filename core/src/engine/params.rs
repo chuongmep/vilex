@@ -170,6 +170,8 @@ pub(super) const HELD_LETTER: f32 = 2.0;
 pub(super) const INITIALS: f32 = 5.0;
 /// Penalty for reading a word of ENGLISH_ACRONYMS as a syllable
 pub(super) const ACRONYM: f32 = 13.0;
+/// A syllable rarer than this, in capitals next to a word in small letters, is more likely an acronym: ISP, SARS
+pub(super) const RARE_IN_CAPITALS: f32 = 12.0;
 /// The tone key stands between two equal vowels that are held: horoo is hỏoo, not hổo
 pub(super) const TONE_BEFORE_HELD: f32 = 12.0;
 /// Shortened words: khphá, qcáo
