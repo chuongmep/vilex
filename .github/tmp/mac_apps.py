@@ -85,7 +85,7 @@ FSSH='ssh -t -i /tmp/kf -p 2280 -o StrictHostKeyChecking=no -o UserKnownHostsFil
 def farrun(app,opener):
     first=[1]
     def o(f):
-        open('/tmp/vim.sh','w').write(f'#!/bin/sh\nexec {FSSH} vim -N -n -i NONE {f}\n'); os.chmod('/tmp/vim.sh',0o755); opener(); time.sleep(3); act(app,2)
+        open('/tmp/vim.sh','w').write(f'#!/bin/sh\nexport TERM=xterm-256color\n{FSSH} vim -N -n -i NONE {f} || sleep 60\n'); os.chmod('/tmp/vim.sh',0o755); opener(); time.sleep(3); act(app,2)
         if first: first.pop(); shot(app+' far')
     vim('Vim over SSH 80 ms, '+app,o,lambda h:quit(app))
 def farterm(): farset(); farrun('Terminal',lambda:S.run(['open','-a','Terminal','/tmp/vim.sh']))

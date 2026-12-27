@@ -1,7 +1,7 @@
 name: tmp-windows
 on: { push: { branches: [claude/tmp-windows-tests] } }
 permissions: { contents: read }
-concurrency: { group: tmp-windows-far3, cancel-in-progress: true }
+concurrency: { group: tmp-windows-far4, cancel-in-progress: true }
 jobs:
   build:
     runs-on: windows-2025
@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { apps: "farsshcon,farmintty", exe: new }
+          - { apps: "farwslwt,farsshcon,vimgit", exe: new }
     runs-on: windows-2025
     timeout-minutes: 45
     env: { APPS: "${{ matrix.apps }}", EXE: "${{ matrix.exe }}", PRE: "${{ !matrix.plain && 'wsl.ps1' || '' }}", CHOCO: "${{ !matrix.plain && 'microsoft-windows-terminal' || '' }}" }
@@ -33,7 +33,7 @@ jobs:
         with: { name: exe, path: built }
       - run: Copy-Item built/$env:EXE.exe built/vilex.exe; powershell -NoProfile -ExecutionPolicy Bypass -File .github/tmp/win.ps1; exit 0
   mac:
-    strategy: { fail-fast: false, matrix: { include: [{ apps: farkitty, src: new, casks: kitty }, { apps: fariterm, src: new, casks: iterm2 }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ apps: "farterm,fariterm,farkitty", src: new, casks: "kitty iterm2" }] } }
     runs-on: macos-15
     timeout-minutes: 45
     env: { APPS: "${{ matrix.apps }}", CASKS: "${{ matrix.casks }}" }

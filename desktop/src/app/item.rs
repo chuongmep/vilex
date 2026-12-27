@@ -50,22 +50,17 @@ impl Item {
         items.find(|i| **i as usize == id).copied()
     }
 
+    /// Without the shortcut, see App::label
     pub fn label(self, english: bool) -> &'static str {
         let (vietnamese, english_label) = match self {
-            Item::On => (
-                "Bật gõ tiếng Việt (Ctrl+Shift)",
-                "Type Vietnamese (Ctrl+Shift)",
-            ),
+            Item::On => ("Bật gõ tiếng Việt", "Type Vietnamese"),
             Item::Mix => (
                 "Mix: Telex, VNI và tiếng Anh",
                 "Mix: Telex, VNI and English",
             ),
             Item::Telex => ("Telex", "Telex"),
             Item::Vni => ("VNI", "VNI"),
-            Item::English => (
-                "English, không thêm dấu (Ctrl+Shift)",
-                "English, no marks (Ctrl+Shift)",
-            ),
+            Item::English => ("English, không thêm dấu", "English, no marks"),
             Item::Guess => ("Đoán dấu còn thiếu", "Guess missing marks"),
             Item::NewStyle => (
                 "Viết hoà, thuý thay cho hòa, thúy",

@@ -1,6 +1,6 @@
 // Checks the layout of the settings window (desktop/ui/settings.html) in a real browser, nothing else to install.
 // The page is built with fake data at the two fixed sizes 300x430 and 480x500, over every method, two languages, three systems,
-// every update step, and empty, short and long word lists, then each text box is inspected (helpers/layout-probe.js):
+// every update step, shortcuts, and empty, short and long lists, then each text box is inspected (helpers/layout-probe.js):
 //   overlap  two text boxes or buttons on top of each other
 //   spill    text runs out of its own box
 //   outside  a part lies outside the window
@@ -36,6 +36,28 @@ const WORD_LISTS = {
   ),
 };
 
+const SHORTHAND_LISTS = {
+  empty: [],
+  short: [
+    ['vn', 'Việt Nam'],
+    ['ko', 'không'],
+  ],
+  long: Array.from({ length: 40 }, (_, i) =>
+    i % 7 === 0
+      ? [
+          `mmmmmmmmmmmmmmmmm${i}`,
+          'Kính gửi anh chị, em xin phép gửi lại tài liệu của buổi họp. '.repeat(4),
+        ]
+      : [`q${i}`, `quận ${i}`],
+  ),
+};
+// none, a usual one, and the longest
+const SHORTCUTS = [
+  ['tat', ''],
+  ['alt+z', 'Option+Z'],
+  ['ctrl+alt+shift+cmd+space', 'Ctrl+Option+Shift+Cmd+Space'],
+];
+
 // A state exactly as desktop/src/ui/commands.rs sends it
 function createState({ system, language, wide, ...changes }) {
   const state = {
@@ -55,6 +77,10 @@ function createState({ system, language, wide, ...changes }) {
     khung: true,
     cap: '',
     tu: [],
+    tat: [],
+    phim: 'ctrl+shift',
+    tenphim: 'Ctrl+Shift',
+    tuchoi: false,
     ...changes,
   };
   if (system === 'linux') Object.assign(state, { khung: false, cung: null });
@@ -67,10 +93,11 @@ function* createCases() {
       for (const wide of [false, true]) {
         const base = { language, system, wide };
         const place = `${language} ${system} ${wide ? '480x500' : '300x430'}`;
-        const create = (name, changes, tab = 'typing') => ({
+        const create = (name, changes, tab = 'typing', recording = false) => ({
           name: `${place} ${name}`,
           state: createState({ ...base, ...changes }),
           tab,
+          recording,
         });
 
         for (const method of METHODS) {
@@ -86,6 +113,17 @@ function* createCases() {
           }
         }
         for (const step of UPDATE_STEPS) yield create(`update "${step}"`, { cap: step });
+        for (const [id, label] of SHORTCUTS) {
+          for (const on of [true, false]) {
+            yield create(`shortcut ${id}`, { phim: id, tenphim: label, bat: on });
+          }
+        }
+        if (wide) {
+          yield create('recording a shortcut', {}, 'typing', true);
+          for (const [length, tat] of Object.entries(SHORTHAND_LISTS)) {
+            yield create(`shorthand ${length}`, { tat }, 'shorthand');
+          }
+        }
         yield create('paused', { nghi: true });
         yield create('off', { bat: false });
         const login = system === 'linux' ? null : true;

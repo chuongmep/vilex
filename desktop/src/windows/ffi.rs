@@ -58,6 +58,8 @@ pub const VK_F6: u16 = 0x75;
 pub const VK_ESCAPE: u16 = 0x1B;
 pub const VK_NUMLOCK: u16 = 0x90;
 pub const VK_SCROLL: u16 = 0x91;
+/// no key has this code
+pub const VK_NOTHING: u16 = 0xE8;
 pub const VK_LSHIFT: u16 = 0xA0;
 pub const VK_RSHIFT: u16 = 0xA1;
 pub const VK_LCONTROL: u16 = 0xA2;
@@ -237,6 +239,7 @@ extern "system" {
     pub fn FindWindowExW(parent: Ptr, after: Ptr, class: *const u16, name: *const u16) -> Ptr;
     pub fn FindWindowW(class: *const u16, name: *const u16) -> Ptr;
     pub fn GetAncestor(h: Ptr, how: u32) -> Ptr;
+    pub fn MapVirtualKeyW(code: u32, kind: u32) -> u32;
     pub fn GetAsyncKeyState(vk: i32) -> i16;
     pub fn GetClassNameW(h: Ptr, s: *mut u16, n: i32) -> i32;
     pub fn GetWindowTextW(h: Ptr, s: *mut u16, n: i32) -> i32;

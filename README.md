@@ -61,7 +61,7 @@ Checked on 26 December 2026. The first six were measured. For the others the tab
 
 | Tool | Runs on | Latest release | Good at | Not so good at |
 | --- | --- | --- | --- | --- |
-| **Vilex** | Windows, macOS (Apple chip), Linux (IBus) | 0.1.0-beta.6, Dec 2026 | English and Vietnamese together with no switching, Telex and VNI mixed, one key to change a wrong word | Still a beta with little testing on real computers. No text shortcuts, no older encodings such as TCVN3 |
+| **Vilex** | Windows, macOS (Apple chip), Linux (IBus) | 0.1.0-beta.6, Dec 2026 | English and Vietnamese together with no switching, Telex and VNI mixed, one key to change a wrong word | Still a beta with little testing on real computers. No older encodings such as TCVN3 |
 | **[Gõ Nhanh](https://github.com/khaphanspace/gonhanh.org)** | macOS, Linux (beta) | 1.0.165, Oct 2026 | Fewest errors with VNI and in technical text with Telex. Text shortcuts, remembers on or off per app, Esc brings back the typed keys | With Telex, deleting a mistyped letter can lose the mark: 18.1 wrong words per 1,000 when typing with slips. Windows version not released yet |
 | **[Bamboo](https://github.com/BambooEngine/ibus-bamboo)** | Linux (IBus) | 0.8.5, May 2026 | Very accurate with VNI, many typing styles and encodings, text shortcuts, can skip chosen apps | Its own README warns that it may not be maintained and suggests fcitx5-unikey |
 | **[UniKey for Fcitx5](https://github.com/fcitx/fcitx5-unikey)** | Linux (Fcitx5) | 5.1.13, Nov 2026 | Familiar UniKey behavior, actively maintained, text shortcuts | Breaks more English words in Vietnamese text with Telex, such as array and useState |
@@ -113,7 +113,8 @@ To get a new version, click Update in the Vilex window or run the command again.
 | Action | Result |
 | --- | --- |
 | Tap Shift | Changes the last word to its next reading |
-| Ctrl+Shift | Switches between English and your current Vietnamese input method |
+| Ctrl+Shift | Switches between English and your current Vietnamese input method. To use another combination such as Alt+Z, or none, click it next to Vietnamese on or off in the Typing tab |
+| Shorthand tab | Your own short words: with vn for Việt Nam, vn and a space give Việt Nam. Tap Shift to get vn back. Vn and VN give Việt Nam and VIỆT NAM. x.vn, /vn and "vn" stay as typed |
 | Drag the red area | Moves the window, on Windows and macOS |
 | Close the window | Vilex keeps running in the tray or the menu bar |
 | Pause | Leaves every key to the system's other input methods |
@@ -121,6 +122,10 @@ To get a new version, click Update in the Vilex window or run the command again.
 | Understand Vim and Neovim commands, in the menu | Adds a small plugin to Vim and Neovim, so that dd deletes a line and Vietnamese works in Insert mode. Choose it again to remove the plugin. Restart Vim afterwards |
 | Type in administrator apps too, in the menu on Windows | Opens Vilex again as administrator, until you quit it. Windows gives no keys of such apps to other programs |
 | A notice at the top of the menu, on macOS | Another app has secure input on, which stops every input method, or macOS is correcting spelling and may change words you just typed. Click the second one to open Keyboard settings |
+
+| Shorthand | Your own shortcut |
+| --- | --- |
+| <img src="docs/images/shorthand.png" width="360" alt="The Shorthand tab with a list of short words"> | <img src="docs/images/shortcut.png" width="360" alt="The Typing tab with Alt+Z as the shortcut"> |
 
 ### Vim over SSH or in WSL
 

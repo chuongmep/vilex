@@ -64,7 +64,10 @@ impl Typer {
         if place == Place::Current {
             word.rest.clear();
         }
-        engine.fix(&word.raw, &text);
+        // shorthand has its own list
+        if word.shorthand.is_empty() {
+            engine.fix(&word.raw, &text);
+        }
         self.put_back(place, word.clone());
         if place == Place::Old {
             self.forget_words();
@@ -104,6 +107,11 @@ impl Typer {
 
     fn fill_choices(&self, engine: &Engine, place: Place, word: &mut Word, ja: Vec<String>) {
         if !word.choices.is_empty() {
+            return;
+        }
+        if !word.shorthand.is_empty() {
+            word.choices = word.shorthand.clone();
+            word.pick = 0;
             return;
         }
         let raw = word.keys();

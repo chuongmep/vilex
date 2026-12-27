@@ -18,7 +18,7 @@ function mockScript(state) {
   <\/script>`;
 }
 
-async function openCase(page, { state, tab, spaced }) {
+async function openCase(page, { state, tab, spaced, recording }) {
   const [width, height] = state.rong ? SIZES.wide : SIZES.small;
   const frame = document.createElement('iframe');
   frame.style.cssText = `border:0;width:${width}px;height:${height}px;position:absolute;left:0;top:0`;
@@ -30,7 +30,9 @@ async function openCase(page, { state, tab, spaced }) {
   const { contentWindow: view, contentDocument: doc } = frame;
   for (let i = 0; i < 100 && !doc.getElementById('state').textContent; i++) await wait(10);
   await doc.fonts.ready;
-  if (tab === 'words') doc.getElementById('tab-words').click();
+  doc.getElementById(`tab-${tab}`).click();
+  if (recording) doc.getElementById('shortcut').click();
+  if (recording) await wait(30);
   await new Promise(resolve =>
     view.requestAnimationFrame(() => view.requestAnimationFrame(resolve)),
   );
@@ -93,7 +95,7 @@ async function checkCase(page, testCase) {
 
   // ---- each text box and button
   const boxes = [];
-  for (const element of doc.body.querySelectorAll('b,p,span,a,button,h1,textarea')) {
+  for (const element of doc.body.querySelectorAll('b,p,span,a,button,h1,textarea,input')) {
     if (!isShown(element)) continue;
     const name = describe(element);
     const isButton = element.tagName === 'BUTTON';
@@ -101,7 +103,8 @@ async function checkCase(page, testCase) {
     if (element.hasAttribute('data-text') && !element.textContent.trim()) report('empty', name);
 
     const isBlock = style(element).display !== 'inline';
-    const rects = isButton || element.tagName === 'TEXTAREA' ? [own] : textRects(element);
+    const rects =
+      isButton || ['TEXTAREA', 'INPUT'].includes(element.tagName) ? [own] : textRects(element);
     for (const rect of rects) {
       const escapes =
         rect.left < own.left - 1 ||
@@ -123,7 +126,7 @@ async function checkCase(page, testCase) {
 
     if (isButton) {
       const tooSmall = own.width < MIN_BUTTON || own.height < MIN_BUTTON;
-      if (tooSmall && !element.closest('#words')) {
+      if (tooSmall && !element.closest('.list')) {
         report('small', name, `${Math.round(own.width)}x${Math.round(own.height)}`);
       }
       if (element.scrollWidth > element.clientWidth + 1) {
@@ -148,7 +151,7 @@ async function checkCase(page, testCase) {
   // Browsers may squeeze a line lower than its content (flex-shrink), then the text spills down onto the next line,
   // sometimes only a pixel or two here but much clearer on a real computer
   for (const element of doc.body.querySelectorAll('*')) {
-    if (!isShown(element) || element.closest('#words li')) continue;
+    if (!isShown(element) || element.closest('.list li')) continue;
     const { display, overflowX, overflowY } = style(element);
     if (display === 'inline' || display === 'contents') continue;
 
@@ -176,7 +179,7 @@ async function checkCase(page, testCase) {
     }
   }
 
-  // ---- everything must be visible without scrolling. The word list may scroll
+  // ---- everything must be visible without scrolling. The lists may scroll
   const scroller = doc.querySelector(testCase.state.rong ? 'main' : 'aside');
   if (testCase.tab === 'typing' && scroller.scrollHeight > scroller.clientHeight + 1) {
     const detail = `needs ${scroller.scrollHeight} but has only ${scroller.clientHeight}`;
