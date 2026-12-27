@@ -96,6 +96,7 @@ pub struct FrontApp {
 impl App {
     pub fn load() -> App {
         let mut app = App::at(config_dir());
+        app.vim.title = crate::os::window_title;
         vim::update();
         // a pause only lasts until the next launch
         if app.config.paused {

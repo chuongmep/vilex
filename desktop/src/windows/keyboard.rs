@@ -385,6 +385,21 @@ fn before_update(path: &str, exists: impl Fn(&str) -> bool) -> Option<String> {
         .find(|path| exists(path))
 }
 
+/// Title of the window in use, except for one of Vilex: Windows would ask that one right now, in the middle of a key
+pub fn window_title() -> Option<String> {
+    let mut buffer = [0u16; 512];
+    let mut pid = 0;
+    let len = unsafe {
+        let front = GetForegroundWindow();
+        GetWindowThreadProcessId(front, &mut pid);
+        if pid == std::process::id() {
+            return None;
+        }
+        GetWindowTextW(front, buffer.as_mut_ptr(), buffer.len() as i32)
+    };
+    Some(String::from_utf16_lossy(&buffer[..len.max(0) as usize]))
+}
+
 /// This process has not ended
 pub unsafe fn is_running(pid: u32) -> bool {
     const SYNCHRONIZE: u32 = 0x10_0000;

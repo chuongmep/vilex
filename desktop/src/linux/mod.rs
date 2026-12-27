@@ -6,6 +6,9 @@ mod engine;
 mod ffi;
 mod register;
 mod target;
+mod x11;
+
+pub use engine::window_title;
 
 use crate::ui;
 use register::{component, register};

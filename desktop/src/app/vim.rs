@@ -1,5 +1,6 @@
 //! Vim and Neovim. Their command keys are letters, and nothing outside Vim can see which mode it is in, so a small
-//! plugin writes the mode to a file each time it changes.
+//! plugin writes the mode to a file each time it changes. A Vim on another computer cannot reach that file, so there the
+//! plugin puts the mode in the title of the terminal.
 
 use super::{config_dir, Key};
 use std::{
@@ -19,11 +20,12 @@ const ROUNDING: Duration = Duration::from_millis(10);
 const ANSWER: Duration = Duration::from_millis(150);
 /// Vim may keep Esc for up to a second, in case it is the start of a longer key code
 const ESCAPE: Duration = Duration::from_millis(1100);
+/// A Vim on a slow connection tells its mode at most this long after the key
+const FAR: Duration = Duration::from_millis(1000);
 
 /// What the keys are
-#[derive(Clone, Copy, Default, PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 enum Mode {
-    #[default]
     Text,
     /// text until Esc
     Insert,
@@ -31,7 +33,6 @@ enum Mode {
 }
 
 /// What Vim last said
-#[derive(Default)]
 pub(super) struct Vim {
     dir: Option<PathBuf>,
     /// time and size of the file when it was read
@@ -52,19 +53,62 @@ pub(super) struct Vim {
     starting: Option<Instant>,
     /// Vim did not answer in time and Vilex took the keys as text. When Vim says so at last, that is no news
     guessed: bool,
+    /// asks the system for the title of the window that gets the keys
+    pub title: fn() -> Option<String>,
+    /// the mode in that title, None if there is none. It counts more than the file
+    far: Option<Mode>,
+    /// Vilex took the keys as text from here on, because the title was late
+    far_guess: Option<Instant>,
 }
 
 impl Vim {
     pub fn at(dir: Option<PathBuf>) -> Vim {
         Vim {
             dir,
-            ..Vim::default()
+            seen: None,
+            mode: Mode::Text,
+            pid: 0,
+            app: None,
+            opened: false,
+            since: None,
+            escaped: None,
+            command: Command::default(),
+            starting: None,
+            guessed: false,
+            title: || None,
+            far: None,
+            far_guess: None,
         }
     }
 
-    /// Reads the file if it changed. front: the app that gets the keys, if the system tells.
+    /// Reads the title, and the file if it changed. front: the app that gets the keys, if the system tells.
     /// true: Vim told a mode since the last call, so what was typed before is over
     pub fn follow(&mut self, front: Option<&str>) -> bool {
+        // without a name this is a window of Vilex itself, but on Linux it is any app
+        let may_ask = front.map_or(cfg!(target_os = "linux"), may_hold_vim);
+        let far = may_ask.then(self.title).flatten();
+        let far = far.and_then(|title| mode_in(&title));
+        let far_before = std::mem::replace(&mut self.far, far);
+        if far.is_some() {
+            return far != far_before && self.far_changed();
+        }
+        self.far_guess = None;
+        self.follow_file(front) || far_before.is_some()
+    }
+
+    /// The title tells another mode. true: what was typed before is over
+    fn far_changed(&mut self) -> bool {
+        if self.far == Some(Mode::Commands) {
+            self.escaped = None;
+        }
+        let late = self.far_guess.is_some_and(|at| at.elapsed() < FAR);
+        if self.far == Some(Mode::Insert) {
+            self.far_guess = None;
+        }
+        !late
+    }
+
+    fn follow_file(&mut self, front: Option<&str>) -> bool {
         let before = (self.mode, self.seen);
         let path = self.dir.as_ref().map(|dir| dir.join(STATE));
         let stamp = path.as_ref().and_then(|path| {
@@ -103,10 +147,14 @@ impl Vim {
 
     /// The keys are Vim commands. front: the app that gets them
     pub fn takes(&self, front: Option<&str>) -> bool {
-        let old = |(written, _): (SystemTime, u64)| self.since.is_some_and(|since| written < since);
         let escaped = self.escaped.is_some_and(|at| at.elapsed() < ESCAPE);
-        let commands = self.mode == Mode::Commands || self.mode == Mode::Insert && escaped;
-        commands && self.app.as_deref() == front && !self.seen.is_some_and(old)
+        let is_command = |mode| mode == Mode::Commands || mode == Mode::Insert && escaped;
+        if let Some(mode) = self.far {
+            let guessed = self.far_guess.is_some_and(|at| at.elapsed() < FAR);
+            return !guessed && is_command(mode);
+        }
+        let old = |(written, _): (SystemTime, u64)| self.since.is_some_and(|since| written < since);
+        is_command(self.mode) && self.app.as_deref() == front && !self.seen.is_some_and(old)
     }
 
     /// This app comes to the front. A Vim that just started is there, not in the app before it
@@ -121,6 +169,7 @@ impl Vim {
         self.escaped = Some(Instant::now());
         self.starting = None;
         self.guessed = false;
+        self.far_guess = None;
         self.command = Command::default();
     }
 
@@ -138,7 +187,11 @@ impl Vim {
         if self.takes(front) {
             // Vim may hold Esc and o until yet another key, or Esc only closed a list there. Text follows in both cases
             self.escaped = None;
-            self.guessed = self.mode == Mode::Insert;
+            if self.far.is_some() {
+                self.far_guess = Some(Instant::now());
+            } else {
+                self.guessed = self.mode == Mode::Insert;
+            }
         }
         told
     }
@@ -156,6 +209,15 @@ impl Vim {
     #[cfg(any(target_os = "linux", test))]
     pub fn leave(&mut self) {
         self.since = SystemTime::now().checked_sub(ROUNDING);
+    }
+}
+
+/// The mode that the plugin put in a title
+fn mode_in(title: &str) -> Option<Mode> {
+    if title.contains("vim:commands") {
+        Some(Mode::Commands)
+    } else {
+        title.contains("vim:insert").then_some(Mode::Insert)
     }
 }
 
