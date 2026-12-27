@@ -50,6 +50,12 @@
           aria-controls="panel-typing"
           data-text="tabTyping"
         ></button>
+        <button
+          role="tab"
+          id="tab-shorthand"
+          aria-controls="panel-shorthand"
+          data-text="tabShorthand"
+        ></button>
         <button role="tab" id="tab-words" aria-controls="panel-words" data-text="tabWords"></button>
         <button id="update" aria-live="polite"></button>
       </div>
@@ -104,6 +110,15 @@
         </div>
         <div class="row">
           <div>
+            <b data-text="shortcut" id="shortcut-label"></b>
+            <p id="shortcut-detail" aria-live="polite"></p>
+          </div>
+          <div class="choice">
+            <button id="shortcut" aria-describedby="shortcut-label shortcut-detail"></button>
+          </div>
+        </div>
+        <div class="row">
+          <div>
             <b data-text="toneStyle" id="tone-style-label"></b>
             <p data-text="toneStyleDetail"></p>
           </div>
@@ -130,12 +145,28 @@
           ></button>
         </div>
       </section>
+      <section id="panel-shorthand" role="tabpanel" aria-labelledby="tab-shorthand" hidden>
+        <form id="shorthand-form">
+          <input
+            id="short"
+            class="field"
+            maxlength="20"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+          />
+          <input id="long" class="field" maxlength="300" autocomplete="off" spellcheck="false" />
+          <button data-text="add"></button>
+        </form>
+        <p class="hint" id="shorthand-hint" aria-live="polite"></p>
+        <ul id="shorthand" class="list"></ul>
+      </section>
       <section id="panel-words" role="tabpanel" aria-labelledby="tab-words" hidden>
         <div class="words-header">
           <p class="hint" id="words-hint"></p>
           <button class="text-button" id="forget-all"></button>
         </div>
-        <ul id="words"></ul>
+        <ul id="words" class="list"></ul>
       </section>
       <footer id="about" class="hint">
         <p>

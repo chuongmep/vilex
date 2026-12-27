@@ -7,7 +7,7 @@ use super::{
     IBUS_NAME,
 };
 use crate::{
-    app::{with, App, Item, Key, Mod, Mode, Tap, DOUBLE_MS},
+    app::{with, App, Held, Item, Key, Mod, Mode, Press, Tap, DOUBLE_MS},
     ui,
 };
 use std::{
@@ -299,17 +299,18 @@ unsafe extern "C" fn on_property(engine: Ptr, name: *const c_char, _: c_uint, _:
 unsafe extern "C" fn on_key(
     engine: Ptr,
     keyval: c_uint,
-    _code: c_uint,
+    code: c_uint,
     state: c_uint,
     _: Ptr,
 ) -> c_int {
-    handle_key(engine, keyval, state) as c_int
+    handle_key(engine, keyval, code, state) as c_int
 }
 
 // ---- keyboard
 
 /// true: the key was taken, the app no longer sees it
-unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
+/// code: the place of the key on the keyboard
+unsafe fn handle_key(engine: Ptr, keyval: c_uint, code: c_uint, state: c_uint) -> bool {
     let down = state & RELEASE == 0;
     // the settings window just changed something
     if down && with(App::sync) {
@@ -328,8 +329,17 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
             handle_modifier(engine, Mod::Ctrl, down, state);
             return false;
         }
-        _ if !down => return false,
+        _ if !down => {
+            with(App::release_key);
+            return false;
+        }
         _ => {}
+    }
+    if let Some(press) = with(|a| a.press_shortcut(held(state), code)) {
+        if press == Press::Toggle {
+            toggle(engine, Item::On);
+        }
+        return true;
     }
     let other_modifier =
         (keys::CAPS_LOCK..=keys::HYPER_RIGHT).contains(&keyval) || keyval == keys::ALT_GR;
@@ -400,6 +410,15 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
             refresh(engine);
             true
         }
+    }
+}
+
+fn held(state: c_uint) -> Held {
+    Held {
+        ctrl: state & 1 << 2 != 0,
+        alt: state & 1 << 3 != 0,
+        shift: state & SHIFT != 0,
+        cmd: state & (1 << 6 | 1 << 26) != 0,
     }
 }
 
@@ -748,7 +767,6 @@ unsafe fn text(s: &str) -> Ptr {
 /// The Vilex menu inside the system keyboard icon
 unsafe fn show_menu(engine: Ptr) {
     let list = ibus_prop_list_new();
-    let english = with(|a| a.english());
     for item in ITEMS {
         let key = CString::new((item as usize).to_string()).unwrap();
         let kind = if item == Item::Settings {
@@ -762,7 +780,7 @@ unsafe fn show_menu(engine: Ptr) {
             ibus_property_new(
                 key.as_ptr(),
                 kind,
-                text(item.label(english)),
+                text(&with(|a| a.label(item))),
                 c"".as_ptr(),
                 text(""),
                 sensitive,
@@ -782,7 +800,7 @@ mod tests {
     /// Presses these keys with the held modifiers, then releases the last one. Shift and Ctrl do not reach the engine
     fn tap(presses: &[(c_uint, c_uint)], last: Mod) -> Option<Tap> {
         for &(keyval, state) in presses {
-            assert!(!unsafe { handle_key(null_mut(), keyval, state) });
+            assert!(!unsafe { handle_key(null_mut(), keyval, 0, state) });
         }
         let tap = with(|a| a.mod_key(last, false));
         with(|a| (a.mod_key(Mod::Shift, false), a.mod_key(Mod::Ctrl, false)));
@@ -828,8 +846,8 @@ mod tests {
     /// Holds Ctrl+Shift, the mouse does something, then Shift is released
     fn ctrl_shift(mouse: impl FnOnce()) -> Option<Tap> {
         unsafe {
-            handle_key(null_mut(), keys::CTRL_LEFT, 0);
-            handle_key(null_mut(), keys::SHIFT_LEFT, 1 << 2);
+            handle_key(null_mut(), keys::CTRL_LEFT, 0, 0);
+            handle_key(null_mut(), keys::SHIFT_LEFT, 0, 1 << 2);
         }
         mouse();
         let tap = with(|a| a.mod_key(Mod::Shift, false));
@@ -847,7 +865,7 @@ mod tests {
         assert_eq!(ctrl_shift(click), None);
         // a mouse button was still held when a key was released
         let drag = || unsafe {
-            handle_key(null_mut(), ALT_LEFT, RELEASE | LEFT_BUTTON);
+            handle_key(null_mut(), ALT_LEFT, 0, RELEASE | LEFT_BUTTON);
         };
         assert_eq!(ctrl_shift(drag), None);
     }

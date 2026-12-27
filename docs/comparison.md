@@ -56,7 +56,7 @@ The other engines restore words that cannot be Vietnamese, but of, is and this t
 | Pressing a key again to remove a mark | 22 of 37 cases right. Most of the rest are ww and aaa, kept this way on purpose | Gõ Nhanh and OpenKey, 34 of 37 |
 | Time per key | About 0.02 ms, slower than most, but too short to notice | UniKey, OpenKey, Gõ Nhanh and Gõ Key |
 
-Vilex has also run on far fewer real computers than the other tools, and has no text shortcuts and no older encodings such as TCVN3. See the [full list of limits](development.md#full-list-of-limits).
+Vilex has also run on far fewer real computers than the other tools, and has no older encodings such as TCVN3. See the [full list of limits](development.md#full-list-of-limits).
 
 ## Problems reported by users
 

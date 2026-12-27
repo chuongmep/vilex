@@ -939,3 +939,111 @@ fn waits_for_a_late_vim() {
     assert_eq!(feed(&mut a, "dd"), "đ");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The settings window adds shorthand, and the input method uses it from the next key on
+#[test]
+fn shorthand_from_the_settings_window() {
+    let d = std::env::temp_dir().join(format!("vilex-go-tat-{}", std::process::id()));
+    let mut a = App::at(Some(d.clone()));
+    assert_eq!(feed(&mut a, "vn "), "vn ");
+    let mut c = Config::at(Some(d.clone()));
+    assert!(c.add_shorthand(" vn ", "Việt\tNam\n"));
+    assert!(c.add_shorthand("ko", "không"));
+    let long = "a".repeat(301);
+    for (short, text) in [
+        ("", "x"),
+        ("x", ""),
+        ("x y", "z"),
+        ("x@", "z"),
+        ("x", " \t"),
+        ("aaaaaaaaaaaaaaaaaaaaa", "x"),
+        ("x", &long),
+    ] {
+        assert!(!c.add_shorthand(short, text), "{short}");
+    }
+    c.save_shorthand();
+    assert!(a.sync() && !a.sync());
+    assert_eq!(feed(&mut a, "ko owr vn "), "không ở Việt Nam ");
+    // a changed word is saved without touching the list
+    feed(&mut a, "mix ");
+    assert!(a.switch().is_some());
+    a.press(Key::Close);
+    assert_eq!(Config::at(Some(d.clone())).shorthand.len(), 2);
+
+    // typed in the window of Vilex, vn is already Việt Nam when it gets here
+    assert!(c.add_shorthand("Việt Nam", "Việt Nam!"));
+    let list = |c: &Config| c.shorthand.clone();
+    let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
+    let want = [pair("ko", "không"), pair("vn", "Việt Nam!")];
+    assert_eq!(list(&c), want);
+
+    // English typing leaves the keys alone
+    a.toggle(Item::On);
+    assert_eq!(feed(&mut a, "ko "), "ko ");
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_shortcut_of_your_own() {
+    let d = std::env::temp_dir().join(format!("vilex-phim-{}", std::process::id()));
+    let mut a = App::at(Some(d.clone()));
+    let alt = Held {
+        alt: true,
+        ..Held::default()
+    };
+    let z = if cfg!(target_os = "macos") { 6 } else { 44 };
+    let ctrl_shift = |a: &mut App| {
+        a.waited += 1000;
+        a.mod_key(Mod::Ctrl, true);
+        a.mod_key(Mod::Shift, true);
+        let tap = a.mod_key(Mod::Shift, false);
+        a.mod_key(Mod::Ctrl, false);
+        tap
+    };
+    assert_eq!(ctrl_shift(&mut a), Some(Tap::Toggle));
+    assert_eq!(a.press_shortcut(alt, z), None);
+    assert_eq!(
+        a.label(Item::English),
+        "English, không thêm dấu (Ctrl+Shift)"
+    );
+
+    let mut c = Config::at(Some(d.clone()));
+    c.shortcut = Shortcut::parse("alt+z").unwrap();
+    c.save();
+    assert!(a.sync());
+    assert_eq!(ctrl_shift(&mut a), None);
+    assert_eq!(a.press_shortcut(alt, z), Some(Press::Toggle));
+    assert!(a.label(Item::English).ends_with("+Z)"));
+    a.release_key();
+    // paused: the app gets the key
+    a.toggle(Item::Pause);
+    a.waited += 1000;
+    assert_eq!(a.press_shortcut(alt, z), None);
+    a.toggle(Item::Pause);
+
+    c.shortcut = Shortcut::Off;
+    c.save();
+    assert!(a.sync());
+    assert_eq!(ctrl_shift(&mut a), None);
+    assert_eq!(a.press_shortcut(alt, z), None);
+    assert_eq!(a.label(Item::English), "English, không thêm dấu");
+    let _ = fs::remove_dir_all(d);
+}
+
+/// Ctrl changes words, and Ctrl+Space is the shortcut: releasing Ctrl after it changes no word
+#[test]
+fn a_shortcut_with_the_switch_key() {
+    let mut a = App::at(None);
+    a.config.ctrl_switch = true;
+    a.config.shortcut = Shortcut::parse("ctrl+space").unwrap();
+    let ctrl = Held {
+        ctrl: true,
+        ..Held::default()
+    };
+    let space = if cfg!(target_os = "macos") { 49 } else { 57 };
+    feed(&mut a, "mix ");
+    a.waited += 1000;
+    a.mod_key(Mod::Ctrl, true);
+    assert_eq!(a.press_shortcut(ctrl, space), Some(Press::Toggle));
+    assert_eq!(a.mod_key(Mod::Ctrl, false), None);
+}
