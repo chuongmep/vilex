@@ -79,6 +79,32 @@ unsafe fn front() -> Ptr {
     app
 }
 
+/// Title of the window in use. None: the app does not tell, or it is Vilex, which cannot answer itself
+pub fn window_title() -> Option<String> {
+    unsafe {
+        let pool = objc_autoreleasePoolPush();
+        let app = front();
+        let mut pid = 0;
+        AXUIElementGetPid(app, &mut pid);
+        let own = pid as u32 == std::process::id();
+        let window = (!own).then(|| attribute(app, "AXFocusedWindow").ok());
+        CFRelease(app);
+        let title = window.flatten().and_then(|window| {
+            AXUIElementSetMessagingTimeout(window, TIMEOUT);
+            let title = attribute(window, "AXTitle").ok();
+            CFRelease(window);
+            title
+        });
+        let title = title.map(|title| {
+            let known = text(title);
+            CFRelease(title);
+            known
+        });
+        objc_autoreleasePoolPop(pool);
+        title
+    }
+}
+
 /// The last characters before the cursor, at most MAX_BEFORE. None: some text is selected, or the app does not tell
 pub unsafe fn text_before() -> Option<String> {
     if spotlight::has_keys() {

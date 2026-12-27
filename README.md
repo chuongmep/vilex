@@ -127,6 +127,18 @@ To get a new version, click Update in the Vilex window or run the command again.
 | --- | --- |
 | <img src="docs/images/shorthand.png" width="360" alt="The Shorthand tab with a list of short words"> | <img src="docs/images/shortcut.png" width="360" alt="The Typing tab with Alt+Z as the shortcut"> |
 
+### Vim over SSH or in WSL
+
+The menu item only reaches Vim on this computer. On a server or inside WSL, run this once there, then restart Vim:
+
+```
+for dir in ~/.vim/plugin ~/.local/share/nvim/site/plugin; do
+  curl -fsSL --create-dirs -o $dir/vilex.vim https://raw.githubusercontent.com/chuongmep/vilex/main/desktop/src/app/vilex.vim
+done
+```
+
+There Vim tells its mode at the end of the window title, as vim:commands or vim:insert, so the terminal has to show the title that Vim sets. Inside tmux, add `set -g set-titles on` to ~/.tmux.conf. In Konsole, set the remote tab title format of your profile to %w. To remove the plugin, delete the two files.
+
 ## Please note
 
 This is a beta. The macOS version has only run on one MacBook, from a local build. The Windows version was tested on Wine and on one real Windows 11 computer, the Linux version with IBus on X11. On Windows, Vilex steps aside in password boxes that the app reports as such. Turn it off when you type a password anywhere else, such as in a terminal. See the [full list of limits](docs/development.md#full-list-of-limits).

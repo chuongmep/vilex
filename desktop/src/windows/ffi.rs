@@ -242,6 +242,7 @@ extern "system" {
     pub fn MapVirtualKeyW(code: u32, kind: u32) -> u32;
     pub fn GetAsyncKeyState(vk: i32) -> i16;
     pub fn GetClassNameW(h: Ptr, s: *mut u16, n: i32) -> i32;
+    pub fn GetWindowTextW(h: Ptr, s: *mut u16, n: i32) -> i32;
     pub fn GetClientRect(h: Ptr, r: *mut Rect) -> i32;
     pub fn GetCursorPos(p: *mut Point) -> i32;
     pub fn GetDC(h: Ptr) -> Ptr;
