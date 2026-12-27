@@ -35,13 +35,12 @@ const EDITORS: &[&str] = &[
     "windsurf",
 ];
 
-/// Browsers that change a word after an arrow key correctly: tried in Edge and Firefox. The others are built from the same
-/// code as Edge
+/// Browsers that change a word after an arrow key correctly: tried in Edge, Chrome and Firefox. The others are built from the
+/// same code as Edge. These are the starts of the names, because Chrome calls itself google-chrome-stable
 const BROWSERS: &[&str] = &[
     "microsoft-edge",
     "google-chrome",
     "chromium",
-    "chromium-browser",
     "brave-browser",
     "firefox",
 ];
@@ -123,7 +122,9 @@ impl Target {
     /// that, which an app that was never tried may ignore, and then the word would be there twice
     pub fn changes_after_arrows(&self) -> bool {
         match self.client.split_once(':') {
-            Some((_, app)) => EDITORS.contains(&app) || BROWSERS.contains(&app),
+            Some((_, app)) => {
+                EDITORS.contains(&app) || BROWSERS.iter().any(|name| app.starts_with(name))
+            }
             // Alacritty handles an arrow key before the text that came earlier
             None => self.is_xim() && self.window == "XTerm",
         }
@@ -240,10 +241,14 @@ unsafe fn find_class() -> Option<String> {
             class: null_mut(),
         };
         if get_class(display, window, &mut hint) != 0 {
-            class = Some(CStr::from_ptr(hint.class).to_string_lossy().into_owned());
+            let found = CStr::from_ptr(hint.class).to_string_lossy().into_owned();
             free(hint.name.cast());
             free(hint.class.cast());
-            break;
+            // Java gives the keys to a hidden window inside the one of PyCharm
+            if found != "FocusProxy" {
+                class = Some(found);
+                break;
+            }
         }
         let (mut root, mut parent, mut children, mut count) = (0, 0, null_mut(), 0);
         let found = query_tree(
@@ -323,7 +328,7 @@ mod tests {
             target.changes_after_arrows()
         };
         assert!(changes("xim", "XTerm") && !changes("xim", "Alacritty") && !changes("xim", ""));
-        for app in ["code", "microsoft-edge", "firefox"] {
+        for app in ["code", "microsoft-edge", "google-chrome-stable", "firefox"] {
             assert!(changes(&format!("gtk3-im:{app}"), ""), "{app}");
         }
         for client in ["gtk3-im:soffice", "gnome-shell", ""] {
