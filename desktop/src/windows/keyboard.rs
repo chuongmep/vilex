@@ -29,8 +29,8 @@ const TIMEOUT_MS: u32 = 30;
 const SMTO_ABORTIFHUNG: u32 = 2;
 /// While a JetBrains app looks up what a backspace does, it throws away the keys that arrive, whoever sends them:
 /// EventStealer.java. So let it finish each backspace first. In PyCharm 46 of 300 sentences came out wrong without
-/// a pause, and none with 10 ms
-const AFTER_BACKSPACE: Duration = Duration::from_millis(10);
+/// a pause, 2 of 1200 with 10 ms and none of 1200 with 20 ms
+const AFTER_BACKSPACE: Duration = Duration::from_millis(20);
 /// All these pauses together, as Windows removes a hook that takes over 300 ms
 const PAUSES: Duration = Duration::from_millis(200);
 
