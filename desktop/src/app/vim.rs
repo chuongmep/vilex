@@ -296,6 +296,10 @@ fn may_hold_vim(app: &str) -> bool {
         "hyper",
         "bash",
         "wsl",
+        "ssh",
+        "putty",
+        "securecrt",
+        "xshell",
     ];
     let app = app.to_lowercase();
     NAMES.iter().any(|name| app.contains(name))

@@ -89,7 +89,7 @@ def farrun(app,opener):
         if first: first.pop(); shot(app+' far')
     vim('Vim over SSH 80 ms, '+app,o,lambda h:quit(app))
 def farterm(): farset(); farrun('Terminal',lambda:S.run(['open','-a','Terminal','/tmp/vim.sh']))
-def farkitty(): farset(); farrun('kitty',lambda:pop(['/Applications/kitty.app/Contents/MacOS/kitty','/tmp/vim.sh']))
-def fariterm(): farset(); farrun('iTerm',lambda:S.run(['open','-a','iTerm','/tmp/vim.sh']))
+def farkitty(): farset(); farrun('kitty',lambda:pop(['/Applications/kitty.app/Contents/MacOS/kitty','/bin/sh','/tmp/vim.sh']))
+def fariterm(): farset(); farrun('iTerm',lambda:(S.run(['open','-a','iTerm','/tmp/vim.sh']),time.sleep(3),act('iTerm',1),keys('\n')))
 APPS=dict(farterm=farterm,farkitty=farkitty,fariterm=fariterm,vimback=vimback,msword=msword,zed=zed,sublime=sublime,pycharm=pycharm,ghostty=ghostty,kitty=kitty,vimterm=vimterm,codeterm=codeterm,jupyter=jupyter,textedit=textedit,terminal=lambda:term('Terminal'),iterm=lambda:term('iTerm'),code=code,writer=writer,calc=calc,firefox=firefox,safari=safari,spotlight=spotlight,
  chrome=lambda:chromium('Google Chrome',A.format('Google Chrome'),'chrome'),edge=lambda:chromium('Microsoft Edge',A.format('Microsoft Edge'),'edge'),brave=lambda:chromium('Brave Browser',A.format('Brave Browser'),'brave'))
