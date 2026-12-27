@@ -2,7 +2,7 @@
 
 use super::browser::open_link;
 use crate::{
-    app::{Config, Item},
+    app::{Config, Item, Shortcut},
     os, update,
 };
 use std::sync::Mutex;
@@ -15,6 +15,7 @@ pub fn run(command: &str, window: &str) -> String {
     let _guard = ONE_AT_A_TIME.lock();
 
     let mut config = Config::load();
+    let mut refused = false;
     let (name, arg) = command.split_once(' ').unwrap_or((command, ""));
     match name {
         "doi" => {
@@ -39,6 +40,24 @@ pub fn run(command: &str, window: &str) -> String {
             config.words.clear();
             save_words(&config);
         }
+        "go-tat" => {
+            let (short, text) = arg.split_once('\t').unwrap_or_default();
+            refused = !config.add_shorthand(short, text);
+            if !refused {
+                save_shorthand(&config);
+            }
+        }
+        "bo-go-tat" => {
+            config.shorthand.retain(|(short, _)| short != arg);
+            save_shorthand(&config);
+        }
+        "phim" => match Shortcut::parse(arg) {
+            Some(shortcut) => {
+                config.shortcut = shortcut;
+                save(&config);
+            }
+            None => refused = true,
+        },
         "mo" => {
             match arg {
                 "github" => open_link("https://github.com/chuongmep"),
@@ -58,7 +77,7 @@ pub fn run(command: &str, window: &str) -> String {
     if outdated {
         os::close();
     }
-    status(&config, outdated)
+    status(&config, outdated, refused)
 }
 
 fn choose(config: &mut Config, item: Item) {
@@ -87,15 +106,20 @@ fn save_words(config: &Config) {
     os::changed();
 }
 
+fn save_shorthand(config: &Config) {
+    config.save_shorthand();
+    os::changed();
+}
+
 /// The state as JSON. The key names must match readState in ui/settings.js
-fn status(config: &Config, outdated: bool) -> String {
+fn status(config: &Config, outdated: bool, refused: bool) -> String {
     let maybe = |value: Option<bool>| value.map_or("null".into(), |on| on.to_string());
-    let words: Vec<String> = config
-        .words
-        .iter()
-        .rev()
-        .map(|(raw, text)| format!("[{},{}]", quote(raw), quote(text)))
-        .collect();
+    // newest first
+    let list = |pairs: &[(String, String)]| {
+        let pair = |(a, b): &(String, String)| format!("[{},{}]", quote(a), quote(b));
+        let pairs: Vec<String> = pairs.iter().rev().map(pair).collect();
+        format!("[{}]", pairs.join(","))
+    };
     let fields = [
         ("he", quote(std::env::consts::OS)),
         ("ban", quote(env!("CARGO_PKG_VERSION"))),
@@ -110,9 +134,13 @@ fn status(config: &Config, outdated: bool) -> String {
         ("en", config.english.to_string()),
         ("quyen", maybe(os::allowed())),
         ("cu", outdated.to_string()),
+        ("tuchoi", refused.to_string()),
         ("khung", os::framed().to_string()),
         ("cap", quote(update::step())),
-        ("tu", format!("[{}]", words.join(","))),
+        ("tu", list(&config.words)),
+        ("tat", list(&config.shorthand)),
+        ("phim", quote(&config.shortcut.id())),
+        ("tenphim", quote(&config.shortcut.label())),
     ];
     let fields = fields.map(|(key, value)| format!("\"{key}\":{value}"));
     format!("{{{}}}", fields.join(","))

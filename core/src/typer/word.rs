@@ -62,6 +62,8 @@ pub struct Word {
     pub choices: Vec<String>,
     pub(super) pick: usize,
     pub(super) ja: Vec<String>,
+    /// the word was shorthand: the longer text, then the word as it was. Empty: it was not
+    pub(super) shorthand: Vec<String>,
 }
 
 impl Word {
@@ -85,6 +87,7 @@ impl Word {
             choices: vec![],
             pick: 0,
             ja: vec![],
+            shorthand: vec![],
         }
     }
 

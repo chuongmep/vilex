@@ -5,6 +5,7 @@ const TOKEN = '__KHOA__'; // the server fills in the session key here
 const POLL_MS = 1000;
 const MAX_MISSES = 2; // more missed calls than this means the connection is lost
 const CONFIRM_MS = 4000;
+const MAX_NAME = 17; // letters of the shortcut that fit in the red area
 
 // Item numbers, matching Item in desktop/src/app/item.rs
 const ITEMS = { on: 1, guess: 2, newStyle: 3, ctrlSwitch: 4, login: 5, pause: 8 };
@@ -44,10 +45,14 @@ const readState = json => ({
   wide: json.rong,
   language: json.en ? 'en' : 'vi',
   allowed: json.quyen, // null: this system needs no permission
+  refused: json.tuchoi, // what this command asked for is not possible
   replaced: json.cu, // there is a newer window
   frameless: json.khung, // a window made by Vilex, without a title bar
   updateStep: UPDATE_STEPS[json.cap] ?? 'idle',
   words: json.tu, // each word is [keys, text], newest first
+  shorthand: json.tat, // each is [short word, text], newest first
+  shortcut: json.phim, // turns Vietnamese on or off: ctrl+shift, alt+z, or tat for none
+  shortcutName: json.tenphim, // as people write it, empty for none
 });
 
 let misses = 0;
@@ -57,7 +62,7 @@ const post = command => fetch('/lenh', { method: 'POST', body: `${TOKEN}\n${comm
 // can still be sent while the page is closing
 const sendClosing = () => navigator.sendBeacon('/lenh', `${TOKEN}\ndong`);
 
-// Sends a command, then draws the new state. A late answer to an older command is dropped.
+// Sends a command, draws the new state and returns it. A late answer to an older command is not drawn.
 async function run(command) {
   const request = ++lastRequest;
   try {
@@ -67,6 +72,7 @@ async function run(command) {
     misses = 0;
     byId('lost').hidden = true;
     if (request === lastRequest) draw(state);
+    return state;
   } catch {
     if (++misses > MAX_MISSES) showLost(text.disconnected);
   }
@@ -98,6 +104,8 @@ function draw(state) {
   drawLabels(state);
   drawPower(state);
   drawSettings(state);
+  drawShortcut(state);
+  drawShorthand(state);
   drawWords(state);
   drawLayout(state);
 }
@@ -118,6 +126,7 @@ function drawLabels({ language, os, version, updateStep }) {
   byId('update').disabled = updateStep === 'checking' || updateStep === 'installing';
   setText(byId('closing-hint'), text.closingHint[os] || '');
   setText(byId('typing-hint'), text.typingHint[os] || '');
+  byId('typing-hint').hidden = !text.typingHint[os];
   setText(byId('version'), text.version(version));
 }
 
@@ -128,7 +137,7 @@ function drawWindowButton(button, label) {
 }
 
 // the main switch and the buttons around it
-function drawPower({ on, paused, allowed, wide }) {
+function drawPower({ on, paused, allowed, wide, shortcutName }) {
   const typing = on && !paused;
   const needsPermission = allowed === false;
 
@@ -137,8 +146,10 @@ function drawPower({ on, paused, allowed, wide }) {
   byId('power').setAttribute('aria-checked', typing);
   setText(byId('power'), typing ? 'V' : 'E');
 
+  // a long name would need a second line. The settings below show it in full
+  const shownName = shortcutName.length <= MAX_NAME ? shortcutName : '';
   let state = on ? text.stateOn : text.stateOff;
-  let hint = on ? text.hintOn : text.hintOff;
+  let hint = (on ? text.hintOn : text.hintOff)(shownName);
   if (needsPermission) hint = text.hintAllow;
   if (paused) {
     state = text.statePaused;
@@ -185,7 +196,58 @@ function drawChoice(button, chosen) {
 const twoWayChoices = () =>
   [...document.querySelectorAll('.choice[data-item]')].map(group => [group, ...group.children]);
 
-let shownWords = ''; // the list being shown, to avoid drawing it again every second
+let recording = false; // waiting for new keys
+let refused = false; // the keys just pressed cannot be used
+let wasOn = null;
+
+function drawShortcut({ on, shortcutName }) {
+  // the old shortcut never gets to this page, but it still turns Vilex on or off
+  if (wasOn !== on) recording = false;
+  wasOn = on;
+  setText(byId('shortcut'), recording ? text.pressShortcut : shortcutName || text.noShortcut);
+  byId('shortcut').setAttribute('aria-pressed', recording);
+  let detail = text.shortcutDetail;
+  if (recording) detail = refused ? text.shortcutTaken : text.pressShortcutDetail;
+  setText(byId('shortcut-detail'), detail);
+}
+
+// Draws a list again only when it changed, not every second
+const shownLists = {};
+
+function drawList(id, language, pairs, createRow) {
+  const next = language + JSON.stringify(pairs);
+  if (next === shownLists[id]) return;
+  shownLists[id] = next;
+  byId(id).replaceChildren(...pairs.map(createRow));
+}
+
+let badShorthand = false; // the last pair could not be added
+
+function drawShorthand({ shorthand, language, ctrlSwitch }) {
+  for (const [id, label, example] of [
+    ['short', text.shortField, text.shortExample],
+    ['long', text.longField, text.longExample],
+  ]) {
+    byId(id).setAttribute('aria-label', label);
+    byId(id).placeholder = example;
+  }
+  let hint = shorthand.length
+    ? text.shorthandHint(ctrlSwitch ? 'Ctrl' : 'Shift')
+    : text.noShorthand;
+  if (badShorthand) hint = text.badShorthand;
+  setText(byId('shorthand-hint'), hint);
+  drawList('shorthand', language, shorthand, ([short, long]) =>
+    createRow({
+      id: short,
+      label: short,
+      word: long,
+      button: text.remove,
+      buttonLabel: text.removeWord(short),
+      command: `bo-go-tat ${short}`,
+      emptyFocus: 'short',
+    }),
+  );
+}
 
 function drawWords({ words, language, ctrlSwitch }) {
   byId('forget-all').hidden = words.length === 0;
@@ -193,15 +255,23 @@ function drawWords({ words, language, ctrlSwitch }) {
   const key = ctrlSwitch ? 'Ctrl' : 'Shift';
   setText(byId('words-hint'), words.length ? text.wordsHint : text.noWords(key));
 
-  const next = language + JSON.stringify(words);
-  if (next === shownWords) return;
-  shownWords = next;
-  byId('words').replaceChildren(...words.map(createWordRow));
+  drawList('words', language, words, ([keys, word]) =>
+    createRow({
+      id: keys,
+      label: text.typed(keys),
+      word,
+      button: text.forget,
+      buttonLabel: text.forgetWord(word),
+      command: `quen ${keys}`,
+      emptyFocus: 'tab-words',
+    }),
+  );
 }
 
-function createWordRow([keys, word]) {
+// A line of a list, with a button that removes it. emptyFocus: gets the focus after the last line is gone
+function createRow({ id, label, word, button: buttonText, buttonLabel, command, emptyFocus }) {
   const row = document.createElement('li');
-  row.dataset.keys = keys;
+  row.dataset.id = id;
   const add = (tag, className, content) => {
     const element = document.createElement(tag);
     element.className = className;
@@ -209,16 +279,17 @@ function createWordRow([keys, word]) {
     row.append(element);
     return element;
   };
-  add('span', 'keys', text.typed(keys));
+  add('span', 'keys', label);
   add('span', 'result', word);
-  const button = add('button', 'text-button', text.forget);
-  button.setAttribute('aria-label', text.forgetWord(word));
+  const button = add('button', 'text-button', buttonText);
+  button.setAttribute('aria-label', buttonLabel);
   button.onclick = async () => {
     // this row is about to go, so move the focus to the one next to it
-    const neighbour = (row.nextElementSibling || row.previousElementSibling)?.dataset.keys;
-    await run(`quen ${keys}`);
-    const target = [...byId('words').children].find(({ dataset }) => dataset.keys === neighbour);
-    (target?.lastChild || byId('tab-words')).focus();
+    const list = row.parentElement;
+    const neighbour = (row.nextElementSibling || row.previousElementSibling)?.dataset.id;
+    await run(command);
+    const target = [...list.children].find(({ dataset }) => dataset.id === neighbour);
+    (target?.lastChild || byId(emptyFocus)).focus();
   };
   return row;
 }
@@ -345,9 +416,9 @@ for (const [group] of twoWayChoices()) {
   });
 }
 
-// ---- the Typing and Changed words tabs
+// ---- tabs
 
-const tabs = [byId('tab-typing'), byId('tab-words')];
+const tabs = [byId('tab-typing'), byId('tab-shorthand'), byId('tab-words')];
 
 function showTab(shown) {
   for (const tab of tabs) {
@@ -360,8 +431,9 @@ function showTab(shown) {
 for (const tab of tabs) {
   tab.onclick = () => showTab(tab);
   tab.onkeydown = event => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    const other = tabs.find(candidate => candidate !== tab);
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!step) return;
+    const other = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length];
     showTab(other);
     other.focus();
   };
@@ -373,6 +445,80 @@ byId('try-box').onkeydown = event => {
   event.preventDefault();
   event.target.value = '';
 };
+
+// ---- shorthand
+
+byId('shorthand-form').onsubmit = async event => {
+  event.preventDefault();
+  const [short, long] = [byId('short'), byId('long')];
+  const state = await run(`go-tat ${short.value}\t${long.value}`);
+  if (!state) return;
+  badShorthand = state.refused;
+  draw(state);
+  if (!badShorthand) short.value = long.value = '';
+  short.focus();
+};
+for (const id of ['short', 'long']) {
+  byId(id).oninput = () => {
+    badShorthand = false;
+  };
+}
+
+// ---- the shortcut that turns Vietnamese on or off
+
+// The name of a key by its place, as desktop/src/app/shortcut.rs writes it. undefined: this key cannot be used
+function keyName(code) {
+  if (code === 'Space') return 'space';
+  if (code === 'Backquote') return '`';
+  return /^(?:Key([A-Z])|Digit(\d)|(F\d+))$/.exec(code)?.slice(1).find(Boolean).toLowerCase();
+}
+
+function record(start) {
+  [recording, refused] = [start, false];
+  refresh();
+}
+
+async function useShortcut(id) {
+  const state = await run(`phim ${id}`);
+  if (!state) return;
+  recording = refused = state.refused;
+  draw(state);
+}
+
+let bothHeld = false; // Ctrl and Shift are down, and no other key was pressed
+
+onClick('shortcut', () => record(!recording));
+addEventListener(
+  'keydown',
+  event => {
+    if (!recording) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const { ctrlKey, altKey, shiftKey, metaKey, key, code } = event;
+    if (['Control', 'Shift', 'Alt', 'Meta'].includes(key)) {
+      bothHeld = ctrlKey && shiftKey && !altKey && !metaKey;
+      return;
+    }
+    bothHeld = false;
+    const plain = !ctrlKey && !altKey && !shiftKey && !metaKey;
+    if (plain && key === 'Escape') return record(false);
+    if (plain && key === 'Backspace') return useShortcut('tat');
+    const held = [ctrlKey && 'ctrl', altKey && 'alt', shiftKey && 'shift', metaKey && 'cmd'];
+    useShortcut([...held.filter(Boolean), keyName(code)].join('+'));
+  },
+  true,
+);
+addEventListener('keyup', () => {
+  if (recording && bothHeld) useShortcut('ctrl+shift');
+  bothHeld = false;
+});
+// a click elsewhere, or another window
+addEventListener('pointerdown', event => {
+  if (recording && event.target !== byId('shortcut')) record(false);
+});
+addEventListener('blur', () => {
+  if (recording) record(false);
+});
 
 // ---- forget all: deletes only on the second click
 

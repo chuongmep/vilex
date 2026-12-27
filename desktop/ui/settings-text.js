@@ -6,15 +6,18 @@ const TEXT = {
     // text of the elements with data-text
     allow: 'Cho phép Vilex nhận phím',
     tabTyping: 'Cách gõ',
+    tabShorthand: 'Gõ tắt',
     tabWords: 'Từ đã đổi',
     method: 'Kiểu gõ',
     guess: 'Đoán dấu còn thiếu',
     switchKey: 'Phím đổi từ',
     switchKeyDetail: 'Chạm nhanh để đổi từ vừa đoán sai',
+    shortcut: 'Bật tắt tiếng Việt',
     toneStyle: 'Vị trí dấu thanh',
     toneStyleDetail: 'Chỉ khác nhau ở các vần oa, oe, uy',
     login: 'Mở cùng máy',
     loginDetail: 'Bật máy lên là gõ được ngay',
+    add: 'Thêm',
 
     // window buttons
     minimize: 'Thu xuống thanh tác vụ',
@@ -29,8 +32,8 @@ const TEXT = {
     stateOn: 'Đang gõ tiếng Việt',
     stateOff: 'Đang gõ tiếng Anh',
     statePaused: 'Đang tạm dừng',
-    hintOn: 'Bấm phím này hoặc nhấn Ctrl+Shift để gõ tiếng Anh.',
-    hintOff: 'Bấm phím này hoặc nhấn Ctrl+Shift để gõ tiếng Việt.',
+    hintOn: keys => `Bấm phím này${keys && ` hoặc nhấn ${keys}`} để gõ tiếng Anh.`,
+    hintOff: keys => `Bấm phím này${keys && ` hoặc nhấn ${keys}`} để gõ tiếng Việt.`,
     hintPaused: 'Mọi phím đi thẳng tới bộ gõ của máy.',
     hintAllow: 'macOS cần bạn cho phép một lần, rồi gõ được ngay.',
 
@@ -50,11 +53,25 @@ const TEXT = {
     },
     guessOn: 'Gõ toi di hoc ra tôi đi học, đôi khi đoán sai',
     guessOff: 'Chỉ ra dấu bạn đã gõ. Bật nếu hay gõ không dấu',
+    noShortcut: 'Không dùng',
+    shortcutDetail: 'Bấm vào phím bên cạnh để đổi',
+    pressShortcut: 'Nhấn phím mới',
+    pressShortcutDetail: 'Esc để thôi, Backspace để không dùng phím',
+    shortcutTaken: 'Phím này đã có việc khác, hãy thử Alt+Z',
     typingHint: {
-      windows: 'Gõ như ở mọi ứng dụng khác. Chữ V màu đỏ nằm ở khay, cạnh đồng hồ.',
-      macos: 'Gõ như ở mọi ứng dụng khác. Chữ V nằm trên thanh trình đơn.',
       linux: 'Thêm Tiếng Việt (Vilex) trong cài đặt bàn phím rồi chọn nó.',
     },
+
+    // the Shorthand tab
+    shortField: 'Từ ngắn',
+    longField: 'Viết thành',
+    shortExample: 'vn',
+    longExample: 'Việt Nam',
+    shorthandHint: key => `Gõ từ ngắn rồi dấu cách. Chạm ${key} để lấy lại từ ngắn.`,
+    noShorthand: 'Chưa có từ nào. Thử đặt vn thành Việt Nam rồi gõ vn và dấu cách.',
+    badShorthand: 'Từ ngắn chỉ gồm chữ và số, viết liền. Hai ô đều phải có chữ.',
+    remove: 'Xóa',
+    removeWord: word => 'Xóa từ ' + word,
 
     // the Changed words tab
     wordsHint: 'Vilex nhớ các từ này và lần sau ra đúng ngay.',
@@ -70,9 +87,9 @@ const TEXT = {
       idle: 'Cập nhật',
       checking: 'Đang xem bản mới',
       latest: 'Đã là bản mới nhất',
-      installing: 'Đang cài, Vilex sẽ tự mở lại',
-      offline: 'Chưa nối được GitHub, thử lại',
-      none: 'Chưa có bản phát hành nào',
+      installing: 'Đang cài, sẽ tự mở lại',
+      offline: 'Chưa có mạng, thử lại',
+      none: 'Chưa có bản nào',
       failed: 'Chưa cài được, thử lại',
     },
     closingHint: {
@@ -87,15 +104,18 @@ const TEXT = {
     // text of the elements with data-text
     allow: 'Let Vilex receive keys',
     tabTyping: 'Typing',
+    tabShorthand: 'Shorthand',
     tabWords: 'Changed words',
     method: 'Input method',
     guess: 'Guess missing marks',
     switchKey: 'Switch key',
     switchKeyDetail: 'Tap it to change a wrong guess',
+    shortcut: 'Vietnamese on or off',
     toneStyle: 'Tone mark position',
     toneStyleDetail: 'Only differs in oa, oe and uy',
     login: 'Open at login',
     loginDetail: 'Ready to type as soon as the computer starts',
+    add: 'Add',
 
     // window buttons
     minimize: 'Minimize',
@@ -110,8 +130,8 @@ const TEXT = {
     stateOn: 'Typing Vietnamese',
     stateOff: 'Typing English',
     statePaused: 'Paused',
-    hintOn: 'Click this key or press Ctrl+Shift for English.',
-    hintOff: 'Click this key or press Ctrl+Shift for Vietnamese.',
+    hintOn: keys => `Click this key${keys && ` or press ${keys}`} for English.`,
+    hintOff: keys => `Click this key${keys && ` or press ${keys}`} for Vietnamese.`,
     hintPaused: 'Every key goes straight to the system input.',
     hintAllow: 'macOS needs your permission once, then you can type.',
 
@@ -131,11 +151,25 @@ const TEXT = {
     },
     guessOn: 'toi di hoc gives tôi đi học, with some wrong guesses',
     guessOff: 'Only the marks you type. Turn on to type without marks',
+    noShortcut: 'None',
+    shortcutDetail: 'Click the key to change it',
+    pressShortcut: 'Press new keys',
+    pressShortcutDetail: 'Esc to cancel, Backspace for no shortcut',
+    shortcutTaken: 'These keys already do something else, try Alt+Z',
     typingHint: {
-      windows: 'Type as in any app. The red V sits in the tray, next to the clock.',
-      macos: 'Type as you would in any app. The V sits in the menu bar.',
       linux: 'Add Vietnamese (Vilex) in your keyboard settings, then select it.',
     },
+
+    // the Shorthand tab
+    shortField: 'Short word',
+    longField: 'Becomes',
+    shortExample: 'vn',
+    longExample: 'Việt Nam',
+    shorthandHint: key => `Type the short word, then a space. Tap ${key} to get it back.`,
+    noShorthand: 'No words yet. Turn vn into Việt Nam, then type vn and a space.',
+    badShorthand: 'The short word needs letters and digits only. Fill in both boxes.',
+    remove: 'Remove',
+    removeWord: word => 'Remove ' + word,
 
     // the Changed words tab
     wordsHint: 'Vilex remembers these words and gets them right next time.',
@@ -150,12 +184,12 @@ const TEXT = {
     version: version => `Vilex ${version}`,
     update: {
       idle: 'Update',
-      checking: 'Checking for updates',
-      latest: 'You have the latest version',
-      installing: 'Installing, Vilex will reopen',
-      offline: 'Could not reach GitHub, try again',
-      none: 'No release available yet',
-      failed: 'Could not install, try again',
+      checking: 'Checking',
+      latest: 'Latest version',
+      installing: 'Installing',
+      offline: 'Offline, try again',
+      none: 'No release yet',
+      failed: 'Failed, try again',
     },
     closingHint: {
       windows: 'Close this window and Vilex keeps running in the tray.',

@@ -6,6 +6,7 @@ mod config;
 #[cfg(any(windows, target_os = "macos"))]
 mod icon;
 mod item;
+mod shortcut;
 mod taps;
 #[cfg(test)]
 mod tests;
@@ -21,10 +22,12 @@ pub use config::{config_dir, Config};
 #[cfg(any(windows, target_os = "macos"))]
 pub use icon::icon_at;
 pub use item::Item;
+pub use shortcut::{Held, Press, Shortcut};
 pub use taps::{is_jetbrains, Mod, Tap, DOUBLE_MS};
 pub use vim::toggle as toggle_vim;
 
 use config::Stamp;
+use shortcut::Presses;
 use std::{cell::RefCell, path::PathBuf, time::Instant};
 use taps::Taps;
 use vilex_core::{
@@ -61,12 +64,14 @@ pub struct App {
     engine: Engine,
     pub typer: Typer,
     taps: Taps,
+    /// presses of the shortcut that the user chose
+    presses: Presses,
     clock: Instant,
     /// tests move the clock forward by this many milliseconds instead of sleeping
     #[cfg(test)]
     waited: u128,
     config: Config,
-    /// time marks of the two files when last read or written
+    /// time marks of the files when last read or written
     seen: Stamp,
     /// a word was changed and is not on disk yet
     dirty: bool,
@@ -113,12 +118,13 @@ impl App {
             engine,
             typer: Typer::tail(),
             taps: Taps::default(),
+            presses: Presses::default(),
             clock: Instant::now(),
             #[cfg(test)]
             waited: 0,
             vim: Vim::at(dir.clone()),
             config: Config::at(dir),
-            seen: [None; 2],
+            seen: Stamp::default(),
             dirty: false,
             yielded: false,
             lost: None,
@@ -143,6 +149,7 @@ impl App {
         for (raw, text) in &self.config.words {
             self.engine.fix(raw, text);
         }
+        self.typer.shorthand = self.config.shorthand.clone();
         self.seen = self.config.stamp();
     }
 
@@ -357,14 +364,21 @@ impl App {
     }
 
     /// Text of this menu item, with the name of the app in front where there is one
-    #[allow(dead_code)]
     pub fn label(&self, item: Item) -> String {
         match &self.front {
             Some(app) if item == Item::SkipApp && self.english() => {
                 format!("Turn off in {}", app.name)
             }
             Some(app) if item == Item::SkipApp => format!("Tắt trong {}", app.name),
-            _ => item.label(self.english()).into(),
+            _ => {
+                let label = item.label(self.english());
+                let shortcut = self.config.shortcut.label();
+                if matches!(item, Item::On | Item::English) && !shortcut.is_empty() {
+                    format!("{label} ({shortcut})")
+                } else {
+                    label.into()
+                }
+            }
         }
     }
 
@@ -436,6 +450,9 @@ impl App {
             Mod::Shift
         };
         let tap = self.taps.up(modifier, ms, switch);
+        if tap == Some(Tap::Toggle) && self.config.shortcut != Shortcut::CtrlShift {
+            return None;
+        }
         if tap == Some(Tap::Switch) && self.taps.is_brush() {
             self.diagnose("switch key ignored: pressed while still typing");
             return None;
@@ -465,6 +482,27 @@ impl App {
     pub fn mod_key_in_shortcut(&mut self, modifier: Mod, down: bool) {
         self.mod_key(modifier, down);
         self.not_a_tap();
+    }
+
+    /// A key went down with these modifiers held. None: it is not the shortcut the user chose.
+    /// place: scan code on Windows, key code on Linux and macOS
+    pub fn press_shortcut(&mut self, held: Held, place: u32) -> Option<Press> {
+        if self.mode() == Mode::Paused {
+            return None;
+        }
+        let ms = self.now();
+        let press = self.presses.press(self.config.shortcut, held, place, ms);
+        if press.is_some() {
+            self.not_a_tap();
+        }
+        press
+    }
+
+    /// Any key other than Shift and Ctrl was released
+    #[allow(dead_code)] // macOS marks repeats itself
+    pub fn release_key(&mut self) {
+        let ms = self.now();
+        self.presses.release(ms);
     }
 
     /// Another key or the mouse came in while Shift or Ctrl was held

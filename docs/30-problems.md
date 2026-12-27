@@ -33,7 +33,7 @@ Telex uses letters as marks and VNI uses digits as marks, so one key has two mea
 | 16 | Rules that are too strict block proper names | [Bắc Kạn, Hồng Kông](https://github.com/khaphanspace/gonhanh.org/issues/393) | Solved. Đắk Lắk and Krông Búk can be typed |
 | 17 | Vietnamese words read as English: sẽ becomes sex | One fix lowered the share of English words kept right [from 92.8% to 87.5%](https://github.com/bamboo-vi/bamboo-core/issues/31) | Reduced. About 0.13% of words are wrong when all marks are typed |
 | 18 | Deleting one letter makes the software forget only one key | chuws, delete, ajk gives chuwajk | Solved. Deletes the letter you see |
-| 19 | Shortcuts and slang get changed | [qc becomes quảng cáo](https://github.com/khaphanspace/gonhanh.org/issues/360) | Reduced. ko and dc stay as typed, there is no shortcut table yet |
+| 19 | Shortcuts and slang get changed | [qc becomes quảng cáo](https://github.com/khaphanspace/gonhanh.org/issues/360) | Reduced. ko and dc stay as typed, the desktop app has a list for your own short words |
 | 20 | Marks added to code and paths | useEffect | Reduced. All 18 test cases are right |
 | 21 | Words like Suárez cannot be typed | About 0.2% of words on Wikipedia (Tim Sen) | Open |
 

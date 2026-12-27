@@ -27,6 +27,8 @@ For anyone who wants to change the code, build it or repeat the measurements. Ho
 | Cursor, backspace, undo, end of word | core/src/typer/mod.rs |
 | Names in program code, such as var, char and param | CODE_NAMES and NAMES_BESIDE_CODE in core/src/engine/lexicon.rs, core/src/typer/code.rs |
 | Tapping Shift to change a word | core/src/typer/choices.rs |
+| Shorthand: when a short word becomes its text | core/src/typer/shorthand.rs |
+| The shortcut that turns Vietnamese on or off | desktop/src/app/shortcut.rs, and taps.rs for Ctrl+Shift |
 | Keys the desktop app receives and text it sends | desktop/src/app/mod.rs |
 | Vim and Neovim: the plugin, and reading the mode it writes to a file or to the window title | desktop/src/app/vilex.vim, desktop/src/app/vim.rs |
 | Settings file and remembered words | desktop/src/app/config.rs |
@@ -92,7 +94,7 @@ bun run test                    # all three tests above
 GO_TEST=/path/to/test-text/ bun tests/typing.mjs
 ```
 
-tests/ui-layout.mjs opens Edge or Chrome headless and renders ui/settings.html with fake data at the two fixed sizes, 300x430 and 480x500. It covers two languages, three systems, four input methods, every update step, and empty, short and long word lists. Each state runs twice, the second time with the text stretched by 4%, because fonts on a real computer may render wider. The test fails when text overlaps, text spills out of its box, something lies outside the window, scrolling is needed to see everything, a box is missing text, or a button is smaller than 24x24. There are 728 states and none fail. Add CHI_TIET=1 to print every failing state, and BROWSER=... to choose the browser.
+tests/ui-layout.mjs opens Edge or Chrome headless and renders ui/settings.html with fake data at the two fixed sizes, 300x430 and 480x500. It covers two languages, three systems, four input methods, every update step, and empty, short and long word lists. Each state runs twice, the second time with the text stretched by 4%, because fonts on a real computer may render wider. The test fails when text overlaps, text spills out of its box, something lies outside the window, scrolling is needed to see everything, a box is missing text, or a button is smaller than 24x24. There are 920 states and none fail. Add CHI_TIET=1 to print every failing state, and BROWSER=... to choose the browser.
 
 core/tests/many.rs generates more than 93,000 cases with a certain answer and 12,000 random key sequences. Together with the sets below it takes about 30 to 45 seconds. 28 cases still fail, all of them words with two readings, and this number may only go down. Another 13,297 ambiguous cases, such as xa, which can be xa, xã or xá, are counted separately. Results before and after the fixes are in [results/nhieu_ca.txt](../results/nhieu_ca.txt).
 
@@ -186,6 +188,10 @@ text.txt has one sentence per line, without punctuation. vi_full.txt comes from 
 ## Where settings are stored
 
 The window is a separate process of the same executable and only lives while it is open. The settings (cai-dat.txt) and the words you changed yourself (tu-da-doi.txt) are in the vilex folder under %APPDATA%, ~/Library/Application Support or ~/.config.
+
+go-tat.txt in the same folder is the shorthand list: one short word, a tab and its text on each line. A word becomes its text when a space, Enter, Tab or sentence punctuation ends it, and only when it stands alone, so code and addresses keep their letters. The keys or the text on screen may match. Another case works too, but not for text with symbols such as an email address. The text and the short word are the choices of the switch key, and neither goes to tu-da-doi.txt. Backspace after the text deletes its letters one by one. On Linux, letters that may still become shorthand are not handed to the app early (may_be_shorthand), or they could no longer be replaced. core/tests/shorthand.rs has the cases. Nothing is replaced while typing English.
+
+The line phim-bat-tat in cai-dat.txt is the shortcut that turns Vietnamese on or off: ctrl+shift, a combination such as alt+z, or tat for none. Keys are named by their place on a US keyboard. A letter with only Ctrl or Cmd is refused, because apps need those, and so is Alt+F4. The key does not reach the app. On Windows Vilex then presses a key without a meaning (VK_NOTHING), because an app that sees Alt go down and up alone opens its menu. While Vilex is paused the app gets the shortcut.
 
 thoi-quen.txt in the same folder holds one word, telex or vni: how you type marks. It lets A2 give À as the very first word after a restart for someone who types VNI. It is written only when that changes and never holds keys or text.
 
