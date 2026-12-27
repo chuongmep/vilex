@@ -14,6 +14,7 @@ use std::{
     cell::{Cell, RefCell},
     ffi::{c_char, c_int, c_uint, c_void, CStr, CString},
     ptr::null_mut,
+    time::{Duration, Instant},
 };
 use vilex_core::typer::{is_word, Edit};
 
@@ -44,6 +45,11 @@ const AFTER_BACKSPACE_MS: c_uint = 40;
 /// XIM apps change the order of keys that come together, so there each Backspace waits for the one before
 const BETWEEN_BACKSPACES_MS: c_uint = 20;
 const AFTER_BACKSPACE_XIM_MS: c_uint = 80;
+const JUST_SENT: Duration = Duration::from_millis(200);
+const BLINK: Duration = Duration::from_millis(50);
+const ALONE_MS: c_uint = 300;
+const ANSWER: Duration = Duration::from_millis(1500);
+const ECHO: Duration = Duration::from_millis(10);
 
 /// X11 key codes
 mod keys {
@@ -108,8 +114,20 @@ thread_local! {
     static ENGINE: Cell<Ptr> = const { Cell::new(null_mut()) };
     /// the text before the cursor, if the app tells
     static BEFORE: RefCell<Option<String>> = const { RefCell::new(None) };
+    /// the letter after the cursor, if the app tells
+    static AFTER: Cell<Option<char>> = const { Cell::new(None) };
     /// what Vilex just typed, to recognize it when the app tells
     static TRAIL: RefCell<Trail> = const { RefCell::new(Trail::new()) };
+    /// when Vilex sent text after a Backspace
+    static SENT: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// when Vilex pressed Backspace in an XIM app
+    static PRESSED: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// when an arrow key or Backspace went to the app after put_down
+    static MOVED: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// number of letters typed alone so far, so that the timer of an older one does nothing
+    static ALONE: Cell<usize> = const { Cell::new(0) };
+    /// when such a letter went to the app
+    static ANSWERED: Cell<Option<Instant>> = const { Cell::new(None) };
 }
 
 /// Connects to IBus and runs until IBus stops
@@ -228,6 +246,7 @@ unsafe extern "C" fn on_capabilities(_: Ptr, capabilities: c_uint, _: Ptr) {
 unsafe extern "C" fn on_text(_: Ptr, text: Ptr, cursor: c_uint, _anchor: c_uint, _: Ptr) {
     let text = CStr::from_ptr(ibus_text_get_text(text)).to_string_lossy();
     let before: String = text.chars().take(cursor as usize).collect();
+    AFTER.set(text.chars().nth(cursor as usize));
     if TARGET.with_borrow(Target::way) != Way::Preedit {
         with(|a| {
             if !TRAIL.with_borrow(|trail| trail.leads_to(&a.typer.text, &before)) {
@@ -242,6 +261,10 @@ unsafe extern "C" fn on_text(_: Ptr, text: Ptr, cursor: c_uint, _anchor: c_uint,
 unsafe extern "C" fn on_focus_in(engine: Ptr, _: Ptr) {
     ENGINE.set(engine);
     BEFORE.take();
+    AFTER.take();
+    if blinks() {
+        return;
+    }
     SHOWN.take();
     drop_put_down();
     with(|a| {
@@ -252,15 +275,23 @@ unsafe extern "C" fn on_focus_in(engine: Ptr, _: Ptr) {
 }
 
 unsafe extern "C" fn on_focus_out(engine: Ptr, _: Ptr) {
+    if blinks() {
+        return;
+    }
     leave(engine);
     with(App::leave_box);
+}
+
+/// The address bar of Edge and Chrome loses the cursor for a moment at each arrow key and Backspace. Vilex still knows the word then
+fn blinks() -> bool {
+    PUT_DOWN.get() && MOVED.get().is_some_and(|at| at.elapsed() < BLINK)
 }
 
 /// The app takes the remaining temporary text itself (COMMIT_ON_LEAVE), here we only need to forget it.
 /// IBus does not report the mouse, but this signal arrives when the user clicks in the box or elsewhere
 unsafe extern "C" fn on_leave(engine: Ptr, _: Ptr) {
     // Firefox sends this signal after every key too. It also tells the text before the cursor, so change_put_down can check
-    if PUT_DOWN.get() && BEFORE.with_borrow(Option::is_some) {
+    if blinks() || PUT_DOWN.get() && BEFORE.with_borrow(Option::is_some) {
         with(App::not_a_tap);
         return;
     }
@@ -312,6 +343,10 @@ unsafe extern "C" fn on_key(
 /// code: the place of the key on the keyboard
 unsafe fn handle_key(engine: Ptr, keyval: c_uint, code: c_uint, state: c_uint) -> bool {
     let down = state & RELEASE == 0;
+    // Alacritty now and then gives a Backspace of Vilex back to it within 3 ms, quicker than anyone types
+    if keyval == keys::BACKSPACE && PRESSED.get().is_some_and(|at| at.elapsed() < ECHO) {
+        return false;
+    }
     // the settings window just changed something
     if down && with(App::sync) {
         flush(engine);
@@ -407,7 +442,16 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, code: c_uint, state: c_uint) -
                 ready_and_rest();
                 return false;
             }
+            if is_closing(c) && AFTER.get() == Some(c) {
+                step_over(engine, c);
+                return false;
+            }
             refresh(engine);
+            if TARGET.with_borrow(Target::is_xim_terminal) && with(|a| a.typer.text.len() == 1) {
+                let count = ALONE.get() + 1;
+                ALONE.set(count);
+                g_timeout_add(ALONE_MS, on_alone, count as Ptr);
+            }
             true
         }
     }
@@ -605,6 +649,7 @@ unsafe fn put_down(engine: Ptr, arrow: Key) {
     let word = SHOWN.with_borrow(String::clone);
     hand_over(engine, &word);
     with(|a| a.press(arrow));
+    MOVED.set(Some(Instant::now()));
     PUT_DOWN.set(with(|a| !a.typer.text.is_empty()));
 }
 
@@ -617,13 +662,19 @@ fn is_waiting() -> bool {
 fn is_still_there() -> bool {
     with(|a| {
         let known = |told: &String| TRAIL.with_borrow(|trail| trail.leads_to(&a.typer.text, told));
-        a.typer.is_at_end()
-            && (is_waiting() || BEFORE.with_borrow(|told| told.as_ref().is_none_or(known)))
+        let must_tell = TARGET.with_borrow(Target::deletes_after_arrows);
+        let is_known = |told: &Option<String>| told.as_ref().map_or(!must_tell, known);
+        a.typer.is_at_end() && (is_waiting() || BEFORE.with_borrow(is_known))
     })
 }
 
 /// A key after put_down. true: the key was taken. None: the word is done, handle the key as usual
 unsafe fn change_put_down(engine: Ptr, key: Key) -> Option<bool> {
+    // the letter was an answer to a program, and this key starts something new
+    if ANSWERED.take().is_some_and(|at| at.elapsed() > ANSWER) {
+        flush(engine);
+        return None;
+    }
     let goes_on = match key {
         Key::Left | Key::Right => true,
         Key::Backspace => is_still_there(),
@@ -633,7 +684,14 @@ unsafe fn change_put_down(engine: Ptr, key: Key) -> Option<bool> {
     };
     if !goes_on {
         flush(engine);
-        return None;
+        return sends_as_text(key).then_some(true);
+    }
+    if matches!(key, Key::Left | Key::Right) {
+        MOVED.set(Some(Instant::now()));
+        if TARGET.with_borrow(Target::deletes_after_arrows) {
+            // the terminal of VS Code tells about a hidden box where the cursor stays. So the app has to tell again
+            BEFORE.take();
+        }
     }
     let edit = with(|a| a.press(key));
     if with(|a| a.typer.text.is_empty()) {
@@ -646,14 +704,55 @@ unsafe fn change_put_down(engine: Ptr, key: Key) -> Option<bool> {
         (None, Key::Char(c)) if is_waiting() => LATER.with_borrow_mut(|later| later.text.push(c)),
         _ => {
             bring_later(engine);
-            return Some(false);
+            return Some(sends_as_text(key));
         }
     }
     Some(true)
 }
 
+/// The first letter after Enter, and no key since: the program may be waiting for just this one, as in read -n1.
+/// The word can still change like after an arrow key
+unsafe extern "C" fn on_alone(count: Ptr) -> c_int {
+    let same = ALONE.get() == count as usize && with(|a| a.typer.text.len() == 1);
+    if same && is_writing() && TARGET.with_borrow(Target::is_xim_terminal) {
+        let letter = SHOWN.with_borrow(String::clone);
+        hand_over(ENGINE.get(), &letter);
+        PUT_DOWN.set(true);
+        ANSWERED.set(Some(Instant::now()));
+    }
+    0
+}
+
+fn is_closing(c: char) -> bool {
+    matches!(c, ')' | ']' | '}' | '"' | '\'' | '`')
+}
+
+/// The app put the closing bracket there itself, and steps over it only when it gets the key. So the word goes first
+unsafe fn step_over(engine: Ptr, bracket: char) {
+    let (ready, rest) = with(|a| a.typer.split());
+    let word = ready + &rest;
+    hand_over(engine, word.strip_suffix(bracket).unwrap_or(&word));
+    with(|a| a.typer.forget());
+}
+
+/// A key handed back to an XIM app can overtake the text sent just before, so for a moment letters and spaces go as text
+unsafe fn sends_as_text(key: Key) -> bool {
+    let just_sent = SENT.get().is_some_and(|at| at.elapsed() < JUST_SENT);
+    let Key::Char(c) = key else { return false };
+    let yes = just_sent && TARGET.with_borrow(Target::is_xim);
+    if yes {
+        // a little later, because xterm can swap two texts that come at the same moment
+        LATER.with_borrow_mut(|later| later.text.push(c));
+        go_on_in(BETWEEN_BACKSPACES_MS);
+    }
+    yes
+}
+
 /// Deletes with Backspace, and types once the app has done that
 unsafe fn replace(engine: Ptr, edit: &Edit) {
+    if TARGET.with_borrow(Target::deletes_after_arrows) {
+        return fix(engine, edit, Way::Surrounding);
+    }
     let one_by_one = TARGET.with_borrow(Target::is_xim);
     let was_waiting = is_waiting();
     LATER.with_borrow_mut(|later| {
@@ -669,6 +768,7 @@ unsafe fn replace(engine: Ptr, edit: &Edit) {
             engine,
             LATER.with_borrow_mut(|l| std::mem::take(&mut l.deletes)),
         );
+        MOVED.set(Some(Instant::now()));
         go_on_in(AFTER_BACKSPACE_MS);
     }
 }
@@ -696,6 +796,10 @@ unsafe fn next_step() {
         return bring_later(engine);
     }
     press_backspace(engine, 1);
+    PRESSED.set(Some(Instant::now()));
+    if TARGET.with_borrow(Target::keeps_latest_key) {
+        g_timeout_add(BETWEEN_BACKSPACES_MS / 2, on_nudge, null_mut());
+    }
     LATER.with_borrow_mut(|later| later.deletes -= 1);
     go_on_in(if left > 1 {
         BETWEEN_BACKSPACES_MS
@@ -704,11 +808,22 @@ unsafe fn next_step() {
     });
 }
 
+/// Alacritty leaves the latest key in its queue until another one comes, and then the text would overtake a Backspace
+unsafe extern "C" fn on_nudge(_: Ptr) -> c_int {
+    // letting go of a key once more changes nothing
+    let (key, code) = (keys::BACKSPACE, keys::BACKSPACE_CODE);
+    ibus_engine_forward_key_event(ENGINE.get(), key, code, RELEASE);
+    0
+}
+
 /// Sends what still waits, at once
 unsafe fn bring_later(engine: Ptr) {
     let (deletes, text) = take_later();
     press_backspace(engine, deletes);
     commit(engine, &text);
+    if !text.is_empty() {
+        SENT.set(Some(Instant::now()));
+    }
 }
 
 fn take_later() -> (usize, String) {
