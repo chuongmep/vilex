@@ -2,7 +2,7 @@
 
 use super::{ffi::*, focus, keyboard, login, set_login, warnings};
 use crate::{
-    app::{icon_at, with, App, Item, Mode},
+    app::{icon_at, is_firefox, with, App, Item, Mode},
     ui,
 };
 use std::{cell::Cell, ffi::c_void, ptr::null_mut};
@@ -119,7 +119,14 @@ pub unsafe fn watch_front_app() {
 unsafe extern "C" fn on_front_app(_: Ptr, _: Ptr, _: Ptr) {
     let app = keyboard::front_app();
     focus::moved();
-    with(|a| a.enter_app(app));
+    let in_firefox = app.as_ref().is_some_and(|app| is_firefox(&app.id));
+    let mode = with(|a| {
+        a.enter_app(app);
+        a.mode()
+    });
+    if in_firefox && mode == Mode::Viet {
+        focus::wake_firefox();
+    }
     // the menu shows the name of the app
     refresh();
 }

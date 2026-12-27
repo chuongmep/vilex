@@ -57,6 +57,13 @@ pub fn is_browser(name: &str) -> bool {
     }
 }
 
+/// Firefox and browsers built from it. id: app identifier on macOS
+#[allow(dead_code)]
+pub fn is_firefox(id: &str) -> bool {
+    let id = id.to_ascii_lowercase();
+    id.starts_with("org.mozilla.") || id.starts_with("app.zen-browser.")
+}
+
 /// Whether to type CLEAR and one more backspace before a fix. Only when the cursor is known to be in the address bar:
 /// a page may drop CLEAR, and then the extra backspace takes the letter before the fix, so sửa becomes ửa.
 /// in_page: None if the browser does not tell. A suggestion left in the address bar is easier to live with
@@ -103,6 +110,20 @@ mod tests {
         // the Claude app is no browser: fixes there never type CLEAR
         let claude = "com.anthropic.claudefordesktop";
         assert!(!MACOS_PREFIXES.iter().any(|p| claude.starts_with(p)));
+    }
+
+    #[test]
+    fn firefox_and_its_relatives() {
+        for id in [
+            "org.mozilla.firefox",
+            "org.mozilla.firefoxdeveloperedition",
+            "app.zen-browser.zen",
+        ] {
+            assert!(is_firefox(id), "{id}");
+        }
+        for id in ["com.google.Chrome", "com.apple.Safari", ""] {
+            assert!(!is_firefox(id), "{id}");
+        }
     }
 
     #[test]
