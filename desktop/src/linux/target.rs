@@ -240,10 +240,14 @@ unsafe fn find_class() -> Option<String> {
             class: null_mut(),
         };
         if get_class(display, window, &mut hint) != 0 {
-            class = Some(CStr::from_ptr(hint.class).to_string_lossy().into_owned());
+            let found = CStr::from_ptr(hint.class).to_string_lossy().into_owned();
             free(hint.name.cast());
             free(hint.class.cast());
-            break;
+            // Java gives the keys to a hidden window inside the one of PyCharm
+            if found != "FocusProxy" {
+                class = Some(found);
+                break;
+            }
         }
         let (mut root, mut parent, mut children, mut count) = (0, 0, null_mut(), 0);
         let found = query_tree(
