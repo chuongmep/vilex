@@ -3,11 +3,8 @@
 //! Temporary text (preedit) never needs a fix, but the app does not have the word yet: a terminal does not see the key,
 //! an editor shows no suggestions, and Qt apps throw the word away when the user goes to another window.
 
-use super::ffi::Ptr;
 use std::{
     collections::VecDeque,
-    ffi::{c_char, c_int, c_ulong, c_void, CStr},
-    ptr::null_mut,
     time::{Duration, Instant},
 };
 
@@ -35,13 +32,12 @@ const EDITORS: &[&str] = &[
     "windsurf",
 ];
 
-/// Browsers that change a word after an arrow key correctly: tried in Edge and Firefox. The others are built from the same
-/// code as Edge
+/// Browsers that change a word after an arrow key correctly: tried in Edge, Chrome and Firefox. The others are built from the
+/// same code as Edge. These are the starts of the names, because Chrome calls itself google-chrome-stable
 const BROWSERS: &[&str] = &[
     "microsoft-edge",
     "google-chrome",
     "chromium",
-    "chromium-browser",
     "brave-browser",
     "firefox",
 ];
@@ -109,6 +105,12 @@ impl Target {
         self.client == "xim"
     }
 
+    /// May be a terminal, or Vim with a window of its own. Of XIM and Qt apps IBus does not tell more than that
+    pub fn may_hold_vim(&self) -> bool {
+        let gtk = self.client.starts_with("gtk") && self.purpose == TERMINAL;
+        gtk || ["xim", "QIBusInputContext", "GLFW_Application"].contains(&self.client.as_str())
+    }
+
     /// With temporary text: whether the first consonants may go to the app early, for programs that wait for one key and
     /// for suggestions. Firefox, and Quill in every browser, reset the input method after each letter they get.
     /// Vilex then forgot the g of giaf and wrote gìa
@@ -123,7 +125,9 @@ impl Target {
     /// that, which an app that was never tried may ignore, and then the word would be there twice
     pub fn changes_after_arrows(&self) -> bool {
         match self.client.split_once(':') {
-            Some((_, app)) => EDITORS.contains(&app) || BROWSERS.contains(&app),
+            Some((_, app)) => {
+                EDITORS.contains(&app) || BROWSERS.iter().any(|name| app.starts_with(name))
+            }
             // Alacritty handles an arrow key before the text that came earlier
             None => self.is_xim() && self.window == "XTerm",
         }
@@ -161,110 +165,6 @@ impl Trail {
         let recent = |(at, _): &&(Instant, Vec<char>)| at.elapsed() < Self::LATE;
         fits(text) || self.0.iter().filter(recent).any(|(_, text)| fits(text))
     }
-}
-
-// ---- the window of an XIM app, which IBus only calls xim
-
-#[link(name = "dl")]
-extern "C" {
-    fn dlopen(name: *const c_char, flags: c_int) -> Ptr;
-    fn dlsym(library: Ptr, name: *const c_char) -> *mut c_void;
-}
-
-#[repr(C)]
-struct ClassHint {
-    name: *mut c_char,
-    class: *mut c_char,
-}
-
-unsafe extern "C" fn ignore_error(_: Ptr, _: Ptr) -> c_int {
-    0
-}
-
-/// Window class such as jetbrains-idea. Empty if this is not an XIM app
-pub unsafe fn window_class(client: &str) -> String {
-    if client != "xim" {
-        return String::new();
-    }
-    find_class().unwrap_or_default()
-}
-
-/// Opened only when needed, so that Vilex runs on computers without X11 too
-unsafe fn find_class() -> Option<String> {
-    type OnError = unsafe extern "C" fn(Ptr, Ptr) -> c_int;
-    type SetErrorHandler = unsafe extern "C" fn(OnError) -> Ptr;
-    type OpenDisplay = unsafe extern "C" fn(*const c_char) -> Ptr;
-    type CloseDisplay = unsafe extern "C" fn(Ptr) -> c_int;
-    type GetInputFocus = unsafe extern "C" fn(Ptr, *mut c_ulong, *mut c_int) -> c_int;
-    type GetClassHint = unsafe extern "C" fn(Ptr, c_ulong, *mut ClassHint) -> c_int;
-    type QueryTree = unsafe extern "C" fn(
-        Ptr,
-        c_ulong,
-        *mut c_ulong,
-        *mut c_ulong,
-        *mut *mut c_ulong,
-        *mut u32,
-    ) -> c_int;
-    type Free = unsafe extern "C" fn(Ptr) -> c_int;
-
-    const RTLD_LAZY: c_int = 1;
-    let library = dlopen(c"libX11.so.6".as_ptr(), RTLD_LAZY);
-    if library.is_null() {
-        return None;
-    }
-    let find = |name: &CStr| {
-        let found = dlsym(library, name.as_ptr());
-        (!found.is_null()).then_some(found)
-    };
-    let set_error_handler: SetErrorHandler = std::mem::transmute(find(c"XSetErrorHandler")?);
-    let open: OpenDisplay = std::mem::transmute(find(c"XOpenDisplay")?);
-    let close: CloseDisplay = std::mem::transmute(find(c"XCloseDisplay")?);
-    let get_focus: GetInputFocus = std::mem::transmute(find(c"XGetInputFocus")?);
-    let get_class: GetClassHint = std::mem::transmute(find(c"XGetClassHint")?);
-    let query_tree: QueryTree = std::mem::transmute(find(c"XQueryTree")?);
-    let free: Free = std::mem::transmute(find(c"XFree")?);
-
-    // Without this a window that closes right now would end Vilex
-    set_error_handler(ignore_error);
-    let display = open(null_mut());
-    if display.is_null() {
-        return None;
-    }
-    let (mut window, mut revert) = (0, 0);
-    get_focus(display, &mut window, &mut revert);
-    let mut class = None;
-    // the class may be on a window around the one with the keys. 0 and 1 are not windows
-    while window > 1 && class.is_none() {
-        let mut hint = ClassHint {
-            name: null_mut(),
-            class: null_mut(),
-        };
-        if get_class(display, window, &mut hint) != 0 {
-            class = Some(CStr::from_ptr(hint.class).to_string_lossy().into_owned());
-            free(hint.name.cast());
-            free(hint.class.cast());
-            break;
-        }
-        let (mut root, mut parent, mut children, mut count) = (0, 0, null_mut(), 0);
-        let found = query_tree(
-            display,
-            window,
-            &mut root,
-            &mut parent,
-            &mut children,
-            &mut count,
-        );
-        if !children.is_null() {
-            free(children.cast());
-        }
-        window = if found == 0 || parent == root {
-            0
-        } else {
-            parent
-        };
-    }
-    close(display);
-    class
 }
 
 #[cfg(test)]
@@ -323,7 +223,7 @@ mod tests {
             target.changes_after_arrows()
         };
         assert!(changes("xim", "XTerm") && !changes("xim", "Alacritty") && !changes("xim", ""));
-        for app in ["code", "microsoft-edge", "firefox"] {
+        for app in ["code", "microsoft-edge", "google-chrome-stable", "firefox"] {
             assert!(changes(&format!("gtk3-im:{app}"), ""), "{app}");
         }
         for client in ["gtk3-im:soffice", "gnome-shell", ""] {

@@ -73,5 +73,23 @@ def msword():
     for app in [a for a in ['Microsoft Word','Microsoft Excel'] if os.path.exists('/Applications/'+a+'.app')]:
         S.run(['open','-a',app],timeout=60); time.sleep(45); shot(app+' start'); act(app); keys('!'); time.sleep(2); ty('cmd','n'); time.sleep(5); keys(MAIN); time.sleep(1); print('   back',app,repr(grab())[:200]); shot(app+' end'); quit(app)
 A='/Applications/{0}.app/Contents/MacOS/{0}'
-APPS=dict(vimback=vimback,msword=msword,zed=zed,sublime=sublime,pycharm=pycharm,ghostty=ghostty,kitty=kitty,vimterm=vimterm,codeterm=codeterm,jupyter=jupyter,textedit=textedit,terminal=lambda:term('Terminal'),iterm=lambda:term('iTerm'),code=code,writer=writer,calc=calc,firefox=firefox,safari=safari,spotlight=spotlight,
+FARV=[('ddohocj !odd','hai ba\nhọc \nđ\nbon\n'),('ohocj !odd','mot nam\nhọc \nđ\nhai ba\nbon\n'),('dd','hai ba\nbon\n'),('odd','mot nam\nđ\nhai ba\nbon\n'),('ciwtooi ddi !jddohocj baif','tôi đi  nam\nbon\nhọc bài\n')]
+def farset():
+    global VIMS
+    VIMS=FARV
+    S.run("""cd /tmp; rm -f hk kf; ssh-keygen -q -t ed25519 -N '' -f hk; ssh-keygen -q -t ed25519 -N '' -f kf; cp kf.pub ak; chmod 600 ak""",shell=True)
+    pop('/usr/sbin/sshd -D -p 2222 -h /tmp/hk -o AuthorizedKeysFile=/tmp/ak -o StrictModes=no -o UsePAM=no -o PidFile=/tmp/sshd.pid >/tmp/sshd.log 2>&1'); pop([sys.executable,HERE+'/slow.py','2280','80']); time.sleep(2)
+    S.run(['cp',HERE+'/far.vim',os.path.expanduser('~/.vim/plugin/vilex.vim')])
+    print(S.run(FSSH+' "echo ssh works; head -14 ~/.vim/plugin/vilex.vim | grep file"',shell=True,stdout=S.PIPE,stderr=S.STDOUT).stdout.decode())
+FSSH='ssh -t -i /tmp/kf -p 2280 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR 127.0.0.1'
+def farrun(app,opener):
+    first=[1]
+    def o(f):
+        open('/tmp/vim.sh','w').write(f'#!/bin/sh\nexec {FSSH} vim -N -n -i NONE {f}\n'); os.chmod('/tmp/vim.sh',0o755); opener(); time.sleep(3); act(app,2)
+        if first: first.pop(); shot(app+' far')
+    vim('Vim over SSH 80 ms, '+app,o,lambda h:quit(app))
+def farterm(): farset(); farrun('Terminal',lambda:S.run(['open','-a','Terminal','/tmp/vim.sh']))
+def farkitty(): farset(); farrun('kitty',lambda:pop(['/Applications/kitty.app/Contents/MacOS/kitty','/tmp/vim.sh']))
+def fariterm(): farset(); farrun('iTerm',lambda:S.run(['open','-a','iTerm','/tmp/vim.sh']))
+APPS=dict(farterm=farterm,farkitty=farkitty,fariterm=fariterm,vimback=vimback,msword=msword,zed=zed,sublime=sublime,pycharm=pycharm,ghostty=ghostty,kitty=kitty,vimterm=vimterm,codeterm=codeterm,jupyter=jupyter,textedit=textedit,terminal=lambda:term('Terminal'),iterm=lambda:term('iTerm'),code=code,writer=writer,calc=calc,firefox=firefox,safari=safari,spotlight=spotlight,
  chrome=lambda:chromium('Google Chrome',A.format('Google Chrome'),'chrome'),edge=lambda:chromium('Microsoft Edge',A.format('Microsoft Edge'),'edge'),brave=lambda:chromium('Brave Browser',A.format('Brave Browser'),'brave'))

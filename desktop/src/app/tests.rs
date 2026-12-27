@@ -1,7 +1,12 @@
 //! The desktop layer: settings, on and off, and two processes sharing one storage place.
 
 use super::*;
-use std::fs;
+use std::{cell::RefCell, fs};
+
+thread_local! {
+    /// title of the window in front
+    static TITLE: RefCell<Option<String>> = const { RefCell::new(None) };
+}
 
 fn feed(a: &mut App, keys: &str) -> String {
     let mut out: Vec<char> = vec![];
@@ -938,4 +943,63 @@ fn waits_for_a_late_vim() {
     assert_eq!(feed(&mut a, "i"), "i");
     assert_eq!(feed(&mut a, "dd"), "đ");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A Vim over SSH tells its mode in the title of the terminal, and on a slow connection it does so late
+#[test]
+fn vim_on_another_computer() {
+    let says = |title: &str| TITLE.set(Some(title.into()));
+    let app = |id: &str| {
+        Some(FrontApp {
+            id: id.into(),
+            name: id.into(),
+        })
+    };
+    let mut a = App::at(None);
+    a.vim.title = || TITLE.with_borrow(Clone::clone);
+    a.enter_app(app("mintty.exe"));
+    says("a.txt (~/work) - VIM vim:commands");
+    assert_eq!(feed(&mut a, "dd"), "dd");
+    // no answer at all: hocj is text after a short wait
+    assert_eq!(feed(&mut a, "o"), "o");
+    assert_eq!(feed(&mut a, "hocj"), "học");
+    // the answer comes in the middle of a word
+    says("a.txt (~/work) - VIM vim:insert");
+    assert_eq!(feed(&mut a, " bai"), " bai");
+    let edit = a.press(Key::Char('f')).unwrap();
+    assert_eq!((edit.delete, edit.insert.as_str()), (2, "ài"));
+    // after Esc the title is late as well
+    a.escape();
+    assert_eq!(feed(&mut a, "dd"), "dd");
+    says("a.txt (~/work) - VIM vim:commands");
+    assert_eq!(feed(&mut a, "dd"), "dd");
+    // Vim ended
+    says("user@server: ~");
+    assert_eq!(feed(&mut a, "dd"), "đ");
+    // a web page may say anything
+    says("vim:commands");
+    a.enter_app(app("chrome.exe"));
+    assert_eq!(feed(&mut a, "dd"), "đ");
+}
+
+/// Esc, then o and text, all before the title follows
+#[test]
+fn slow_titles_do_not_split_a_word() {
+    let says = |title: &str| TITLE.set(Some(title.into()));
+    let mut a = App::at(None);
+    a.vim.title = || TITLE.with_borrow(Clone::clone);
+    a.enter_app(Some(FrontApp {
+        id: "mintty.exe".into(),
+        name: "mintty".into(),
+    }));
+    says("vim:insert");
+    assert_eq!(feed(&mut a, "tooi"), "tôi");
+    a.escape();
+    assert_eq!(feed(&mut a, "o"), "o");
+    assert_eq!(feed(&mut a, "ho"), "ho");
+    says("vim:commands");
+    assert_eq!(feed(&mut a, "c"), "c");
+    says("vim:insert");
+    let edit = a.press(Key::Char('j')).unwrap();
+    assert_eq!((edit.delete, edit.insert.as_str()), (2, "ọc"));
 }

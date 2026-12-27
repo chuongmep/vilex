@@ -336,4 +336,21 @@ def cold():
             STATE.clear(); combo('l'); setclip('http://127.0.0.1:8000/index.html?k=trim&%d'%j); combo('v'); keys('\n'); time.sleep(1.5); keys(MAIN); rep('Chrome just opened %d'%i,'trim page %d'%j,settled(),WMAIN)
         for w in ['cos ','suwar ']: bar('Chrome just opened',w)
         close(h); S.run('taskkill /f /im chrome.exe',shell=True,stdout=S.DEVNULL,stderr=S.DEVNULL); time.sleep(1)
+FARV=[('ddohocj !odd','hai ba\nhọc \nđ\nbon\n'),('ohocj !odd','mot nam\nhọc \nđ\nhai ba\nbon\n'),('dd','hai ba\nbon\n'),('odd','mot nam\nđ\nhai ba\nbon\n'),('ciwtooi ddi !jddohocj baif','tôi đi  nam\nbon\nhọc bài\n')]
+def far(app,cmd,con=False,ed='vim -N'):
+    global VIMS
+    VIMS=FARV; first=[1]
+    def o(f):
+        c=cmd+(ed+' -n -i NONE '+f.replace('\\','/').replace('C:','/mnt/c')).split(); old=windows(); (newcon if con else pop)(c); h=front(old,25); time.sleep(3.5)
+        if first: first.pop(); shot(app); b=ctypes.create_unicode_buffer(300); u.GetWindowTextW(u.GetForegroundWindow(),b,300); print('   TITLE',b.value)
+        return h
+    vim(app,o,lambda h:close(h))
+WS=['wsl.exe','-d','ub','-u','root','--']; SH=['C:/kfar','-p','2280','-t','-o','StrictHostKeyChecking=no','-o','UserKnownHostsFile=/dev/null','-o','LogLevel=ERROR','root@127.0.0.1']
+OSSH=os.environ.get('SystemRoot','C:/Windows')+r'\System32\OpenSSH\ssh.exe'
+def farwslcon(): far('Vim in WSL, console window',WS,True)
+def farwslwt(): far('Vim in WSL, Windows Terminal',['wt.exe','-w','new']+WS)
+def farnvim(): far('Neovim in WSL, console window',WS,True,'nvim')
+def farsshcon(): far('Vim over SSH 80 ms, console window',[OSSH,'-i']+SH,True)
+def farsshwt(): far('Vim over SSH 80 ms, Windows Terminal',['wt.exe','-w','new',OSSH,'-i']+SH)
+def farmintty(): far('Vim over SSH 80 ms, mintty',[PF+r'\Git\usr\bin\mintty.exe','-o','Locale=C','-o','Charset=UTF-8',PF+r'\Git\usr\bin\ssh.exe','-i']+SH)
 APPS={n:f for n,f in list(globals().items()) if callable(f)}

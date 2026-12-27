@@ -239,6 +239,7 @@ extern "system" {
     pub fn GetAncestor(h: Ptr, how: u32) -> Ptr;
     pub fn GetAsyncKeyState(vk: i32) -> i16;
     pub fn GetClassNameW(h: Ptr, s: *mut u16, n: i32) -> i32;
+    pub fn GetWindowTextW(h: Ptr, s: *mut u16, n: i32) -> i32;
     pub fn GetClientRect(h: Ptr, r: *mut Rect) -> i32;
     pub fn GetCursorPos(p: *mut Point) -> i32;
     pub fn GetDC(h: Ptr) -> Ptr;

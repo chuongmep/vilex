@@ -8,7 +8,7 @@ mod password;
 mod tray;
 mod window;
 
-pub use keyboard::is_running;
+pub use keyboard::{is_running, window_title};
 pub use window::{close, framed, minimize, resize, window};
 
 use crate::{

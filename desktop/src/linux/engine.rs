@@ -3,7 +3,8 @@
 
 use super::{
     ffi::*,
-    target::{window_class, Target, Trail, Way},
+    target::{Target, Trail, Way},
+    x11::{self, window_class},
     IBUS_NAME,
 };
 use crate::{
@@ -14,6 +15,7 @@ use std::{
     cell::{Cell, RefCell},
     ffi::{c_char, c_int, c_uint, c_void, CStr, CString},
     ptr::null_mut,
+    time::{Duration, Instant},
 };
 use vilex_core::typer::{is_word, Edit};
 
@@ -91,6 +93,12 @@ struct Later {
     timer: usize,
 }
 
+/// A wait for Vim that is long enough for the next key to come
+const LONG_WAIT: Duration = Duration::from_millis(10);
+/// After such a wait the keys that piled up come all at once. Xlib gives an app two texts that come together in the wrong
+/// order, so a word goes to xterm in one piece for this long
+const CATCH_UP: Duration = Duration::from_millis(500);
+
 thread_local! {
     static CONNECTION: Cell<Ptr> = const { Cell::new(null_mut()) };
     /// number of engines created, so that each has its own path
@@ -101,6 +109,8 @@ thread_local! {
     static SHOWN: RefCell<String> = const { RefCell::new(String::new()) };
     /// an arrow key put the word in the app, although this app gets temporary text. The typer still knows the word
     static PUT_DOWN: Cell<bool> = const { Cell::new(false) };
+    /// when a key last had to wait for Vim, so that others piled up behind it
+    static WAITED: Cell<Option<Instant>> = const { Cell::new(None) };
     static LATER: RefCell<Later> = const { RefCell::new(Later { deletes: 0, text: Vec::new(), timer: 0 }) };
     /// what IBus tells about the box with the cursor
     static TARGET: RefCell<Target> = const { RefCell::new(Target::new()) };
@@ -204,10 +214,27 @@ unsafe fn new_engine(name: *const c_char, path: *const c_char) -> Ptr {
     )
 }
 
+/// Title of the window with the keys, if it may be a terminal. Wayland tells no program about the windows of others, and
+/// asking there would start XWayland
+pub fn window_title() -> Option<String> {
+    let asks = TARGET.with_borrow(|t| t.may_hold_vim() && (t.is_xim() || !is_wayland()));
+    asks.then(x11::window_title).flatten()
+}
+
+fn is_wayland() -> bool {
+    let is_set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
+    is_set("WAYLAND_DISPLAY")
+        || std::env::var_os("XDG_SESSION_TYPE").is_some_and(|kind| kind == "wayland")
+}
+
 /// client: gtk3-im:code, QIBusInputContext, xim and the like
 unsafe extern "C" fn on_focus_in_id(engine: Ptr, _: *const c_char, client: *const c_char, _: Ptr) {
     let client = CStr::from_ptr(client).to_string_lossy().into_owned();
-    let window = window_class(&client);
+    // IBus calls every XIM app xim
+    let window = (client == "xim")
+        .then(window_class)
+        .flatten()
+        .unwrap_or_default();
     with(|a| a.expect_double_taps(&window));
     TARGET.with_borrow_mut(|t| t.enter(client, window));
     on_focus_in(engine, null_mut());
@@ -342,7 +369,12 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, state: c_uint) -> bool {
     if keyval == keys::ESCAPE && state & SHORTCUT == 0 {
         with(App::escape);
     }
-    if with(|a| a.is_vim_command(key)) {
+    let start = Instant::now();
+    let is_command = with(|a| a.is_vim_command(key));
+    if start.elapsed() > LONG_WAIT {
+        WAITED.set(Some(Instant::now()));
+    }
+    if is_command {
         with(App::not_a_tap);
         if is_writing() || PUT_DOWN.get() {
             flush(engine);
@@ -476,9 +508,12 @@ unsafe fn handle_key_directly(engine: Ptr, key: Key, way: Way) -> bool {
         BEFORE.take();
         return false;
     };
+    // Kate puts the second bracket there itself, and only steps over it when the key arrives as a key
+    let mut edit = edit;
+    let own_key = way == Way::Backspace && without_key(&mut edit, key);
     fix(engine, &edit, way);
     // the corrected text goes first, then Enter or Tab as usual
-    key != Key::Close
+    key != Key::Close && !own_key
 }
 
 unsafe fn meaning(keyval: c_uint, state: c_uint) -> Key {
@@ -503,8 +538,7 @@ unsafe fn close_word(engine: Ptr) {
     if let Some(edit) = with(|a| a.press(Key::Close)) {
         edit.apply(&mut word);
     }
-    show(engine, String::new());
-    commit(engine, &word.iter().collect::<String>());
+    hand_over(engine, &word.iter().collect::<String>());
 }
 
 unsafe fn toggle(engine: Ptr, item: Item) {
@@ -522,7 +556,8 @@ fn is_writing() -> bool {
 
 /// What goes to the app now, and what stays in the temporary text area
 fn ready_and_rest() -> (String, String) {
-    let early = TARGET.with_borrow(Target::takes_letters_early);
+    let waited = WAITED.get().is_some_and(|at| at.elapsed() < CATCH_UP);
+    let early = !waited && TARGET.with_borrow(Target::takes_letters_early);
     with(|a| {
         if early {
             a.typer.hand_over()
@@ -537,6 +572,17 @@ unsafe fn refresh(engine: Ptr) {
     let (ready, rest) = ready_and_rest();
     commit(engine, &ready);
     show(engine, rest);
+}
+
+/// Takes the pressed punctuation key off the end of the edit. true: it was there, and the app gets the key itself.
+/// Not for a space, because a key handed back can reach the app after the next fix
+fn without_key(edit: &mut Edit, key: Key) -> bool {
+    let Key::Char(c) = key else { return false };
+    let is_last = c != ' ' && !is_word(c) && edit.insert.ends_with(c);
+    if is_last {
+        edit.insert.pop();
+    }
+    is_last
 }
 
 /// Deletes, then types, in the text of the app
@@ -571,8 +617,7 @@ unsafe fn press_backspace(engine: Ptr, count: usize) {
 /// Hands all temporary text to the app because of an arrow key, but remembers it: va, left, right, f gives và
 unsafe fn put_down(engine: Ptr, arrow: Key) {
     let word = SHOWN.with_borrow(String::clone);
-    show(engine, String::new());
-    commit(engine, &word);
+    hand_over(engine, &word);
     with(|a| a.press(arrow));
     PUT_DOWN.set(with(|a| !a.typer.text.is_empty()));
 }
@@ -701,9 +746,15 @@ unsafe fn flush(engine: Ptr) {
     bring_later(engine);
     PUT_DOWN.set(false);
     let word = SHOWN.with_borrow(String::clone);
-    show(engine, String::new());
-    commit(engine, &word);
+    hand_over(engine, &word);
     with(|a| a.typer.forget());
+}
+
+/// Puts the whole word in the app and empties the temporary text area. In this order: on Wayland, an Enter pressed now
+/// sometimes got to foot before the word when the area was emptied first
+unsafe fn hand_over(engine: Ptr, word: &str) {
+    commit(engine, word);
+    show(engine, String::new());
 }
 
 unsafe fn show(engine: Ptr, word: String) {
@@ -769,6 +820,19 @@ mod tests {
         let tap = with(|a| a.mod_key(last, false));
         with(|a| (a.mod_key(Mod::Shift, false), a.mod_key(Mod::Ctrl, false)));
         tap
+    }
+
+    #[test]
+    fn the_app_gets_a_bracket_as_a_key() {
+        let after = |insert: &str, key| {
+            let insert = insert.into();
+            let mut edit = Edit { delete: 2, insert };
+            (without_key(&mut edit, key), edit.insert)
+        };
+        assert_eq!(after("ơi)", Key::Char(')')), (true, "ơi".into()));
+        assert_eq!(after("ơi ", Key::Char(' ')), (false, "ơi ".into()));
+        assert_eq!(after("ơi", Key::Char('w')), (false, "ơi".into()));
+        assert_eq!(after("ơi", Key::Close), (false, "ơi".into()));
     }
 
     #[test]
