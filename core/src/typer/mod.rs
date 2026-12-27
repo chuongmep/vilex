@@ -4,10 +4,12 @@
 //! - mod.rs handles typing, finishing words and backspace
 //! - choices.rs handles the switch key
 //! - code.rs keeps names such as char and buf as typed inside code
+//! - shorthand.rs replaces the short words the user defined
 //! - system.rs turns the result into what a system input method has to do
 //! - word.rs is one word, and small functions that check characters
 mod choices;
 mod code;
+mod shorthand;
 mod system;
 mod word;
 
@@ -72,6 +74,8 @@ pub struct Typer {
     given: usize,
     /// Japanese spellings of the word about to finish, passed in by the caller
     pub ja: Vec<String>,
+    /// short words and the text they stand for
+    pub shorthand: Vec<(String, String)>,
     /// inside a word that is too long: letters go straight through until the word ends
     skip: bool,
 }
@@ -233,8 +237,12 @@ impl Typer {
 
     /// The two words right before the word being typed
     fn context(&self) -> Vec<(String, Lang)> {
+        let last = self.last.as_ref().filter(|w| w.joined);
+        if let Some(last) = last.filter(|w| !w.shorthand.is_empty()) {
+            return self.words_of_shorthand(last);
+        }
         let mut words = self.ctx.clone();
-        if let Some(last) = self.last.as_ref().filter(|w| w.joined) {
+        if let Some(last) = last {
             words.push((last.text(), last.lang));
         }
         words.split_off(words.len().saturating_sub(2))
@@ -292,7 +300,8 @@ impl Typer {
                     word.after_dot = if !text.is_ascii() && !english {
                         AfterDot::Likely
                     } else {
-                        after_dot(&self.text[from..start])
+                        // the text of a shorthand word may have spaces, and then it starts before this run
+                        after_dot(&self.text[from.min(last.start)..start])
                     };
                     word.before_dot = Some(BeforeDot {
                         raw,
@@ -509,6 +518,7 @@ impl Typer {
     fn settle(&mut self, engine: &mut Engine, mut word: Word, sep: char, ja: Vec<String>) {
         let previous = self.last.take().filter(|w| w.joined);
         let keys = word.keys();
+        let chosen = word.locked;
         let code_after = marks_code(engine, sep, &keys) || self.is_name_in_code(engine, &word, sep);
         if self.kind != Kind::Vilex {
             if !word.code {
@@ -539,6 +549,9 @@ impl Typer {
                 self.accept(engine, &mut word, token, &keys, ja);
             }
         }
+        if self.kind == Kind::Vilex && !chosen {
+            self.expand_shorthand(&mut word, &keys, sep);
+        }
         if !word.code {
             self.english = engine.english_streak(self.english, &word.text(), word.lang);
         }
@@ -568,6 +581,11 @@ impl Typer {
             let opens = self.opens(word.start);
             return Self::decode(engine, self.english, opens, &[], &[(keys, &lock)]).pop();
         };
+        if !previous.shorthand.is_empty() {
+            self.ctx = self.words_of_shorthand(&previous);
+            let opens = self.opens(word.start);
+            return Self::decode(engine, self.english, opens, &self.ctx, &[(keys, &lock)]).pop();
+        }
         let old = previous.text();
         let free = !previous.locked && !previous.code;
         let previous_lock = if free { "" } else { old.as_str() };
@@ -617,7 +635,8 @@ impl Typer {
             None => {
                 // deleting the space after the word just typed: go back to typing that word
                 let pos = self.pos;
-                let just_after = |w: &mut Word| w.joined && w.end() + 1 == pos;
+                let just_after =
+                    |w: &mut Word| w.shorthand.is_empty() && w.joined && w.end() + 1 == pos;
                 if let Some(last) = self.last.take_if(just_after) {
                     self.remove_before_cursor();
                     self.cur = Some(last);

@@ -143,7 +143,13 @@ impl Typer {
         let rest: Vec<char> = rest.chars().collect();
         // deleting may have taken letters of the app back
         let had = (before + self.given).min(self.text.len());
-        let to = (self.sent + certain_start(&rest)).max(had);
+        // shorthand replaces every letter of a word, the first ones too
+        let certain = match (&self.last, &self.cur) {
+            (Some(last), _) if !last.shorthand.is_empty() => 0,
+            (_, Some(cur)) if self.may_be_shorthand(cur) => cur.first().saturating_sub(self.sent),
+            _ => rest.len(),
+        };
+        let to = (self.sent + certain_start(&rest).min(certain)).max(had);
         self.given = to - self.sent;
         (string(&self.text[had..to]), string(&self.text[to..]))
     }

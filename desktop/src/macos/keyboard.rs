@@ -2,7 +2,7 @@
 
 use super::{ffi::*, focus, menu::refresh, spotlight};
 use crate::app::{
-    is_browser, needs_clear, with, App, FrontApp, Item, Key, Mod, Tap, CLEAR, DOUBLE_MS,
+    is_browser, needs_clear, with, App, FrontApp, Held, Item, Key, Mod, Tap, CLEAR, DOUBLE_MS,
 };
 use std::{cell::Cell, ptr::null_mut};
 use vilex_core::typer::Edit;
@@ -21,10 +21,14 @@ const TAP_DISABLED_BY_USER: u32 = 0xffff_ffff;
 // modifier keys being held, from CGEventFlags
 const SHIFT: u64 = 0x2_0000;
 const CTRL: u64 = 0x4_0000;
-const ALT_CMD: u64 = 0x18_0000;
+const ALT: u64 = 0x8_0000;
+const CMD: u64 = 0x10_0000;
+const ALT_CMD: u64 = ALT | CMD;
 
 /// kCGKeyboardEventKeycode
 const KEYCODE_FIELD: u32 = 9;
+/// kCGKeyboardEventAutorepeat: not 0 while the key is held
+const REPEAT_FIELD: u32 = 8;
 
 /// Mac keyboard key codes
 mod keys {
@@ -261,6 +265,21 @@ unsafe fn handle_key(proxy: Ptr, event: Ptr) -> bool {
     let flags = CGEventGetFlags(event);
     let shortcut = flags & (CTRL | ALT_CMD) != 0;
     let code = CGEventGetIntegerValueField(event, KEYCODE_FIELD);
+    let held = Held {
+        ctrl: flags & CTRL != 0,
+        alt: flags & ALT != 0,
+        shift: flags & SHIFT != 0,
+        cmd: flags & CMD != 0,
+    };
+    // releases do not come here, but macOS marks a repeat itself
+    let is_repeat = CGEventGetIntegerValueField(event, REPEAT_FIELD) != 0;
+    if with(|a| a.press_shortcut(held, code as u32)).is_some() {
+        if !is_repeat {
+            with(|a| a.toggle(Item::On));
+            refresh();
+        }
+        return true;
+    }
     // with Shift they select
     let moves = || flags & SHIFT == 0 && moves_one_letter();
     let key = match code {

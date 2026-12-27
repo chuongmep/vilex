@@ -6,7 +6,9 @@ use super::{
     password::{in_address_bar, in_password_field, leaves_address_bar, leaves_page},
     tray, WM_SYNC, WM_TAP,
 };
-use crate::app::{is_browser, is_jetbrains, with, App, FrontApp, Key, Mod, CLEAR};
+use crate::app::{
+    is_browser, is_jetbrains, with, App, FrontApp, Held, Key, Mod, Press, Tap, CLEAR,
+};
 use std::{
     cell::Cell,
     mem::size_of,
@@ -159,7 +161,11 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
         return false;
     }
     if !down {
+        with(App::release_key);
         return false;
+    }
+    if is_shortcut(event) {
+        return true;
     }
     if matches!(vk, VK_CAPITAL | VK_NUMLOCK | VK_SCROLL) {
         with(App::not_a_tap);
@@ -193,6 +199,38 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
         leaves_address_bar();
     }
     edit.is_some()
+}
+
+/// This key turns Vietnamese typing on or off, or is held after it did
+unsafe fn is_shortcut(event: &KeyEvent) -> bool {
+    /// LLKHF_EXTENDED: media keys and the like, with the scan codes of other keys
+    const EXTENDED: u32 = 1;
+    const MAPVK_VK_TO_VSC: u32 = 0;
+    if event.flags & EXTENDED != 0 {
+        return false;
+    }
+    let held = Held {
+        ctrl: is_held(VK_CONTROL),
+        alt: is_held(VK_MENU),
+        shift: is_held(VK_SHIFT),
+        cmd: is_held(VK_LWIN) || is_held(VK_RWIN),
+    };
+    // programs that press keys may leave the scan code out
+    let place = match event.scan {
+        0 => MapVirtualKeyW(event.vk, MAPVK_VK_TO_VSC),
+        scan => scan,
+    };
+    let Some(press) = with(|a| a.press_shortcut(held, place)) else {
+        return false;
+    };
+    if held.alt || held.cmd {
+        // the app sees no key between Alt down and Alt up, and would open its menu
+        send_inputs(&press_key(VK_NOTHING, 0, 0));
+    }
+    if press == Press::Toggle {
+        PostMessageW(tray::window(), WM_TAP, Tap::Toggle as usize, 0);
+    }
+    true
 }
 
 /// Together with Ctrl or Alt this key may move the cursor to the address bar or another box: Ctrl+L, Ctrl+T, Alt+D.
@@ -437,11 +475,40 @@ unsafe fn may_suggest(front: Ptr) -> bool {
 
 /// Deletes, then types again. then: the key to send after the fix, as key code and scan code
 pub unsafe fn send(edit: &Edit, then: Option<(u16, u16)>) {
-    const INPUT_KEYBOARD: u32 = 1;
     const KEYEVENTF_EXTENDEDKEY: u32 = 1;
-    const KEYEVENTF_KEYUP: u32 = 2;
     const KEYEVENTF_UNICODE: u32 = 4;
-    let key = |vk, scan, flags| Input {
+
+    let mut inputs = Vec::with_capacity(2 * (edit.delete + edit.insert.len() + 3));
+    // a page may drop CLEAR, and then the extra backspace takes the letter before the fix, so sửa becomes ửa
+    let clear = edit.delete > 0 && BROWSER.get() && in_address_bar();
+    if clear {
+        inputs.extend(press_key(0, CLEAR as u16, KEYEVENTF_UNICODE));
+    } else if edit.delete > 0 && !BROWSER.get() && may_suggest(GetForegroundWindow()) {
+        // removes the suggestion if there is one. At the end of the text it does nothing else
+        inputs.extend(press_key(VK_DELETE, DELETE_SCAN, KEYEVENTF_EXTENDEDKEY));
+    }
+    let deletes = edit.delete + clear as usize;
+    for _ in 0..deletes {
+        inputs.extend(press_key(VK_BACK, BACK_SCAN, 0));
+        if JETBRAINS.get() {
+            send_inputs(&inputs);
+            inputs.clear();
+            sleep(AFTER_BACKSPACE.min(PAUSES / deletes as u32));
+        }
+    }
+    for unit in edit.insert.encode_utf16() {
+        inputs.extend(press_key(0, unit, KEYEVENTF_UNICODE));
+    }
+    // press only: the real key reports its own release
+    if let Some((vk, scan)) = then {
+        inputs.push(key(vk, scan, 0));
+    }
+    send_inputs(&inputs);
+}
+
+fn key(vk: u16, scan: u16, flags: u32) -> Input {
+    const INPUT_KEYBOARD: u32 = 1;
+    Input {
         kind: INPUT_KEYBOARD,
         key: KeyInput {
             vk,
@@ -451,35 +518,13 @@ pub unsafe fn send(edit: &Edit, then: Option<(u16, u16)>) {
             extra: MAGIC,
         },
         pad: [0; 8],
-    };
-    let press = |vk, scan, flags| [key(vk, scan, flags), key(vk, scan, flags | KEYEVENTF_KEYUP)];
+    }
+}
 
-    let mut inputs = Vec::with_capacity(2 * (edit.delete + edit.insert.len() + 3));
-    // a page may drop CLEAR, and then the extra backspace takes the letter before the fix, so sửa becomes ửa
-    let clear = edit.delete > 0 && BROWSER.get() && in_address_bar();
-    if clear {
-        inputs.extend(press(0, CLEAR as u16, KEYEVENTF_UNICODE));
-    } else if edit.delete > 0 && !BROWSER.get() && may_suggest(GetForegroundWindow()) {
-        // removes the suggestion if there is one. At the end of the text it does nothing else
-        inputs.extend(press(VK_DELETE, DELETE_SCAN, KEYEVENTF_EXTENDEDKEY));
-    }
-    let deletes = edit.delete + clear as usize;
-    for _ in 0..deletes {
-        inputs.extend(press(VK_BACK, BACK_SCAN, 0));
-        if JETBRAINS.get() {
-            send_inputs(&inputs);
-            inputs.clear();
-            sleep(AFTER_BACKSPACE.min(PAUSES / deletes as u32));
-        }
-    }
-    for unit in edit.insert.encode_utf16() {
-        inputs.extend(press(0, unit, KEYEVENTF_UNICODE));
-    }
-    // press only: the real key reports its own release
-    if let Some((vk, scan)) = then {
-        inputs.push(key(vk, scan, 0));
-    }
-    send_inputs(&inputs);
+/// Down and up
+fn press_key(vk: u16, scan: u16, flags: u32) -> [Input; 2] {
+    const KEYEVENTF_KEYUP: u32 = 2;
+    [key(vk, scan, flags), key(vk, scan, flags | KEYEVENTF_KEYUP)]
 }
 
 unsafe fn send_inputs(inputs: &[Input]) {

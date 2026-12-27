@@ -1,12 +1,13 @@
-//! Settings and changed words, stored in two text files.
-//! The input method and the settings window are two processes that talk through these two files.
+//! Settings, changed words and shorthand, stored in three text files.
+//! The input method and the settings window are two processes that talk through these files.
 
-use super::Item;
+use super::{Item, Shortcut};
 use std::{fs, io::Write, path::PathBuf, time::SystemTime};
-use vilex_core::engine::Method;
+use vilex_core::{engine::Method, typer::is_word};
 
 const SETTINGS: &str = "cai-dat.txt";
 const WORDS: &str = "tu-da-doi.txt";
+const SHORTHAND: &str = "go-tat.txt";
 /// How this person types marks, telex or vni, so that the first word after a restart is read the right way
 const HABIT: &str = "thoi-quen.txt";
 /// Mark of the settings window that is open
@@ -17,8 +18,12 @@ const DIAGNOSTICS: &str = "chan-doan.txt";
 /// The log stops growing at this many bytes
 const DIAGNOSTICS_MAX: u64 = 64 * 1024;
 
-/// Modification time, size and file number of SETTINGS and WORDS
-pub(super) type Stamp = [Option<(SystemTime, u64, u64)>; 2];
+/// Longest short word and longest text of the shorthand list, in letters
+const MAX_SHORT: usize = 20;
+const MAX_TEXT: usize = 300;
+
+/// Modification time, size and file number of SETTINGS, WORDS and SHORTHAND
+pub(super) type Stamp = [Option<(SystemTime, u64, u64)>; 3];
 
 /// What is on disk
 pub struct Config {
@@ -35,8 +40,12 @@ pub struct Config {
     pub guess: bool,
     pub new_style: bool,
     pub ctrl_switch: bool,
+    /// turns Vietnamese typing on or off
+    pub shortcut: Shortcut,
     /// raw keys and chosen text, oldest first
     pub words: Vec<(String, String)>,
+    /// short words and the text they stand for, oldest first
+    pub shorthand: Vec<(String, String)>,
     /// apps where Vilex stays off: executable name on Windows, app identifier on macOS
     pub skipped: Vec<String>,
     /// marks are typed as digits. None: not known yet
@@ -59,18 +68,16 @@ impl Config {
             guess: false,
             new_style: false,
             ctrl_switch: false,
+            shortcut: Shortcut::CtrlShift,
             words: vec![],
+            shorthand: vec![],
             skipped: vec![],
             digits: None,
             dir,
         };
         config.read_settings(&config.read(SETTINGS));
-        config.words = config
-            .read(WORDS)
-            .lines()
-            .filter_map(|line| line.split_once('\t'))
-            .map(|(raw, text)| (raw.to_string(), text.to_string()))
-            .collect();
+        config.words = config.read_pairs(WORDS);
+        config.shorthand = config.read_pairs(SHORTHAND);
         config.digits = match config.read(HABIT).trim() {
             "telex" => Some(false),
             "vni" => Some(true),
@@ -89,6 +96,18 @@ impl Config {
         let path = self.dir.as_ref().map(|dir| dir.join(file));
         path.and_then(|path| fs::read_to_string(path).ok())
             .unwrap_or_default()
+    }
+
+    /// Each line is a key, a tab and a text
+    fn read_pairs(&self, file: &str) -> Vec<(String, String)> {
+        let text = self.read(file);
+        let pairs = text.lines().filter_map(|line| line.split_once('\t'));
+        pairs.map(|(a, b)| (a.into(), b.into())).collect()
+    }
+
+    fn write_pairs(&self, file: &str, pairs: &[(String, String)]) {
+        let line = |(a, b): &(String, String)| format!("{a}\t{b}\n");
+        self.write(file, pairs.iter().map(line).collect());
     }
 
     /// Each line is key=value. Unknown keys are skipped
@@ -113,6 +132,9 @@ impl Config {
                 "doan-dau" => self.guess = on,
                 "kieu-moi" => self.new_style = on,
                 "doi-bang-ctrl" => self.ctrl_switch = on,
+                "phim-bat-tat" => {
+                    self.shortcut = Shortcut::parse(value).unwrap_or(Shortcut::CtrlShift)
+                }
                 // one line for each app
                 "bo-qua" if !value.is_empty() => self.skipped.push(value.to_string()),
                 _ => {}
@@ -120,12 +142,12 @@ impl Config {
         }
     }
 
-    /// Marks of the two files on disk, to know whether the other process just changed them.
+    /// Marks of the files on disk, to know whether the other process just changed them.
     /// Two writes within the same clock tick with the same size leave the modification time unchanged
     /// (Linux rounds to a few ms). Each write renames a new file over the old one, so on Linux
     /// and macOS the inode number always changes
     pub(super) fn stamp(&self) -> Stamp {
-        [SETTINGS, WORDS].map(|file| {
+        [SETTINGS, WORDS, SHORTHAND].map(|file| {
             let meta = fs::metadata(self.dir.as_ref()?.join(file)).ok()?;
             Some((meta.modified().ok()?, meta.len(), file_id(&meta)))
         })
@@ -184,6 +206,7 @@ impl Config {
             .map(|(key, on)| format!("{key}={}\n", *on as u8))
             .collect();
         body += &format!("kieu-go={}\n", self.method_name());
+        body += &format!("phim-bat-tat={}\n", self.shortcut.id());
         for app in &self.skipped {
             body += &format!("bo-qua={app}\n");
         }
@@ -191,8 +214,32 @@ impl Config {
     }
 
     pub fn save_words(&self) {
-        let line = |(raw, text): &(String, String)| format!("{raw}\t{text}\n");
-        self.write(WORDS, self.words.iter().map(line).collect());
+        self.write_pairs(WORDS, &self.words);
+    }
+
+    /// Adds a short word, or gives it a new text. false: one of the two cannot be used
+    pub fn add_shorthand(&mut self, short: &str, text: &str) -> bool {
+        // a tab or a new line would break the file
+        let text = text.replace(char::is_control, " ");
+        let (mut short, text) = (short.trim(), text.trim());
+        // Vilex types in its own window too: a short word that is in the list already became its text there
+        let old = std::mem::take(&mut self.shorthand);
+        if let Some((known, _)) = old.iter().find(|(_, text)| text == short) {
+            short = known;
+        }
+        let fits = |text: &str, most| (1..=most).contains(&text.chars().count());
+        let ok = fits(short, MAX_SHORT) && short.chars().all(is_word) && fits(text, MAX_TEXT);
+        let new = ok.then(|| (short.to_string(), text.to_string()));
+        self.shorthand = old;
+        if let Some(new) = new {
+            self.shorthand.retain(|(short, _)| *short != new.0);
+            self.shorthand.push(new);
+        }
+        ok
+    }
+
+    pub fn save_shorthand(&self) {
+        self.write_pairs(SHORTHAND, &self.shorthand);
     }
 
     /// Never holds keys or text, only one of two words
