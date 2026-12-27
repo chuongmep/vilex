@@ -506,8 +506,7 @@ unsafe fn close_word(engine: Ptr) {
     if let Some(edit) = with(|a| a.press(Key::Close)) {
         edit.apply(&mut word);
     }
-    show(engine, String::new());
-    commit(engine, &word.iter().collect::<String>());
+    hand_over(engine, &word.iter().collect::<String>());
 }
 
 unsafe fn toggle(engine: Ptr, item: Item) {
@@ -585,8 +584,7 @@ unsafe fn press_backspace(engine: Ptr, count: usize) {
 /// Hands all temporary text to the app because of an arrow key, but remembers it: va, left, right, f gives và
 unsafe fn put_down(engine: Ptr, arrow: Key) {
     let word = SHOWN.with_borrow(String::clone);
-    show(engine, String::new());
-    commit(engine, &word);
+    hand_over(engine, &word);
     with(|a| a.press(arrow));
     PUT_DOWN.set(with(|a| !a.typer.text.is_empty()));
 }
@@ -715,9 +713,15 @@ unsafe fn flush(engine: Ptr) {
     bring_later(engine);
     PUT_DOWN.set(false);
     let word = SHOWN.with_borrow(String::clone);
-    show(engine, String::new());
-    commit(engine, &word);
+    hand_over(engine, &word);
     with(|a| a.typer.forget());
+}
+
+/// Puts the whole word in the app and empties the temporary text area. In this order: on Wayland, an Enter pressed now
+/// sometimes got to foot before the word when the area was emptied first
+unsafe fn hand_over(engine: Ptr, word: &str) {
+    commit(engine, word);
+    show(engine, String::new());
 }
 
 unsafe fn show(engine: Ptr, word: String) {
