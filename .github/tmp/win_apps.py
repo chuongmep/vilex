@@ -336,6 +336,7 @@ def cold():
             STATE.clear(); combo('l'); setclip('http://127.0.0.1:8000/index.html?k=trim&%d'%j); combo('v'); keys('\n'); time.sleep(1.5); keys(MAIN); rep('Chrome just opened %d'%i,'trim page %d'%j,settled(),WMAIN)
         for w in ['cos ','suwar ']: bar('Chrome just opened',w)
         close(h); S.run('taskkill /f /im chrome.exe',shell=True,stdout=S.DEVNULL,stderr=S.DEVNULL); time.sleep(1)
+import ctypes
 FARV=[('ddohocj !odd','hai ba\nhọc \nđ\nbon\n'),('ohocj !odd','mot nam\nhọc \nđ\nhai ba\nbon\n'),('dd','hai ba\nbon\n'),('odd','mot nam\nđ\nhai ba\nbon\n'),('ciwtooi ddi !jddohocj baif','tôi đi  nam\nbon\nhọc bài\n')]
 def far(app,cmd,con=False,ed='vim -N'):
     global VIMS
