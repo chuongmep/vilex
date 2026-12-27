@@ -62,9 +62,16 @@ def jupyter():
     d='/tmp/nb'; os.makedirs(d,exist_ok=True); open(d+'/a.ipynb','w').write(json.dumps({'cells':[{'cell_type':'markdown','id':'a1','metadata':{},'source':''}],'metadata':{},'nbformat':4,'nbformat_minor':5}))
     S.run([sys.executable,'-m','venv','/tmp/jv']); S.run(['/tmp/jv/bin/pip','install','-q','jupyterlab'],stdout=S.DEVNULL,stderr=S.DEVNULL); j=pop(['/tmp/jv/bin/jupyter','lab','--no-browser','--port=8899','--IdentityProvider.token=','--notebook-dir='+d]); time.sleep(12)
     pop([A.format('Google Chrome'),'--user-data-dir=/tmp/cj','--no-first-run','--no-default-browser-check','--use-mock-keychain','--password-store=basic','http://127.0.0.1:8899/lab/tree/a.ipynb']); time.sleep(20); act('Google Chrome'); keys('\n'); time.sleep(.5); keys(MAIN); time.sleep(1); rep('JupyterLab','markdown cell',grab(),WMAIN); wipe(); fast(MAIN); time.sleep(1); rep('JupyterLab','markdown cell fast',grab(),WMAIN); shot('Jupyter'); j.kill(); quit('Google Chrome')
+def vimback():
+    # Vim starts slowly in a Terminal behind another app
+    open('/tmp/vimrc','w').write('set enc=utf-8\n'); open('/tmp/t.txt','w').write('')
+    for i in range(6):
+        open('/tmp/vb.txt','w').write('mot nam\nhai ba\nbon\n'); open('/tmp/vim.sh','w').write("#!/bin/sh\nexec vim --cmd 'sleep 4' -N -n -u /tmp/vimrc -i NONE /tmp/vb.txt\n"); os.chmod('/tmp/vim.sh',0o755)
+        S.run(['open','-a','TextEdit','/tmp/t.txt']); act('TextEdit',1); S.run(['open','-g','-a','Terminal','/tmp/vim.sh']); time.sleep(9); act('Terminal',2)
+        keys('ddohocj ',120); keys('!'); time.sleep(.6); keys('ZZ',120); time.sleep(1); rep('Vim (Terminal)','opens behind %d'%i,open('/tmp/vb.txt').read(),'hai ba\nhọc \nbon\n'); quit('Terminal')
 def msword():
-    for app in ['Microsoft Word','Microsoft Excel']:
+    for app in [a for a in ['Microsoft Word','Microsoft Excel'] if os.path.exists('/Applications/'+a+'.app')]:
         S.run(['open','-a',app],timeout=60); time.sleep(45); shot(app+' start'); act(app); keys('!'); time.sleep(2); ty('cmd','n'); time.sleep(5); keys(MAIN); time.sleep(1); print('   back',app,repr(grab())[:200]); shot(app+' end'); quit(app)
 A='/Applications/{0}.app/Contents/MacOS/{0}'
-APPS=dict(msword=msword,zed=zed,sublime=sublime,pycharm=pycharm,ghostty=ghostty,kitty=kitty,vimterm=vimterm,codeterm=codeterm,jupyter=jupyter,textedit=textedit,terminal=lambda:term('Terminal'),iterm=lambda:term('iTerm'),code=code,writer=writer,calc=calc,firefox=firefox,safari=safari,spotlight=spotlight,
+APPS=dict(vimback=vimback,msword=msword,zed=zed,sublime=sublime,pycharm=pycharm,ghostty=ghostty,kitty=kitty,vimterm=vimterm,codeterm=codeterm,jupyter=jupyter,textedit=textedit,terminal=lambda:term('Terminal'),iterm=lambda:term('iTerm'),code=code,writer=writer,calc=calc,firefox=firefox,safari=safari,spotlight=spotlight,
  chrome=lambda:chromium('Google Chrome',A.format('Google Chrome'),'chrome'),edge=lambda:chromium('Microsoft Edge',A.format('Microsoft Edge'),'edge'),brave=lambda:chromium('Brave Browser',A.format('Brave Browser'),'brave'))

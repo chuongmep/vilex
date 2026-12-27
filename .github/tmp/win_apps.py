@@ -309,10 +309,21 @@ def np12():
     old=windows(); pop(['notepad',txt('nset.txt')]); h=front(old,40); time.sleep(4); print(S.run(off,stdout=S.PIPE,stderr=S.STDOUT).stdout.decode('utf8','replace')[:1500]); shot('Notepad settings'); S.run('taskkill /f /im Notepad.exe',shell=True,stdout=S.DEVNULL); time.sleep(2)
     go('correction off, Vilex',lambda:keys(MAIN),WMAIN); go('correction off, Vilex fast',lambda:fast(MAIN),WMAIN)
 def np13():
-    S.run('taskkill /f /im vilex.exe',shell=True,stdout=S.DEVNULL); old=windows(); pop(['notepad',txt('nz.txt')]); h=front(old,40); time.sleep(6)
+    # with the correction still on: first without Vilex, the same characters and the same Backspaces that Vilex sends
+    S.run('taskkill /f /im vilex.exe',shell=True,stdout=S.DEVNULL); time.sleep(1); old=windows(); pop(['notepad',txt('nz.txt')]); h=front(old,40); time.sleep(6)
     for i in range(5):
         for w in WMAIN.split(): rawtext(w+' '); time.sleep(.15)
         time.sleep(1); rep('Notepad 11',f'correction on, no Vilex {i}',grab(),WMAIN); wipe()
+    for i in range(5):
+        for w in WMAIN.split():
+            for c in w:
+                n=__import__('unicodedata').normalize('NFD',c)[0]; n={'đ':'d'}.get(n,n)
+                if n!=c: key(n); time.sleep(.05); key('<'); rawtext(c)
+                else: key(c)
+                time.sleep(.05)
+            key(' '); time.sleep(.05)
+        time.sleep(1); rep('Notepad 11',f'correction on, no Vilex, letter then Backspace {i}',grab(),WMAIN); wipe()
+    S.run('taskkill /f /im Notepad.exe',shell=True,stdout=S.DEVNULL); pop([VX,'--an']); time.sleep(5)
 def vimfast():
     watch()
     global VIMS

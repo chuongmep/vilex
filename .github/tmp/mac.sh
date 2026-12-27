@@ -1,6 +1,6 @@
 cd "$(dirname "$0")"; id=io.github.chuongmep.vilex; db="/Library/Application Support/com.apple.TCC/TCC.db"; conf="$HOME/Library/Application Support/vilex"
 sw_vers -productVersion; swiftc -O typer.swift -o typer 2>/dev/null &
-(HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask $CASKS >/dev/null 2>&1; echo "brew done") &
+(HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask $CASKS 2>&1 | tail -3; echo "brew done $(date +%T)") &
 (cd ../../desktop && ./macos/package-app.sh >/dev/null 2>&1 && cp -R target/Vilex.app /Applications/); wait
 sudo xattr -rd com.apple.quarantine /Applications/*.app 2>/dev/null; mkdir -p "$conf"; printf "bat=1\nkieu-go=${METHOD:-mix}\n" > "$conf/cai-dat.txt"; touch "$conf/chan-doan.txt"
 defaults write -g NSAutomaticSpellingCorrectionEnabled -bool false; defaults write -g NSAutomaticCapitalizationEnabled -bool false; defaults write -g NSAutomaticInlinePredictionEnabled -bool false; defaults write com.apple.Safari WebAutomaticSpellingCorrectionEnabled -bool false; defaults write com.apple.TextEdit CheckSpellingWhileTyping -bool false
