@@ -12,6 +12,8 @@ use std::{
 const CAN_DELETE: u32 = 1 << 5;
 /// IBUS_INPUT_PURPOSE_TERMINAL
 const TERMINAL: u32 = 10;
+/// Every Wayland app on GNOME
+const GNOME: &str = "gnome-shell";
 /// GTK apps with web pages inside, where deleting was never tried
 const UNTRIED: &[&str] = &[
     "firefox",
@@ -60,6 +62,8 @@ pub struct Target {
     client: String,
     /// window class of an XIM app, else empty
     window: String,
+    /// how to fix text if this is a terminal on GNOME with Wayland
+    terminal: Way,
     pub capabilities: u32,
     pub purpose: u32,
 }
@@ -69,6 +73,7 @@ impl Target {
         Target {
             client: String::new(),
             window: String::new(),
+            terminal: Way::Preedit,
             capabilities: 0,
             purpose: 0,
         }
@@ -78,6 +83,9 @@ impl Target {
     pub fn enter(&mut self, client: String, window: String) {
         self.client = client;
         self.window = window;
+        if self.client == GNOME {
+            self.terminal = way_in_terminal(&running());
+        }
     }
 
     pub fn way(&self) -> Way {
@@ -96,6 +104,7 @@ impl Target {
             "QIBusInputContext" => Way::Backspace,
             // Kitty
             "GLFW_Application" => Way::DeleteChar,
+            GNOME if self.purpose == TERMINAL => self.terminal,
             // xim among them: xterm and Alacritty lost letters when Vilex pressed Backspace while keys were coming in
             _ => Way::Preedit,
         }
@@ -124,14 +133,68 @@ impl Target {
     /// With temporary text: whether a word that an arrow key put in the app can still change. Vilex presses Backspace for
     /// that, which an app that was never tried may ignore, and then the word would be there twice
     pub fn changes_after_arrows(&self) -> bool {
+        if self.deletes_after_arrows() {
+            return true;
+        }
         match self.client.split_once(':') {
             Some((_, app)) => {
                 EDITORS.contains(&app) || BROWSERS.iter().any(|name| app.starts_with(name))
             }
-            // Alacritty handles an arrow key before the text that came earlier
-            None => self.is_xim() && self.window == "XTerm",
+            // these get real keys: tried in xterm, Alacritty, PyCharm and a small Java app
+            None => self.is_xim() && !self.window.is_empty(),
         }
     }
+
+    pub fn is_xim_terminal(&self) -> bool {
+        self.is_xim() && ["XTerm", "Alacritty"].contains(&&*self.window)
+    }
+
+    /// The latest key stays in the queue of the app until another one comes
+    pub fn keeps_latest_key(&self) -> bool {
+        self.is_xim() && self.window == "Alacritty"
+    }
+
+    /// With temporary text: the app deletes when told so, in order with the text. Any app may be behind this name, so only
+    /// if it told the text before the cursor. KDE does not pass this on to its apps
+    pub fn deletes_after_arrows(&self) -> bool {
+        self.client == GNOME && self.capabilities & CAN_DELETE != 0
+    }
+}
+
+/// GNOME says that the cursor is in a terminal, but not in which one, and they need different ways. So look at the
+/// terminals that are running, and keep the temporary text unless one way is right for all of them.
+/// Alacritty pastes longer text, and then the shell shows the Backspace character instead of deleting.
+/// VTE, which most others are made with, handles a Backspace key after the text that came later
+fn way_in_terminal(running: &[String]) -> Way {
+    // as in /proc, which cuts names after 15 letters
+    const VTE: &[&str] = &[
+        "gnome-terminal-",
+        "kgx",
+        "ptyxis",
+        "xfce4-terminal",
+        "tilix",
+        "terminator",
+        "foot",
+        "footclient",
+        "kitty",
+    ];
+    const NOT_TRIED: &[&str] = &["wezterm-gui", "ghostty", "rio", "warp", "contour"];
+    let any = |names: &[&str]| running.iter().any(|name| names.contains(&name.as_str()));
+    match (any(VTE), any(&["alacritty"])) {
+        _ if any(NOT_TRIED) => Way::Preedit,
+        (true, false) => Way::DeleteChar,
+        (false, true) => Way::Backspace,
+        _ => Way::Preedit,
+    }
+}
+
+/// Names of all programs that are running
+fn running() -> Vec<String> {
+    let name = |entry: std::fs::DirEntry| std::fs::read_to_string(entry.path().join("comm")).ok();
+    let all = std::fs::read_dir("/proc").into_iter().flatten().flatten();
+    all.filter_map(name)
+        .map(|name| name.trim().into())
+        .collect()
 }
 
 /// The text before the cursor as it was after each of the latest keys
@@ -198,6 +261,22 @@ mod tests {
     }
 
     #[test]
+    fn terminals_on_gnome() {
+        let way = |names: &[&str]| {
+            let names: Vec<String> = names.iter().map(|name| name.to_string()).collect();
+            way_in_terminal(&names)
+        };
+        assert_eq!(way(&["bash", "gnome-terminal-"]), Way::DeleteChar);
+        assert_eq!(way(&["foot", "kitty"]), Way::DeleteChar);
+        assert_eq!(way(&["alacritty"]), Way::Backspace);
+        // no way is right for both, or the terminal is not known
+        assert_eq!(way(&["alacritty", "ptyxis"]), Way::Preedit);
+        assert_eq!(way(&["ghostty", "ptyxis"]), Way::Preedit);
+        assert_eq!(way(&["bash"]), Way::Preedit);
+        assert!(!running().is_empty());
+    }
+
+    #[test]
     fn letters_go_early_only_where_the_app_keeps_quiet() {
         let early = |client: &str| {
             let mut target = Target::new();
@@ -222,13 +301,17 @@ mod tests {
             target.enter(client.into(), window.into());
             target.changes_after_arrows()
         };
-        assert!(changes("xim", "XTerm") && !changes("xim", "Alacritty") && !changes("xim", ""));
+        assert!(changes("xim", "XTerm") && changes("xim", "Alacritty") && !changes("xim", ""));
         for app in ["code", "microsoft-edge", "google-chrome-stable", "firefox"] {
             assert!(changes(&format!("gtk3-im:{app}"), ""), "{app}");
         }
-        for client in ["gtk3-im:soffice", "gnome-shell", ""] {
+        for client in ["gtk3-im:soffice", "gnome-shell", "wayland", ""] {
             assert!(!changes(client, ""), "{client}");
         }
+        let mut target = Target::new();
+        target.capabilities = 41;
+        target.enter(GNOME.into(), String::new());
+        assert!(target.changes_after_arrows() && target.deletes_after_arrows());
     }
 
     #[test]

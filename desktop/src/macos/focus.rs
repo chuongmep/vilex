@@ -4,8 +4,8 @@
 //! Only the address bar needs CLEAR. A page may drop that character, and then the extra backspace
 //! takes a letter: phẩm became pẩm and quá became qá.
 
-use super::{ffi::*, spotlight};
-use crate::app::{is_page, with};
+use super::{ffi::*, keyboard::front_app, spotlight};
+use crate::app::{is_firefox, is_page, with};
 use std::{
     cell::Cell,
     ffi::c_void,
@@ -37,6 +37,8 @@ thread_local! {
     static NOTED: Cell<&'static str> = const { Cell::new("") };
     /// the last process that wake_and_read waited for
     static WOKEN: Cell<i32> = const { Cell::new(0) };
+    /// how often wake_firefox asked since Firefox came to the front
+    static WAKE_TRIES: Cell<u32> = const { Cell::new(0) };
 }
 
 /// A click, a shortcut, Enter or another app: ask again before the next fix
@@ -146,6 +148,44 @@ unsafe fn wake_and_read(app: Ptr) -> Option<String> {
     let yes = msg!(class(c"NSNumber"), c"numberWithBool:", 1 => i8);
     AXUIElementSetAttributeValue(app, string("AXManualAccessibility"), yes);
     None
+}
+
+/// Firefox reads out a page only if it was opened, focused or changed after a program asked for the role of the app and
+/// what is in its window. So ask as soon as it comes to the front, not when a word is already lost
+pub unsafe fn wake_firefox() {
+    WAKE_TRIES.set(0);
+    add_timer(0.0, 0.0, on_wake_firefox);
+}
+
+/// While Firefox starts, its window answers before the part that reads out pages runs, and nothing tells the two apart.
+/// So go on asking, often enough to come before the first page
+unsafe extern "C" fn on_wake_firefox(_: Ptr, _: Ptr) {
+    const TRIES: u32 = 100;
+    const EVERY: f64 = 0.1;
+    let pool = objc_autoreleasePoolPush();
+    if front_app().is_some_and(|app| is_firefox(&app.id)) {
+        let app = front();
+        let _ = ask_window(app);
+        CFRelease(app);
+        let tries = WAKE_TRIES.get() + 1;
+        WAKE_TRIES.set(tries);
+        if tries < TRIES {
+            add_timer(EVERY, 0.0, on_wake_firefox);
+        }
+    }
+    objc_autoreleasePoolPop(pool);
+}
+
+/// Stops at the first question without an answer, so that typing does not wait for an app that is still starting
+unsafe fn ask_window(app: Ptr) -> Result<(), i32> {
+    CFRelease(attribute(app, "AXRole")?);
+    let window = attribute(app, "AXFocusedWindow")?;
+    AXUIElementSetMessagingTimeout(window, TIMEOUT);
+    let children = attribute(window, "AXChildren");
+    CFRelease(window);
+    CFRelease(children?);
+    CFRelease(attribute(app, "AXFocusedUIElement")?);
+    Ok(())
 }
 
 /// Releases element

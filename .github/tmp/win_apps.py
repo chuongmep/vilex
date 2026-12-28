@@ -354,4 +354,17 @@ def farnvim(): far('Neovim in WSL, console window',WS,True,'nvim')
 def farsshcon(): far('Vim over SSH 80 ms, console window',[OSSH,'-i']+SH,True)
 def farsshwt(): far('Vim over SSH 80 ms, Windows Terminal',['wt.exe','-w','new',OSSH,'-i']+SH)
 def farmintty(): far('Vim over SSH 80 ms, mintty',[PF+r'\Git\usr\bin\mintty.exe','-o','Locale=C','-o','Charset=UTF-8',PF+r'\Git\usr\bin\ssh.exe','-i']+SH)
+def docurl(): return open(os.path.join(os.environ['RUNNER_TEMP'],'link.txt')).read().strip()
+def gdoc(name,cmd,exe,wait=22):
+    global shot
+    def shot(n):
+        # without the address bar
+        b=io.BytesIO(); im=ImageGrab.grab(); im=im.crop((0,130,im.width,im.height)); im.thumbnail((900,700)); im.convert('RGB').save(b,'JPEG',quality=35); print('SHOT',n.replace(' ','_'),base64.b64encode(b.getvalue()).decode())
+    old=windows(); pop(cmd); h=front(old,40); time.sleep(wait); shot(name+' opened'); wipe(); wipe(); tests(name,grab,wipe)
+    keys('hocj tieengs vieetj, phaamr chaats. '+MAIN*3); time.sleep(2); shot(name+' end'); wipe(); S.run('taskkill /f /im '+exe,shell=True,stdout=S.DEVNULL,stderr=S.DEVNULL); time.sleep(1)
+def gchrome(): gdoc('Google Docs in Chrome',[PF+r'\Google\Chrome\Application\chrome.exe']+CH('gc')+['--app='+docurl()],'chrome.exe')
+def gedge(): gdoc('Google Docs in Edge',[PF86+r'\Microsoft\Edge\Application\msedge.exe']+CH('ge')+['--app='+docurl()],'msedge.exe')
+def gfirefox():
+    p=os.path.join(TMP,'gf'); os.makedirs(p,exist_ok=True); open(p+'/user.js','w').write(''.join(f'user_pref("{a}",{b});\n' for a,b in [("browser.aboutwelcome.enabled","false"),("datareporting.policy.dataSubmissionEnabled","false"),("browser.shell.checkDefaultBrowser","false"),("browser.startup.homepage_override.mstone",'"ignore"'),("termsofuse.bypassNotification","true")]))
+    gdoc('Google Docs in Firefox',[PF+r'\Mozilla Firefox\firefox.exe','--profile',p,docurl()],'firefox.exe',28)
 APPS={n:f for n,f in list(globals().items()) if callable(f)}

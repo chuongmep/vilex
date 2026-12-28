@@ -1,45 +1,21 @@
 name: tmp-windows
 on: { push: { branches: [claude/tmp-windows-tests] } }
 permissions: { contents: read }
-concurrency: { group: tmp-windows-far4, cancel-in-progress: true }
+concurrency: { group: tmp-windows-docs, cancel-in-progress: true }
 jobs:
-  build:
+  win:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 40
+    env: { APPS: "gchrome,gedge,gfirefox", EXE: new }
     steps:
       - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
       - shell: bash
         run: |
-          mkdir o; export RUSTFLAGS="-C target-feature=+crt-static"; cd desktop
-          true
-          cargo build --release && cp target/release/vilex.exe ../o/new.exe
-          git fetch -q origin main; git checkout f73221f -- . && touch src/main.rs src/app/*.rs src/windows/*.rs && cargo build --release && cp target/release/vilex.exe ../o/main.exe
+          mkdir -p built; export RUSTFLAGS="-C target-feature=+crt-static"; cd desktop; cargo build --release 2>&1 | tail -1; cp target/release/vilex.exe ../built/; echo x > ../note.txt
+      - run: python -m pip install -q pynacl
+      - id: k
+        run: python .github/tmp/link.py key
       - uses: actions/upload-artifact@v7
-        with: { name: exe, path: o }
-  win:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { apps: "farwslwt,farsshcon,vimgit", exe: new }
-    runs-on: windows-2025
-    timeout-minutes: 45
-    env: { APPS: "${{ matrix.apps }}", EXE: "${{ matrix.exe }}", PRE: "${{ !matrix.plain && 'wsl.ps1' || '' }}", CHOCO: "${{ !matrix.plain && 'microsoft-windows-terminal' || '' }}" }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with: { name: exe, path: built }
-      - run: Copy-Item built/$env:EXE.exe built/vilex.exe; powershell -NoProfile -ExecutionPolicy Bypass -File .github/tmp/win.ps1; exit 0
-  mac:
-    strategy: { fail-fast: false, matrix: { include: [{ apps: "farterm,fariterm,farkitty", src: new, casks: "kitty iterm2" }] } }
-    runs-on: macos-15
-    timeout-minutes: 45
-    env: { APPS: "${{ matrix.apps }}", CASKS: "${{ matrix.casks }}" }
-    steps:
-      - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
-      - if: matrix.src == 'main'
-        run: git checkout f73221f -- desktop
-      - run: bash .github/tmp/mac.sh; exit 0
+        with: { name: "k${{ steps.k.outputs.pub }}", path: note.txt }
+      - run: python .github/tmp/link.py wait
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/tmp/win.ps1; exit 0

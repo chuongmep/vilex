@@ -91,5 +91,17 @@ def farrun(app,opener):
 def farterm(): farset(); farrun('Terminal',lambda:S.run(['open','-a','Terminal','/tmp/vim.sh']))
 def farkitty(): farset(); farrun('kitty',lambda:pop(['/Applications/kitty.app/Contents/MacOS/kitty','/bin/sh','/tmp/vim.sh']))
 def fariterm(): farset(); farrun('iTerm',lambda:(S.run(['open','-a','iTerm','/tmp/vim.sh']),time.sleep(3),act('iTerm',1),keys('\n')))
-APPS=dict(farterm=farterm,farkitty=farkitty,fariterm=fariterm,vimback=vimback,msword=msword,zed=zed,sublime=sublime,pycharm=pycharm,ghostty=ghostty,kitty=kitty,vimterm=vimterm,codeterm=codeterm,jupyter=jupyter,textedit=textedit,terminal=lambda:term('Terminal'),iterm=lambda:term('iTerm'),code=code,writer=writer,calc=calc,firefox=firefox,safari=safari,spotlight=spotlight,
+def docurl(): return open(os.path.join(os.environ['RUNNER_TEMP'],'link.txt')).read().strip()
+def gdoc(name,app,opener,wait=22):
+    global shot
+    def shot(n):
+        p='/tmp/shot.png'; S.run(['screencapture','-x',p]); from PIL import Image; b=io.BytesIO(); im=Image.open(p).convert('RGB'); im=im.crop((0,im.height//6,im.width,im.height)); im.thumbnail((900,700)); im.save(b,'JPEG',quality=35); print('SHOT',n.replace(' ','_'),base64.b64encode(b.getvalue()).decode())
+    opener(); act(app); time.sleep(wait); shot(name+' opened'); wipe(); wipe(); tests(name,grab,wipe)
+    keys('hocj tieengs vieetj, phaamr chaats. '+MAIN*3); time.sleep(2); shot(name+' end'); wipe(); quit(app)
+def gchrome(): gdoc('Google Docs in Chrome','Google Chrome',lambda:pop(['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','--user-data-dir=/tmp/gc','--no-first-run','--no-default-browser-check','--use-mock-keychain','--password-store=basic','--app='+docurl()]))
+def gsafari(): gdoc('Google Docs in Safari','Safari',lambda:S.run(['open','-a','Safari',docurl()],timeout=30))
+def gfirefox():
+    os.makedirs('/tmp/gf',exist_ok=True); open('/tmp/gf/user.js','w').write(''.join(f'user_pref("{a}",{b});\n' for a,b in [("browser.aboutwelcome.enabled","false"),("datareporting.policy.dataSubmissionEnabled","false"),("browser.shell.checkDefaultBrowser","false"),("browser.startup.homepage_override.mstone",'"ignore"'),("termsofuse.bypassNotification","true")]))
+    gdoc('Google Docs in Firefox','Firefox',lambda:pop(['/Applications/Firefox.app/Contents/MacOS/firefox','--profile','/tmp/gf',docurl()]),28)
+APPS=dict(gchrome=gchrome,gsafari=gsafari,gfirefox=gfirefox,farterm=farterm,farkitty=farkitty,fariterm=fariterm,vimback=vimback,msword=msword,zed=zed,sublime=sublime,pycharm=pycharm,ghostty=ghostty,kitty=kitty,vimterm=vimterm,codeterm=codeterm,jupyter=jupyter,textedit=textedit,terminal=lambda:term('Terminal'),iterm=lambda:term('iTerm'),code=code,writer=writer,calc=calc,firefox=firefox,safari=safari,spotlight=spotlight,
  chrome=lambda:chromium('Google Chrome',A.format('Google Chrome'),'chrome'),edge=lambda:chromium('Microsoft Edge',A.format('Microsoft Edge'),'edge'),brave=lambda:chromium('Brave Browser',A.format('Brave Browser'),'brave'))
