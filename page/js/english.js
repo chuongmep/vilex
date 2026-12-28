@@ -169,8 +169,8 @@ export const ENGLISH = {
   'Xoá theo chữ đang thấy, phím cũ của chữ đó cũng bị quên.':
     'Backspace removes the letter you see, and its old keys are forgotten too.',
   'Gõ tắt và tiếng lóng': 'Shortcuts and slang',
-  'ko, dc, vkl giữ nguyên. khphá chưa gõ được, và chưa có bảng gõ tắt.':
-    'ko, dc and vkl stay as typed. khphá cannot be typed yet, and there is no shortcut table.',
+  'ko, dc, vkl giữ nguyên. Bản máy tính có bảng gõ tắt, trang web thì chưa. khphá chưa gõ được.':
+    'ko, dc and vkl stay as typed. The desktop app has a shorthand table, this page does not yet. khphá cannot be typed yet.',
   'Mã, đường dẫn bị thêm dấu': 'Marks added to code and paths',
   'Đúng cả 18 ca khó đã thử.': 'All 18 hard cases tried are right.',
   'Chữ nước ngoài có dấu (Suárez)': 'Foreign words with accents (Suárez)',
