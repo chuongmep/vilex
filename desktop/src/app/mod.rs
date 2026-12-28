@@ -17,7 +17,7 @@ pub use browser::is_browser;
 #[cfg(any(windows, target_os = "macos"))]
 pub use browser::CLEAR;
 #[cfg(target_os = "macos")]
-pub use browser::{is_firefox, is_page, needs_clear};
+pub use browser::{is_firefox, is_page, needs_clear, one_letter_a_key};
 pub use config::{config_dir, Config};
 #[cfg(any(windows, target_os = "macos"))]
 pub use icon::icon_at;
