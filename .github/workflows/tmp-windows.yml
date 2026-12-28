@@ -6,7 +6,7 @@ jobs:
   mac:
     runs-on: macos-15
     timeout-minutes: 45
-    env: { APPS: "gsafari,gfirefox", CASKS: "firefox" }
+    env: { APPS: "gfirefox", CASKS: "firefox" }
     steps:
       - uses: actions/checkout@v7
       - run: |
@@ -14,6 +14,8 @@ jobs:
           sudo defaults write /Library/Preferences/org.mozilla.firefox EnterprisePoliciesEnabled -bool TRUE
           sudo defaults write /Library/Preferences/org.mozilla.firefox SkipTermsOfUse -bool TRUE
           sudo defaults write /Library/Preferences/org.mozilla.firefox DisableTelemetry -bool TRUE
+          sudo defaults write /Library/Preferences/org.mozilla.firefox UserMessaging -dict SkipOnboarding -bool TRUE
+          sudo defaults write /Library/Preferences/org.mozilla.firefox OverrideFirstRunPage ''
       - id: k
         run: python3 .github/tmp/link.py key
       - uses: actions/upload-artifact@v7
