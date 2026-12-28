@@ -64,6 +64,15 @@ pub fn is_firefox(id: &str) -> bool {
     id.starts_with("org.mozilla.") || id.starts_with("app.zen-browser.")
 }
 
+/// Browsers built on WebKit, where each key may carry only one letter. WebKit gives a page the text of a key as one
+/// keypress, and Google Docs reads only its first letter, so tiếng becomes tế. id: app identifier on macOS
+#[cfg(any(target_os = "macos", test))]
+pub fn one_letter_a_key(id: &str) -> bool {
+    const WEBKIT: &[&str] = &["com.apple.safari", "com.duckduckgo.", "com.kagi."];
+    let id = id.to_ascii_lowercase();
+    WEBKIT.iter().any(|prefix| id.starts_with(prefix))
+}
+
 /// Whether to type CLEAR and one more backspace before a fix. Only when the cursor is known to be in the address bar:
 /// a page may drop CLEAR, and then the extra backspace takes the letter before the fix, so sửa becomes ửa.
 /// in_page: None if the browser does not tell. A suggestion left in the address bar is easier to live with
@@ -123,6 +132,25 @@ mod tests {
         }
         for id in ["com.google.Chrome", "com.apple.Safari", ""] {
             assert!(!is_firefox(id), "{id}");
+        }
+    }
+
+    #[test]
+    fn webkit_browsers_get_one_letter_a_key() {
+        for id in [
+            "com.apple.Safari",
+            "com.apple.SafariTechnologyPreview",
+            "com.kagi.kagimacOS",
+        ] {
+            assert!(one_letter_a_key(id), "{id}");
+        }
+        for id in [
+            "com.google.Chrome",
+            "org.mozilla.firefox",
+            "com.apple.TextEdit",
+            "",
+        ] {
+            assert!(!one_letter_a_key(id), "{id}");
         }
     }
 

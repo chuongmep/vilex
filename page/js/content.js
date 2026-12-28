@@ -205,7 +205,8 @@ export const ISSUES = [
   {
     issue: 'Gõ tắt và tiếng lóng',
     status: Status.PARTIAL,
-    answer: 'ko, dc, vkl giữ nguyên. khphá chưa gõ được, và chưa có bảng gõ tắt.',
+    answer:
+      'ko, dc, vkl giữ nguyên. Bản máy tính có bảng gõ tắt, trang web thì chưa. khphá chưa gõ được.',
   },
   {
     issue: 'Mã, đường dẫn bị thêm dấu',

@@ -3,32 +3,27 @@ on: { push: { branches: [claude/tmp-windows-tests] } }
 permissions: { contents: read }
 concurrency: { group: tmp-windows-docs2, cancel-in-progress: true }
 jobs:
-  linux:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - run: |
-          echo x > note.txt; python3 -m venv /tmp/v; /tmp/v/bin/pip install -q pynacl
-          cp .github/tmp/apps_docs.py .github/tmp/apps.py
-      - id: k
-        run: /tmp/v/bin/python .github/tmp/link.py key
-      - uses: actions/upload-artifact@v7
-        with: { name: "k${{ steps.k.outputs.pub }}", path: note.txt }
-      - run: /tmp/v/bin/python .github/tmp/link.py wait
-      - run: sed -i '/^base64 -w0/d' .github/tmp/linux.sh; bash .github/tmp/linux.sh gchrome,gfirefox; exit 0
   mac:
-    needs: linux
     runs-on: macos-15
     timeout-minutes: 45
-    env: { APPS: "gchrome,gsafari,gfirefox", CASKS: "google-chrome firefox" }
+    env: { APPS: "gsafari,gfirefox", CASKS: "firefox" }
     steps:
       - uses: actions/checkout@v7
       - run: |
           echo x > note.txt; python3 -m pip install -q --break-system-packages pynacl pillow; python3 -c "import nacl, PIL"
+          sudo defaults write /Library/Preferences/org.mozilla.firefox EnterprisePoliciesEnabled -bool TRUE
+          sudo defaults write /Library/Preferences/org.mozilla.firefox SkipTermsOfUse -bool TRUE
+          sudo defaults write /Library/Preferences/org.mozilla.firefox DisableTelemetry -bool TRUE
       - id: k
         run: python3 .github/tmp/link.py key
       - uses: actions/upload-artifact@v7
         with: { name: "k${{ steps.k.outputs.pub }}", path: note.txt }
       - run: python3 .github/tmp/link.py wait
       - run: bash .github/tmp/mac.sh; exit 0
+  pages:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env: { APPS: "safari,textedit", CASKS: "" }
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m pip install -q --break-system-packages pillow; bash .github/tmp/mac.sh; exit 0
