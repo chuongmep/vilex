@@ -75,7 +75,42 @@ impl Typer {
         self.pos == self.text.len()
     }
 
+    /// The word being typed ends at the cursor, so the next letter goes on with it
+    pub fn is_in_word(&self) -> bool {
+        self.cur.as_ref().is_some_and(|w| w.end() == self.pos)
+    }
+
+    /// The known text before the cursor
+    pub fn before_cursor(&self) -> &[char] {
+        &self.text[..self.pos]
+    }
+
+    /// Runs f as if the text ended at the cursor. An app only lets Vilex change what is before the cursor
+    fn before_the_rest<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        if self.is_at_end() {
+            return f(self);
+        }
+        let rest = self.text.split_off(self.pos);
+        self.after = rest.iter().take_while(|c| is_word(**c)).collect();
+        // words that the cursor left behind
+        if !self.is_in_word() {
+            self.cur = None;
+        }
+        if self.last.as_ref().is_some_and(|w| w.end() > self.pos) {
+            self.last = None;
+            self.ctx.clear();
+        }
+        let result = f(self);
+        self.after.clear();
+        self.text.extend(rest);
+        result
+    }
+
     pub fn edit_key(&mut self, engine: &mut Engine, c: char) -> Edit {
+        self.before_the_rest(|t| t.edit_key_at_end(engine, c))
+    }
+
+    fn edit_key_at_end(&mut self, engine: &mut Engine, c: char) -> Edit {
         self.trim();
         if self.skip && is_word(c) {
             self.insert(c);
@@ -97,9 +132,12 @@ impl Typer {
 
     /// Enter, Tab: finish the last word and forget, the app gets the key itself
     pub fn edit_close(&mut self, engine: &mut Engine) -> Edit {
-        let edit = self.edit(|t| {
-            t.finish(engine, '\n');
-            t.text.pop();
+        let edit = self.before_the_rest(|t| {
+            t.edit(|t| {
+                t.finish(engine, '\n');
+                t.text.pop();
+                t.pos = t.text.len();
+            })
         });
         self.forget();
         edit
@@ -111,7 +149,7 @@ impl Typer {
             self.forget();
             return None;
         }
-        Some(self.edit(|t| t.backspace()))
+        Some(self.before_the_rest(|t| t.edit(|t| t.backspace())))
     }
 
     pub fn edit_switch(&mut self, engine: &mut Engine) -> Option<Edit> {

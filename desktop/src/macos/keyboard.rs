@@ -302,8 +302,8 @@ unsafe fn handle_key(proxy: Ptr, event: Ptr) -> bool {
         });
     }
     if with(|a| a.needs_word(key)) {
-        let before = focus::text_before();
-        with(|a| a.take_up(before.as_deref()));
+        let around = focus::text_around();
+        with(|a| a.take_up(around.as_ref().map(|(before, after)| (&**before, &**after))));
     }
     let edit = with(|a| a.press(key));
     if let Some(edit) = &edit {

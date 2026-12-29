@@ -49,6 +49,8 @@ pub struct Word {
     pub(super) before_dot: Option<BeforeDot>,
     /// raw comes from marked text, with the tone key last: more letters must go before that key
     pub(super) toned: bool,
+    /// the cursor came back to letters that were there already
+    pub(super) continues: bool,
     /// the typist chose this, the machine no longer changes it
     pub locked: bool,
     /// exactly one space from the next word, so it can still be revised
@@ -76,6 +78,7 @@ impl Word {
             guess: String::new(),
             lang: Lang::Neutral,
             toned: false,
+            continues: false,
             code,
             after_dot: AfterDot::No,
             before_dot: None,

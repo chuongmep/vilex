@@ -46,6 +46,8 @@ const AFTER_BACKSPACE_MS: c_uint = 40;
 /// XIM apps change the order of keys that come together, so there each Backspace waits for the one before
 const BETWEEN_BACKSPACES_MS: c_uint = 20;
 const AFTER_BACKSPACE_XIM_MS: c_uint = 80;
+/// Enough for the rest of a word
+const MAX_AFTER: usize = 16;
 const JUST_SENT: Duration = Duration::from_millis(200);
 const BLINK: Duration = Duration::from_millis(50);
 const ALONE_MS: c_uint = 300;
@@ -123,8 +125,8 @@ thread_local! {
     static ENGINE: Cell<Ptr> = const { Cell::new(null_mut()) };
     /// the text before the cursor, if the app tells
     static BEFORE: RefCell<Option<String>> = const { RefCell::new(None) };
-    /// the letter after the cursor, if the app tells
-    static AFTER: Cell<Option<char>> = const { Cell::new(None) };
+    /// the text after the cursor, if the app tells
+    static AFTER: RefCell<String> = const { RefCell::new(String::new()) };
     /// what Vilex just typed, to recognize it when the app tells
     static TRAIL: RefCell<Trail> = const { RefCell::new(Trail::new()) };
     /// when Vilex sent text after a Backspace
@@ -272,10 +274,11 @@ unsafe extern "C" fn on_capabilities(_: Ptr, capabilities: c_uint, _: Ptr) {
 unsafe extern "C" fn on_text(_: Ptr, text: Ptr, cursor: c_uint, _anchor: c_uint, _: Ptr) {
     let text = CStr::from_ptr(ibus_text_get_text(text)).to_string_lossy();
     let before: String = text.chars().take(cursor as usize).collect();
-    AFTER.set(text.chars().nth(cursor as usize));
+    AFTER.set(text.chars().skip(cursor as usize).take(MAX_AFTER).collect());
     if TARGET.with_borrow(Target::way) != Way::Preedit {
         with(|a| {
-            if !TRAIL.with_borrow(|trail| trail.leads_to(&a.typer.text, &before)) {
+            let known = a.typer.before_cursor();
+            if known.is_empty() || !TRAIL.with_borrow(|trail| trail.leads_to(known, &before)) {
                 a.forgetting("the cursor moved");
                 a.typer.forget();
             }
@@ -294,6 +297,7 @@ unsafe extern "C" fn on_focus_in(engine: Ptr, _: Ptr) {
     SHOWN.take();
     drop_put_down();
     with(|a| {
+        a.forgetting("another box");
         a.typer.forget();
         a.sync();
     });
@@ -473,7 +477,7 @@ unsafe fn handle_key(engine: Ptr, keyval: c_uint, code: c_uint, state: c_uint) -
                 ready_and_rest();
                 return false;
             }
-            if is_closing(c) && AFTER.get() == Some(c) {
+            if is_closing(c) && AFTER.with_borrow(|after| after.starts_with(c)) {
                 step_over(engine, c);
                 return false;
             }
@@ -545,12 +549,13 @@ unsafe fn handle_key_directly(engine: Ptr, key: Key, way: Way) -> bool {
     }
     if with(|a| a.needs_word(key)) {
         let before = BEFORE.take();
-        with(|a| a.take_up(before.as_deref()));
+        let after = AFTER.take();
+        with(|a| a.take_up(before.as_deref().map(|before| (before, after.as_str()))));
     }
     let in_word = with(|a| a.typer.cur.is_some());
-    let after = with(|a| a.typer.text.last().copied());
+    let after = with(|a| a.typer.before_cursor().last().copied());
     let edit = with(|a| {
-        TRAIL.with_borrow_mut(|trail| trail.leave(&a.typer.text));
+        TRAIL.with_borrow_mut(|trail| trail.leave(a.typer.before_cursor()));
         a.press(key)
     });
     // Letters that Vilex leaves alone also go through it, because a key handed back can reach the app after the next fix

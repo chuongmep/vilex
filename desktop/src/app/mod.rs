@@ -79,6 +79,8 @@ pub struct App {
     yielded: bool,
     /// when a word lost its first letters, if nothing was typed since
     lost: Option<(u128, &'static str)>,
+    /// a click, a shortcut or an arrow key moved the cursor, maybe into a word on screen, and nothing was typed since
+    moved: bool,
     /// the app in front opens something when Shift or Ctrl is tapped twice
     double_taps: bool,
     /// the switch key was tapped in such an app: the word changes unless a second tap follows
@@ -128,6 +130,7 @@ impl App {
             dirty: false,
             yielded: false,
             lost: None,
+            moved: false,
             double_taps: false,
             waiting: false,
             front: None,
@@ -207,6 +210,7 @@ impl App {
     /// About to forget the text around the cursor. Only worth a line in the middle of a word:
     /// va, forget, f leaves vaf on screen
     pub fn forgetting(&mut self, reason: &str) {
+        self.moved = true;
         if self.typer.cur.is_some() {
             self.lost = Some((self.now(), "forgetting"));
             self.diagnose(&format!("forgot in the middle of a word: {reason}"));
@@ -218,6 +222,7 @@ impl App {
     pub fn ends_word(&mut self) {
         self.typer.forget();
         self.lost = None;
+        self.moved = false;
     }
 
     /// Letters typed after a loss join letters on screen that Vilex does not know: pha, forget, an leaves phaan.
@@ -232,29 +237,37 @@ impl App {
     }
 
     /// This key goes on with a word that is on screen but that Vilex forgot or never saw:
-    /// the f of vaf after a click, or an after deleting back to pha
+    /// the f of vaf after a click, an after deleting back to pha, or a click into a finished word to correct it
     #[allow(dead_code)] // only macOS can look at the screen
     pub fn needs_word(&self, key: Key) -> bool {
-        (self.lost.is_some() || !self.typer.is_at_end())
+        let elsewhere = !self.typer.is_at_end() && !self.typer.is_in_word();
+        (self.lost.is_some() || self.moved || elsewhere)
             && self.mode() == Mode::Viet
             && matches!(key, Key::Char(c) if is_word(c))
     }
 
-    /// Takes up the word at the end of the text before the cursor again. None: the app does not tell
+    /// Takes up the word at the cursor again, from the text before and after it. None: the app does not tell
     #[allow(dead_code)]
-    pub fn take_up(&mut self, before: Option<&str>) {
-        self.diagnose(match before {
+    pub fn take_up(&mut self, around: Option<(&str, &str)>) {
+        self.moved = false;
+        // VS Code always reports an empty box. What Vilex typed there is better known
+        let empty = around == Some(("", ""));
+        let around = around.filter(|_| !empty || self.typer.before_cursor().is_empty());
+        self.diagnose(match around {
             Some(_) => "looked at the word on screen",
             None => "the app does not tell which word is on screen",
         });
-        let Some(before) = before else { return };
+        let Some((before, after)) = around else {
+            return;
+        };
         // the text may start inside a word, which is no word to go on with
         let whole = before.find(char::is_whitespace);
         let before = &before[whole.unwrap_or(0)..];
         self.typer.forget();
-        let text: Vec<char> = before.chars().collect();
-        let end = text.len();
-        self.typer.set(text, end);
+        let mut text: Vec<char> = before.chars().collect();
+        let cursor = text.len();
+        text.extend(after.chars().take_while(|c| is_word(*c)));
+        self.typer.set(text, cursor);
     }
 
     /// English interface
@@ -550,13 +563,9 @@ impl App {
             self.ends_word();
             return None;
         }
-        // typing on in the middle of the known text: letters after the cursor are out of reach for a fix
-        if !matches!(key, Key::Left | Key::Right) && !self.typer.is_at_end() {
-            self.forgetting("typed before the end of the text");
-            self.typer.forget();
-        }
         match key {
             Key::Char(c) => {
+                self.moved = false;
                 self.typed_after_loss(c, now);
                 if !is_word(c) {
                     self.save_words();
@@ -576,6 +585,7 @@ impl App {
                 edit.filter(|e| e.delete != 1 || !e.insert.is_empty())
             }
             Key::Close => {
+                self.moved = false;
                 self.save_words();
                 let edit = self.typer.edit_close(&mut self.engine);
                 self.save_habit();
