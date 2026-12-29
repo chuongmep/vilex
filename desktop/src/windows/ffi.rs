@@ -58,6 +58,8 @@ pub const VK_F6: u16 = 0x75;
 pub const VK_ESCAPE: u16 = 0x1B;
 pub const VK_NUMLOCK: u16 = 0x90;
 pub const VK_SCROLL: u16 = 0x91;
+/// a character without a key: the scan code is its UTF-16 unit
+pub const VK_PACKET: u16 = 0xE7;
 /// no key has this code
 pub const VK_NOTHING: u16 = 0xE8;
 pub const VK_LSHIFT: u16 = 0xA0;

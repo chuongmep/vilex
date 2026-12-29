@@ -50,7 +50,7 @@ Most of these happen because the input method deletes the old text and retypes i
 | 26 | Wayland does not reveal the text around the cursor | [text-input-v3](https://coral.googlesource.com/wayland-protocols-imx/+/refs/heads/4.14.98/unstable/text-input/text-input-unstable-v3.xml) makes it optional | Reduced. Works on GNOME, tested in eight apps. On KDE a mark after an arrow key does not change the word |
 | 27 | The input method stops when macOS drops its permission | 35 reports | Open. Needs the Accessibility permission, which macOS can still take away |
 | 28 | iPhone reports the wrong current text | [dictus 530](https://github.com/getdictus/dictus-ios/issues/530) | Open. There is no iPhone version yet |
-| 29 | Remote desktops and virtual machines | 13 reports | Open |
+| 29 | Remote desktops and virtual machines | 13 reports | Reduced. Vilex stays off in the app that shows the other computer, so only one side adds the marks. Not in remote desktops inside a browser |
 | 30 | Enter finishes the word and also sends the message | [Chrome guide](https://developer.chrome.com/docs/modern-web-guidance/guides/forms/ime-safe-enter-submit) | Reduced. The desktop app finishes the word first, not tested with chat apps |
 
 ## Why Vilex works this way

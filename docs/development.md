@@ -249,6 +249,10 @@ The window frame on Windows was tested in Wine with a fake WebView2 and on one r
 
 Turn off in this app adds a line bo-qua=name to cai-dat.txt: the executable name in small letters on Windows, such as photoshop.exe, and the bundle identifier on macOS. App::enter_app in desktop/src/app/mod.rs is told whenever another app comes to the front. The taskbar and the Vilex menu do not count, so the menu acts on the app before them, and typing always works in Vilex's own window. IBus does not tell which app is in front, so Linux does not have this item.
 
+Apps that show another computer, listed in desktop/src/app/remote.rs, are off from the start. They pass on keys, not text, and a second Vilex on the other computer reads the backspaces and letters of each fix as typing. Replaying the keys and fixes of a first Vilex, with each inserted text as the key a, into a real Remote Desktop session with Vilex running in Word turned tôi đang gõ tiếng việt into ta âng ga ta via. Turning Vilex on in such an app adds a line van-go=name. A new remote app needs its name in that list.
+
+Windows App on a Mac can send characters instead of keys (Connections, Keyboard Mode, Unicode). Windows then reports the key code VK_PACKET with the character in the scan code. Vilex takes these as typing, unless they are marked as injected: a password manager or a script sends finished text that way. See remote_char in desktop/src/windows/keyboard.rs.
+
 The input method is stored under the key kieu-go (mix, telex, vni) in cai-dat.txt. English is not a method of its own but bat=0, so Ctrl+Shift always returns to the method you last used.
 
 On macOS, the Accessibility permission belongs to the exact build it was granted to. On every launch Vilex compares its executable with the previous one (ban-da-mo.txt). If it is a new build without the permission, Vilex removes its own old permission with tccutil and asks again, so you only need to turn on Vilex under Accessibility.

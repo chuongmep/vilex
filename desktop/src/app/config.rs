@@ -1,7 +1,7 @@
 //! Settings, changed words and shorthand, stored in three text files.
 //! The input method and the settings window are two processes that talk through these files.
 
-use super::{Item, Shortcut};
+use super::{remote::is_remote, Item, Shortcut};
 use std::{fs, io::Write, path::PathBuf, time::SystemTime};
 use vilex_core::{engine::Method, typer::is_word};
 
@@ -48,6 +48,8 @@ pub struct Config {
     pub shorthand: Vec<(String, String)>,
     /// apps where Vilex stays off: executable name on Windows, app identifier on macOS
     pub skipped: Vec<String>,
+    /// apps for another computer where Vilex works all the same, see remote.rs
+    pub kept: Vec<String>,
     /// marks are typed as digits. None: not known yet
     pub digits: Option<bool>,
     dir: Option<PathBuf>,
@@ -72,6 +74,7 @@ impl Config {
             words: vec![],
             shorthand: vec![],
             skipped: vec![],
+            kept: vec![],
             digits: None,
             dir,
         };
@@ -137,6 +140,7 @@ impl Config {
                 }
                 // one line for each app
                 "bo-qua" if !value.is_empty() => self.skipped.push(value.to_string()),
+                "van-go" if !value.is_empty() => self.kept.push(value.to_string()),
                 _ => {}
             }
         }
@@ -182,12 +186,25 @@ impl Config {
         }
     }
 
+    /// Whether Vilex stays off in this app
+    pub(super) fn skips(&self, id: &str) -> bool {
+        let listed = |apps: &[String]| apps.iter().any(|app| app == id);
+        listed(&self.skipped) || is_remote(id) && !listed(&self.kept)
+    }
+
     /// Turns Vilex off in this app, or on again
     pub(super) fn toggle_app(&mut self, id: &str) {
-        let count = self.skipped.len();
+        let skip = !self.skips(id);
         self.skipped.retain(|app| app != id);
-        if self.skipped.len() == count {
-            self.skipped.push(id.into());
+        self.kept.retain(|app| app != id);
+        // only what differs from the default needs a line
+        if skip != is_remote(id) {
+            let list = if skip {
+                &mut self.skipped
+            } else {
+                &mut self.kept
+            };
+            list.push(id.into());
         }
     }
 
@@ -209,6 +226,9 @@ impl Config {
         body += &format!("phim-bat-tat={}\n", self.shortcut.id());
         for app in &self.skipped {
             body += &format!("bo-qua={app}\n");
+        }
+        for app in &self.kept {
+            body += &format!("van-go={app}\n");
         }
         self.write(SETTINGS, body);
     }
