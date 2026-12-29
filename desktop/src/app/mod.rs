@@ -250,9 +250,17 @@ impl App {
     #[allow(dead_code)]
     pub fn take_up(&mut self, around: Option<(&str, &str)>) {
         self.moved = false;
-        // VS Code always reports an empty box. What Vilex typed there is better known
-        let empty = around == Some(("", ""));
-        let around = around.filter(|_| !empty || self.typer.before_cursor().is_empty());
+        // VS Code always reports an empty box, and Terminal may leave out what follows the cursor. What Vilex typed there is
+        // better known
+        let around = around.filter(|(before, after)| {
+            let known = self.typer.before_cursor();
+            let same = known
+                .iter()
+                .rev()
+                .zip(before.chars().rev())
+                .all(|(a, b)| *a == b);
+            known.is_empty() || !after.is_empty() || !same || self.typer.is_at_end()
+        });
         self.diagnose(match around {
             Some(_) => "looked at the word on screen",
             None => "the app does not tell which word is on screen",

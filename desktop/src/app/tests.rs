@@ -812,24 +812,26 @@ fn a_finished_word_can_be_corrected_after_a_click() {
     assert_eq!(click_into("rất khó ru|", "awr", true), "rất khó rửa");
 }
 
-/// VS Code tells of an empty box wherever its cursor is, and must not make Vilex forget what it typed there
+/// VS Code tells of an empty box wherever its cursor is, and Terminal of nothing after it. That must not make Vilex forget what it typed there
 #[test]
 fn an_empty_answer_does_not_hide_known_text() {
-    let mut a = App::at(None);
-    let mut out: Vec<char> = feed(&mut a, "tooi thn").chars().collect();
-    a.press(Key::Left);
-    let last = out.pop();
-    for c in "aaf".chars() {
-        if a.needs_word(Key::Char(c)) {
-            a.take_up(Some(("", "")));
+    for told in ["", "$ tôi th"] {
+        let mut a = App::at(None);
+        let mut out: Vec<char> = feed(&mut a, "tooi thn").chars().collect();
+        a.press(Key::Left);
+        let last = out.pop();
+        for c in "aaf".chars() {
+            if a.needs_word(Key::Char(c)) {
+                a.take_up(Some((told, "")));
+            }
+            match a.press(Key::Char(c)) {
+                Some(edit) => edit.apply(&mut out),
+                None => out.push(c),
+            }
         }
-        match a.press(Key::Char(c)) {
-            Some(edit) => edit.apply(&mut out),
-            None => out.push(c),
-        }
+        out.extend(last);
+        assert_eq!(out.iter().collect::<String>(), "tôi thần");
     }
-    out.extend(last);
-    assert_eq!(out.iter().collect::<String>(), "tôi thần");
 }
 
 /// A click while typing, wherever it comes in the reported sentences, changes nothing
