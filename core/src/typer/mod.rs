@@ -453,7 +453,9 @@ impl Typer {
         }
         word.choices.clear();
         word.kept = false;
-        let (show, guess) = match self.fit_after(engine, &word, key) {
+        let fit = self.fit_after(engine, &word, key);
+        word.fits_after = fit.is_some();
+        let (show, guess) = match fit {
             Some(show) => (show.clone(), show),
             None => self.preview(engine, &word),
         };
@@ -551,6 +553,8 @@ impl Typer {
     fn settle(&mut self, engine: &mut Engine, mut word: Word, sep: char, ja: Vec<String>) {
         let previous = self.last.take().filter(|w| w.joined);
         let keys = word.keys();
+        // Enter with the cursor in thầ|n: thầ alone is no word and would go back to thaaf
+        word.locked |= word.fits_after && !self.after.is_empty();
         let chosen = word.locked;
         let code_after = marks_code(engine, sep, &keys) || self.is_name_in_code(engine, &word, sep);
         if self.kind != Kind::Vilex {

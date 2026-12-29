@@ -751,7 +751,7 @@ fn a_word_lost_halfway_is_taken_up_again() {
     }
 }
 
-/// Types keys at the place of | in a text that Vilex never saw, after a click there. < is a backspace
+/// Types keys at the place of | in a text that Vilex never saw, after a click there, then Enter. < is a backspace
 fn click_into(on_screen: &str, keys: &str, tells: bool) -> String {
     let (before, after) = on_screen.split_once('|').unwrap();
     let mut a = App::at(None);
@@ -775,6 +775,10 @@ fn click_into(on_screen: &str, keys: &str, tells: bool) -> String {
                 out.pop();
             }
         }
+    }
+    // Enter sends the message with the cursor still in the word
+    if let Some(edit) = a.press(Key::Close) {
+        edit.apply(&mut out);
     }
     out.iter().collect::<String>() + after
 }
@@ -802,6 +806,9 @@ fn a_finished_word_can_be_corrected_after_a_click() {
         // English and code around the cursor stay
         ("the w|d", "or", "the word"),
         ("git com|t", "mi", "git commit"),
+        // a new word inside or before others, as letters come one by one
+        ("tôi |anh", "ddi ", "tôi đi anh"),
+        ("|n", "aaf", "ần"),
         ("cla|Name", "ss", "className"),
         ("ten|Hang", "s", "tensHang"),
     ] {
@@ -812,7 +819,7 @@ fn a_finished_word_can_be_corrected_after_a_click() {
     assert_eq!(click_into("rất khó ru|", "awr", true), "rất khó rửa");
 }
 
-/// VS Code tells of an empty box wherever its cursor is, and Terminal of nothing after it. That must not make Vilex forget what it typed there
+/// VS Code tells of an empty box wherever its cursor is, and another app may leave out what follows it. That must not make Vilex forget what it typed there
 #[test]
 fn an_empty_answer_does_not_hide_known_text() {
     for told in ["", "$ tôi th"] {

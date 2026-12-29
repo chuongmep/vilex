@@ -250,7 +250,7 @@ impl App {
     #[allow(dead_code)]
     pub fn take_up(&mut self, around: Option<(&str, &str)>) {
         self.moved = false;
-        // VS Code always reports an empty box, and Terminal may leave out what follows the cursor. What Vilex typed there is
+        // VS Code always reports an empty box, and an app may leave out what follows the cursor. What Vilex typed there is
         // better known
         let around = around.filter(|(before, after)| {
             let known = self.typer.before_cursor();

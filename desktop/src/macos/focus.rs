@@ -221,17 +221,11 @@ unsafe fn read_around(element: Ptr) -> Option<(String, String)> {
 
 /// How many UTF-16 units are in the box
 unsafe fn length(element: Ptr) -> Option<usize> {
-    let size = |name, right_type, measure: fn(Ptr) -> usize| {
-        let value = attribute(element, name).ok()?;
-        let size = (CFGetTypeID(value) == right_type).then(|| measure(value));
-        CFRelease(value);
-        size
-    };
-    let number = |count| msg!(count, c"integerValue") as usize;
-    let units = |text| msg!(text, c"length") as usize;
-    // Terminal only gives the whole text
-    size("AXNumberOfCharacters", CFNumberGetTypeID(), number)
-        .or_else(|| size("AXValue", CFStringGetTypeID(), units))
+    let count = attribute(element, "AXNumberOfCharacters").ok()?;
+    let is_number = CFGetTypeID(count) == CFNumberGetTypeID();
+    let length = is_number.then(|| msg!(count, c"integerValue") as usize);
+    CFRelease(count);
+    length
 }
 
 /// How many UTF-16 units are before the cursor. Some(None): some text is selected. None: the app does not tell
