@@ -1243,3 +1243,57 @@ fn a_shortcut_with_the_switch_key() {
     assert_eq!(a.press_shortcut(ctrl, space), Some(Press::Toggle));
     assert_eq!(a.mod_key(Mod::Ctrl, false), None);
 }
+
+/// Types keys in an app on macOS, where * repeats the key before it. An app that lists accents shows no more letters
+fn with_repeats(keys: &str, lists_accents: bool) -> String {
+    let mut a = App::at(None);
+    let mut out: Vec<char> = vec![];
+    let mut last = ' ';
+    for c in keys.chars() {
+        if c == '*' {
+            let blocked = a.repeat(Key::Char(last)) == Some(true);
+            if !blocked && !lists_accents {
+                out.push(last);
+            }
+            continue;
+        }
+        last = c;
+        if a.needs_word(Key::Char(c)) {
+            let before: String = out.iter().collect();
+            a.take_up(Some((&before, "")));
+        }
+        match a.press(Key::Char(c)) {
+            Some(edit) => edit.apply(&mut out),
+            None => out.push(c),
+        }
+    }
+    out.iter().collect()
+}
+
+/// On macOS và came out as vaf when a was held until it repeated, because the app dropped letters that Vilex counted
+#[test]
+fn a_held_letter_does_not_spoil_the_word() {
+    for (keys, want) in [
+        ("va***f ", "và "),
+        ("qua**s vaf ", "quá và "),
+        ("pha*amr cha**ats ", "phẩm chất "),
+        // the mark itself is held
+        ("vaf*** ", "và "),
+        ("phaamr** chaats* ", "phẩm chất "),
+        ("dd**i ", "đi "),
+    ] {
+        assert_eq!(with_repeats(keys, true), want, "{keys}");
+    }
+    // where a held letter really repeats, all of them stay
+    assert_eq!(with_repeats("ha*** ", false), "haaaa ");
+    assert_eq!(with_repeats("vaf*** ", false), "và ");
+}
+
+#[test]
+fn a_repeat_is_an_ordinary_key_when_vilex_is_off() {
+    let mut a = App::at(None);
+    assert_eq!(a.repeat(Key::Backspace), None);
+    assert_eq!(a.repeat(Key::Char(' ')), None);
+    a.toggle(Item::On);
+    assert_eq!(a.repeat(Key::Char('a')), None);
+}
