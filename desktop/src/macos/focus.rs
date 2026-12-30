@@ -7,7 +7,7 @@
 use super::{ffi::*, keyboard::front_app, spotlight};
 use crate::app::{is_firefox, is_page, with};
 use std::{
-    cell::Cell,
+    cell::{Cell, RefCell},
     ffi::c_void,
     ptr::null_mut,
     thread,
@@ -22,6 +22,8 @@ const MAX_DEPTH: usize = 60;
 const KEEP: Duration = Duration::from_secs(1);
 /// Read at most this many characters before the cursor: enough for a word and what it follows
 const MAX_BEFORE: usize = 64;
+/// Read at most this many characters after the cursor: enough for the rest of a word
+const MAX_AFTER: usize = 16;
 /// kAXValueTypeCFRange
 const CF_RANGE: u32 = 4;
 /// kAXErrorNoValue
@@ -35,8 +37,8 @@ thread_local! {
     static IN_PAGE: Cell<Option<(bool, Instant)>> = const { Cell::new(None) };
     /// the latest line in the diagnostic log, which stays short this way
     static NOTED: Cell<&'static str> = const { Cell::new("") };
-    /// the last process that wake_and_read waited for
-    static WOKEN: Cell<i32> = const { Cell::new(0) };
+    /// the processes that wake_and_read waited for in vain
+    static SILENT: RefCell<Vec<i32>> = const { RefCell::new(vec![]) };
     /// how often wake_firefox asked since Firefox came to the front
     static WAKE_TRIES: Cell<u32> = const { Cell::new(0) };
 }
@@ -105,32 +107,32 @@ pub fn window_title() -> Option<String> {
     }
 }
 
-/// The last characters before the cursor, at most MAX_BEFORE. None: some text is selected, or the app does not tell
-pub unsafe fn text_before() -> Option<String> {
+/// The characters before and after the cursor, at most MAX_BEFORE and MAX_AFTER. Both are empty while some text is
+/// selected. None: the app does not tell
+pub unsafe fn text_around() -> Option<(String, String)> {
     if spotlight::has_keys() {
         return None;
     }
     let pool = objc_autoreleasePoolPush();
     let app = front();
-    let before = read_focused(app).or_else(|| wake_and_read(app));
+    let around = read_focused(app).or_else(|| wake_and_read(app));
     CFRelease(app);
     objc_autoreleasePoolPop(pool);
-    before
+    around
 }
 
-unsafe fn read_focused(app: Ptr) -> Option<String> {
+unsafe fn read_focused(app: Ptr) -> Option<(String, String)> {
     attribute(app, "AXFocusedUIElement")
         .ok()
-        .and_then(|element| read_before(element))
+        .and_then(|element| read_around(element))
 }
 
 /// Chrome and apps built with Electron, such as Claude, only name the box with the cursor after a program asks for the
-/// role of the app. They need about 50 ms for it, so wait. An app that still does not tell is not waited for again until
-/// another app has been
-unsafe fn wake_and_read(app: Ptr) -> Option<String> {
+/// role of the app. They need about 50 ms for it, so wait. An app that still does not tell is not waited for again
+unsafe fn wake_and_read(app: Ptr) -> Option<(String, String)> {
     let mut pid = 0;
     AXUIElementGetPid(app, &mut pid);
-    if WOKEN.replace(pid) == pid {
+    if SILENT.with_borrow(|silent| silent.contains(&pid)) {
         return None;
     }
     if let Ok(role) = attribute(app, "AXRole") {
@@ -139,11 +141,12 @@ unsafe fn wake_and_read(app: Ptr) -> Option<String> {
     let start = Instant::now();
     while start.elapsed() < WAKE_WAIT {
         thread::sleep(WAKE_STEP);
-        let before = read_focused(app);
-        if before.is_some() {
-            return before;
+        let around = read_focused(app);
+        if around.is_some() {
+            return around;
         }
     }
+    SILENT.with_borrow_mut(|silent| silent.push(pid));
     // some Electron apps may only know this. It takes about two seconds, so it helps the next word. Others refuse it
     let yes = msg!(class(c"NSNumber"), c"numberWithBool:", 1 => i8);
     AXUIElementSetAttributeValue(app, string("AXManualAccessibility"), yes);
@@ -189,23 +192,49 @@ unsafe fn ask_window(app: Ptr) -> Result<(), i32> {
 }
 
 /// Releases element
-unsafe fn read_before(element: Ptr) -> Option<String> {
+unsafe fn read_around(element: Ptr) -> Option<(String, String)> {
     AXUIElementSetMessagingTimeout(element, TIMEOUT);
-    let before = cursor(element).and_then(|end| {
-        let start = end - end.min(MAX_BEFORE);
-        read_range(element, start, end).or_else(|| read_value(element, start, end))
+    let around = cursor(element).and_then(|at| {
+        // the first letter typed replaces what is selected, so it goes on with no word
+        let Some(at) = at else {
+            return Some(Default::default());
+        };
+        let start = at - at.min(MAX_BEFORE);
+        let read = |from, to| {
+            let text = read_range(element, from, to);
+            text.or_else(|| read_value(element, from, to))
+        };
+        let before = if at > 0 {
+            read(start, at)?
+        } else {
+            String::new()
+        };
+        // without it only what is before the cursor counts, as at the end of a word
+        let length = length(element).unwrap_or(at);
+        let end = length.min(at + MAX_AFTER);
+        let after = (end > at).then(|| read(at, end)).flatten();
+        Some((before, after.unwrap_or_default()))
     });
     CFRelease(element);
-    before
+    around
 }
 
-/// How many UTF-16 units are before the cursor. None: nothing is, or some text is selected
-unsafe fn cursor(element: Ptr) -> Option<usize> {
+/// How many UTF-16 units are in the box
+unsafe fn length(element: Ptr) -> Option<usize> {
+    let count = attribute(element, "AXNumberOfCharacters").ok()?;
+    let is_number = CFGetTypeID(count) == CFNumberGetTypeID();
+    let length = is_number.then(|| msg!(count, c"integerValue") as usize);
+    CFRelease(count);
+    length
+}
+
+/// How many UTF-16 units are before the cursor. Some(None): some text is selected. None: the app does not tell
+unsafe fn cursor(element: Ptr) -> Option<Option<usize>> {
     let selected = attribute(element, "AXSelectedTextRange").ok()?;
     let mut range = Range::default();
     let known = AXValueGetValue(selected, CF_RANGE, &mut range as *mut Range as Ptr) != 0;
     CFRelease(selected);
-    (known && range.len == 0 && range.start > 0).then_some(range.start as usize)
+    (known && range.start >= 0).then(|| (range.len == 0).then_some(range.start as usize))
 }
 
 unsafe fn read_range(element: Ptr, start: usize, end: usize) -> Option<String> {

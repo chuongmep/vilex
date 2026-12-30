@@ -78,6 +78,7 @@ extern "C" {
     pub fn CFEqual(a: Ptr, b: Ptr) -> u8;
     pub fn CFGetTypeID(x: Ptr) -> usize;
     pub fn CFStringGetTypeID() -> usize;
+    pub fn CFNumberGetTypeID() -> usize;
     pub fn CFMachPortCreateRunLoopSource(a: Ptr, port: Ptr, order: isize) -> Ptr;
     pub fn CFMachPortInvalidate(port: Ptr);
     pub fn CFRunLoopGetMain() -> Ptr;

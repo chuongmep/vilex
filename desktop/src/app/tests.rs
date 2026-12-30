@@ -691,7 +691,7 @@ fn a_page_that_drops_the_narrow_space_loses_no_letter() {
 }
 
 /// Types keys into a box. < is a backspace, | is a click that leaves the cursor where it is.
-/// The app tells what is before the cursor if `tells`, as focus::text_before does on macOS
+/// The app tells what is before the cursor if `tells`, as focus::text_around does on macOS
 fn with_clicks(on_screen: &str, keys: &str, tells: bool) -> String {
     let mut a = App::at(None);
     let mut out: Vec<char> = on_screen.chars().collect();
@@ -706,7 +706,7 @@ fn with_clicks(on_screen: &str, keys: &str, tells: bool) -> String {
         }
         if a.needs_word(key) {
             let before: String = out[out.len().saturating_sub(64)..].iter().collect();
-            a.take_up(tells.then_some(before.as_str()));
+            a.take_up(tells.then_some((before.as_str(), "")));
         }
         match (a.press(key), key) {
             (Some(edit), _) => edit.apply(&mut out),
@@ -748,6 +748,96 @@ fn a_word_lost_halfway_is_taken_up_again() {
     ] {
         assert_eq!(with_clicks(on_screen, keys, true), want);
         assert_eq!(with_clicks(on_screen, keys, false), blind, "{want}");
+    }
+}
+
+/// Types keys at the place of | in a text that Vilex never saw, after a click there, then Enter. < is a backspace
+fn click_into(on_screen: &str, keys: &str, tells: bool) -> String {
+    let (before, after) = on_screen.split_once('|').unwrap();
+    let mut a = App::at(None);
+    let mut out: Vec<char> = before.chars().collect();
+    a.forgetting("mouse click");
+    a.press(Key::Other);
+    for c in keys.chars() {
+        let key = if c == '<' {
+            Key::Backspace
+        } else {
+            Key::Char(c)
+        };
+        if a.needs_word(key) {
+            let before: String = out.iter().collect();
+            a.take_up(tells.then_some((before.as_str(), after)));
+        }
+        match (a.press(key), key) {
+            (Some(edit), _) => edit.apply(&mut out),
+            (None, Key::Char(c)) => out.push(c),
+            (None, _) => {
+                out.pop();
+            }
+        }
+    }
+    // Enter sends the message with the cursor still in the word
+    if let Some(edit) = a.press(Key::Close) {
+        edit.apply(&mut out);
+    }
+    out.iter().collect::<String>() + after
+}
+
+/// Reported by a user: a wrong word is hard to correct. A click into a finished word was no loss, so Vilex did not read
+/// the word from the screen, and the letters typed there began a word of their own: ru, click, awr gave ruawr
+#[test]
+fn a_finished_word_can_be_corrected_after_a_click() {
+    for (on_screen, keys, want) in [
+        ("rất khó rua|", "wr", "rất khó rửa"),
+        ("rất khó sưa|", "r", "rất khó sửa"),
+        ("rất khó sữa|", "r", "rất khó sửa"),
+        ("rất khó r|ửa", "<s", "rất khó sửa"),
+        ("rất khó sũ|a", "<uwr", "rất khó sửa"),
+        ("viêt| bị sai", "j", "việt bị sai"),
+        ("tôi th|n thánh", "aaf", "tôi thần thánh"),
+        ("ch|ng ta", "us", "chúng ta"),
+        ("người n|y", "af", "người này"),
+        ("va| nha", "f", "và nha"),
+        // a new word right before another one
+        ("tôi |đi học", "muoons ", "tôi muốn đi học"),
+        ("tôi |mai", "ddi ", "tôi đi mai"),
+        ("cho |anh", "vowj ", "cho vợ anh"),
+        ("|anh", "vowj ", "vợ anh"),
+        // English and code around the cursor stay
+        ("the w|d", "or", "the word"),
+        ("git com|t", "mi", "git commit"),
+        // a new word inside or before others, as letters come one by one
+        ("tôi |anh", "ddi ", "tôi đi anh"),
+        ("|n", "aaf", "ần"),
+        ("cla|Name", "ss", "className"),
+        ("ten|Hang", "s", "tensHang"),
+    ] {
+        assert_eq!(click_into(on_screen, keys, true), want, "{on_screen}");
+    }
+    // the app does not tell: only the letters typed after the click are known
+    assert_eq!(click_into("rất khó ru|", "awr", false), "rất khó ruawr");
+    assert_eq!(click_into("rất khó ru|", "awr", true), "rất khó rửa");
+}
+
+/// VS Code tells of an empty box wherever its cursor is, and another app may leave out what follows it. That must not make Vilex forget what it typed there
+#[test]
+fn an_empty_answer_does_not_hide_known_text() {
+    for told in ["", "$ tôi th"] {
+        let mut a = App::at(None);
+        let mut out: Vec<char> = feed(&mut a, "tooi thn").chars().collect();
+        a.press(Key::Left);
+        let last = out.pop();
+        for c in "aaf".chars() {
+            if a.needs_word(Key::Char(c)) {
+                a.take_up(Some((told, "")));
+            }
+            match a.press(Key::Char(c)) {
+                Some(edit) => edit.apply(&mut out),
+                None => out.push(c),
+            }
+        }
+        out.extend(last);
+        assert_eq!(out.iter().collect::<String>(), "tôi thần");
     }
 }
 
@@ -876,7 +966,12 @@ fn arrow_keys_keep_the_word() {
         ("tooi ddi←→< ", "tôi đ "),
         // typing in the middle changes only what was typed there
         ("banj ←←←tr", "btrạn "),
-        ("nam←vieetj ", "naviệt m"),
+        ("nam←vieetj ", "navieetj m"),
+        // a wrong letter or mark in a finished word, with the rest of the word after the cursor
+        ("tooi thaanf ←←<aaf", "tôi thần "),
+        ("vieejc ←←<eej", "việc "),
+        ("vaaxn raats khos rwar ←←←<s", "vẫn rất khó sửa "),
+        ("nguwowfi ←←<<uwowf", "người "),
         // going past either end loses the word, and the letters that follow stay as typed
         ("va→f ", "vaf "),
         ("va←←←→→f ", "vaf "),

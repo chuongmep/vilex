@@ -76,6 +76,8 @@ pub struct Typer {
     pub ja: Vec<String>,
     /// short words and the text they stand for
     pub shorthand: Vec<(String, String)>,
+    /// the letters of the word right after the cursor. Vilex cannot change them, only fit the letters before them
+    after: String,
     /// inside a word that is too long: letters go straight through until the word ends
     skip: bool,
 }
@@ -289,11 +291,16 @@ impl Typer {
                 // "tôi@" turns out to be an address: give the raw keys back
                 let (raw, text) = (last.raw.clone(), last.text());
                 let (after, inside) = (self.text.len() - start, self.pos - start);
+                let end_inside = end - start;
                 self.put(&mut last, &raw);
                 self.show_before_dot(&mut last, true);
                 let start = self.text.len() - after;
                 self.pos = start + inside;
-                let mut word = Word::new(start, String::new(), String::new(), vec![], code);
+                // a quote may be there already: ddc.'com
+                let (left, right) = (&self.text[start..self.pos], &self.text[self.pos..]);
+                let right = &right[..end_inside - inside];
+                let out = [left, right].concat();
+                let mut word = Word::new(start, string(left), string(right), out, code);
                 if dot != AfterDot::No {
                     // học.rồi: the first word has marks and is not an English word with the same keys, as in os.path
                     let english = engine.model.en.contains_key(raw.to_lowercase().as_str());
@@ -328,6 +335,7 @@ impl Typer {
         };
         let mut word = Word::new(start, raw, rest, self.text[start..end].to_vec(), code);
         word.toned = toned;
+        word.continues = start < self.pos;
         if code {
             word.after_dot = dot;
         }
@@ -445,7 +453,12 @@ impl Typer {
         }
         word.choices.clear();
         word.kept = false;
-        let (show, guess) = self.preview(engine, &word);
+        let fit = self.fit_after(engine, &word, key);
+        word.fits_after = fit.is_some();
+        let (show, guess) = match fit {
+            Some(show) => (show.clone(), show),
+            None => self.preview(engine, &word),
+        };
         word.guess = guess;
         if self.kind == Kind::Vilex {
             let english = engine.is_basic(&word.raw_before());
@@ -494,6 +507,28 @@ impl Typer {
         (show, token.text)
     }
 
+    /// The text shown before the cursor while typing in the middle of a word that is on screen. None: preview decides.
+    /// aaf before the n of thn gives thầ, although thầ alone is no word. Letters that make no Vietnamese syllable with
+    /// the rest stay as typed: this may be code or English, and no end of the word comes to put them right
+    fn fit_after(&self, engine: &Engine, word: &Word, key: char) -> Option<String> {
+        if self.after.is_empty() || self.kind != Kind::Vilex || word.code {
+            return None;
+        }
+        let typed = word.keys() + &self.keys_of(&self.after);
+        let context = self.context();
+        let done = Self::decode(engine, self.english, false, &context, &[(&typed, "")]).pop()?;
+        let low = done.text.to_lowercase();
+        let whole = parse(&low).is_some_and(|(base, tone)| engine.rules.level(&base, tone) == 2);
+        let typed = typed.to_lowercase();
+        // no mark that was not typed
+        let spells = |vni| to_keys(&low, vni).chars().all(|c| typed.contains(c));
+        if low != typed && whole && done.lang == Lang::Vi && (spells(false) || spells(true)) {
+            // None: the tone belongs on a letter after the cursor, as in ngo|ai
+            return done.text.strip_suffix(&self.after).map(str::to_string);
+        }
+        word.continues.then(|| word.text() + &key.to_string())
+    }
+
     fn classic(&self, engine: &Engine, keys: &str, check: bool) -> String {
         sim::classic(keys, self.kind == Kind::Vni, check, &engine.rules)
     }
@@ -518,6 +553,8 @@ impl Typer {
     fn settle(&mut self, engine: &mut Engine, mut word: Word, sep: char, ja: Vec<String>) {
         let previous = self.last.take().filter(|w| w.joined);
         let keys = word.keys();
+        // Enter with the cursor in thầ|n: thầ alone is no word and would go back to thaaf
+        word.locked |= word.fits_after && !self.after.is_empty();
         let chosen = word.locked;
         let code_after = marks_code(engine, sep, &keys) || self.is_name_in_code(engine, &word, sep);
         if self.kind != Kind::Vilex {
