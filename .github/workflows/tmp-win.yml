@@ -1,0 +1,88 @@
+name: tmp-win
+on: { push: { branches: [claude/project-thread-te0owp], paths: [.github/workflows/tmp-win.yml] } }
+permissions: { contents: read, actions: read }
+concurrency: { group: tmp-win, cancel-in-progress: false }
+jobs:
+  win:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: goi, apps: "loi,goi" }
+          - { n: goi-web, apps: goiweb }
+          - { n: goi-firefox-term, apps: "goiff,goiterm" }
+          - { n: goi-code, apps: goicode, choco: vscode }
+          - { n: sua-doi-tep, apps: "sua,doi,tep,tim" }
+          - { n: bocuc, apps: bocuc }
+          - { n: tai, apps: tai }
+          - { n: lau, apps: lau }
+          - { n: cai, apps: "cai" }
+          - { n: native, apps: "notepad2,winforms,richedit,wpf,suggest,swing,run_box" }
+          - { n: term, apps: "conhost,wt,mintty,psread,cmdexe,vimgit" }
+          - { n: chrome-edge, apps: "chrome,edge" }
+          - { n: editors, apps: "code2,codeterm,npp2,sublime2", choco: "vscode notepadplusplus sublimetext4" }
+          - { n: pycharm, apps: pycharm2, choco: pycharm-community }
+          - { n: office-libre, apps: "writer,calc", choco: libreoffice-fresh }
+          - { n: tui, apps: tui, choco: microsoft-windows-terminal }
+          - { n: win11-native, apps: "notepad2,winforms,wpf,conhost,wt,suggest", os: windows-11-arm }
+          - { n: win11-web, apps: "edge,sua,tim", os: windows-11-arm }
+          - { n: win11-goi, apps: "goi", os: windows-11-arm }
+          - { n: win11-tep, apps: "tep,doi,bocuc,cai", os: windows-11-arm }
+    name: ${{ matrix.n }}
+    runs-on: ${{ matrix.os || 'windows-2025' }}
+    timeout-minutes: 40
+    env: { APPS: "${{ matrix.apps }}", CHOCO: "${{ matrix.choco }}", DL: "${{ github.workspace }}/dl" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: vilex-windows, path: dl, run-id: 52723683644, github-token: "${{ github.token }}" }
+      - run: Get-FileHash dl/* | Format-List; powershell -NoProfile -ExecutionPolicy Bypass -File .github/kt11/win.ps1; exit 0
+  win3:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: word, apps: "word,goiword", pre: office.ps1 }
+          - { n: excel, apps: "excel", pre: office.ps1 }
+          - { n: visual-studio, apps: vs2 }
+          - { n: admin-firefoxup, apps: "firefoxup,vimswitch,admin" }
+          - { n: vni, apps: "winforms,chrome", method: vni }
+          - { n: win11-notepad, apps: "np12", os: windows-11-arm }
+    name: ${{ matrix.n }}
+    runs-on: ${{ matrix.os || 'windows-2025' }}
+    timeout-minutes: 45
+    env: { APPS: "${{ matrix.apps }}", PRE: "${{ matrix.pre }}", METHOD: "${{ matrix.method }}", EXE: new }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: vilex-windows, path: dl, run-id: 52723683644, github-token: "${{ github.token }}" }
+      - run: mkdir built | Out-Null; cp dl/vilex-windows-x64.exe built/vilex.exe; powershell -NoProfile -ExecutionPolicy Bypass -File .github/kt3/win.ps1; exit 0
+  gotat:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: vilex-windows, path: dl, run-id: 52723683644, github-token: "${{ github.token }}" }
+      - run: mkdir desktop/target/release -Force | Out-Null; cp dl/vilex-windows-x64.exe desktop/target/release/vilex.exe; python -m pip install -q pillow pyperclip; $env:PYTHONIOENCODING='utf-8'; python -u .github/kt11/w.py; exit 0
+  rdp:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    env: { APPS: rdpword, PRE: office.ps1, EXE: new }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: vilex-windows, path: dl, run-id: 52723683644, github-token: "${{ github.token }}" }
+      - run: mkdir built | Out-Null; cp dl/vilex-windows-x64.exe built/vilex.exe; powershell -NoProfile -ExecutionPolicy Bypass -File .github/rdp/rdpwin.ps1; exit 0
+  win10:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: vilex-windows, path: dl, run-id: 52723683644, github-token: "${{ github.token }}" }
+      - run: |
+          mkdir -p oem shared; cp -r .github/kt11/* oem/; cp .github/kt3/install.bat .github/win10.ps1 oem/; cp dl/vilex-windows-x64.exe oem/vilex.exe
+          sudo mkdir -p /mnt/win; docker run -d --name win -e VERSION=10e -e RAM_SIZE=10G -e CPU_CORES=4 -e DISK_SIZE=40G -e USERNAME=thu -e PASSWORD=thu --device=/dev/kvm --device=/dev/net/tun --cap-add NET_ADMIN -v /mnt/win:/storage -v $PWD/oem:/oem -v $PWD/shared:/shared docker.io/dockurr/windows
+          for i in $(seq 160); do sleep 30; grep -aq DONE shared/out.txt 2>/dev/null && break; [ $((i % 10)) = 0 ] && { echo "min $((i / 2))"; docker logs win 2>&1 | tail -1 | cut -c1-200; }; done
+          cat shared/out.txt
