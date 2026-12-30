@@ -2,55 +2,19 @@ name: tmp-win
 on: { push: { branches: [claude/project-thread-te0owp], paths: [.github/workflows/tmp-win.yml] } }
 permissions: { contents: read, actions: read }
 jobs:
-  build:
+  crash:
     runs-on: windows-2025
-    timeout-minutes: 20
-    defaults: { run: { shell: bash } }
+    timeout-minutes: 25
+    env: { APPS: "bamrich", DL: "${{ github.workspace }}/desktop/target/release/dl", CARGO_PROFILE_RELEASE_DEBUG: "2", CARGO_PROFILE_RELEASE_STRIP: none, CARGO_PROFILE_RELEASE_LTO: "off" }
     steps:
       - uses: actions/checkout@v7
-      - run: cd desktop && (cargo test 2>&1 | grep -E 'test result|FAILED|error|panicked') ; export RUSTFLAGS="-C target-feature=+crt-static"; mkdir -p out; cargo build --release 2>&1 | tail -3; cp target/release/vilex.exe out/vilex-windows-x64.exe
-      - uses: actions/upload-artifact@v7
-        with: { name: new, path: desktop/out/* }
-  win:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { n: bam-native, apps: "bamrich,bamnative,bamterm" }
-          - { n: bam-chrome, apps: bamweb }
-          - { n: bam-firefox, apps: bamff }
-          - { n: bam-code, apps: bamcode, choco: "vscode notepadplusplus" }
-          - { n: bam-win11, apps: "bamrich,bamnative", os: windows-11-arm }
-          - { n: old-rich, apps: "bamrich", old: 1 }
-          - { n: native, apps: "winforms,richedit,wpf,suggest,swing,run_box,shnp,doi2,tep2,sua" }
-          - { n: term, apps: "conhost,wt,mintty,vimgit" }
-          - { n: chrome-edge, apps: "chrome,edge" }
-          - { n: firefox-goi, apps: "firefox,goi,tai" }
-          - { n: editors, apps: "code2,codeterm,npp2", choco: "vscode notepadplusplus" }
-          - { n: pycharm, apps: pycharm2, choco: pycharm-community }
-          - { n: tui, apps: tui, choco: microsoft-windows-terminal }
-    name: ${{ matrix.n }}
-    runs-on: ${{ matrix.os || 'windows-2025' }}
-    timeout-minutes: 40
-    env: { APPS: "${{ matrix.apps }}", CHOCO: "${{ matrix.choco }}", DL: "${{ github.workspace }}/dl" }
-    steps:
-      - uses: actions/checkout@v7
-      - if: ${{ !matrix.old }}
-        uses: actions/download-artifact@v8
-        with: { name: new, path: dl }
-      - if: ${{ matrix.old }}
-        uses: actions/download-artifact@v8
-        with: { name: vilex-windows, path: dl, run-id: 52723683644, github-token: "${{ github.token }}" }
-      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/kt11/win.ps1; exit 0
-  word:
-    needs: build
-    strategy: { fail-fast: false, matrix: { apps: ["bamword", "word,excel"] } }
-    runs-on: windows-2025
-    timeout-minutes: 45
-    env: { APPS: "${{ matrix.apps }}", PRE: office.ps1, EXE: new }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with: { name: new, path: dl }
-      - run: mkdir built | Out-Null; cp dl/vilex-windows-x64.exe built/vilex.exe; powershell -NoProfile -ExecutionPolicy Bypass -File .github/kt3/win.ps1; exit 0
+      - shell: bash
+        run: cd desktop && RUSTFLAGS="-C target-feature=+crt-static" cargo build --release 2>&1 | tail -3; mkdir -p target/release/dl; cp target/release/vilex.exe target/release/dl/vilex-windows-x64.exe
+      - shell: pwsh
+        run: |
+          $k="HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\vilex.exe"; New-Item $k -Force | Out-Null; New-ItemProperty $k DumpFolder -Value C:\dumps -PropertyType ExpandString | Out-Null; New-ItemProperty $k DumpType -Value 2 -PropertyType DWord | Out-Null; mkdir C:\dumps -Force | Out-Null
+          powershell -NoProfile -ExecutionPolicy Bypass -File .github/kt11/win.ps1
+          Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000,1001} -MaxEvents 6 -ErrorAction SilentlyContinue | ForEach-Object { "EVENT " + ($_.Message -replace "`r?`n",' | ') }
+          $c=(Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe","C:\Program Files\Windows Kits\10\Debuggers\x64\cdb.exe" -ErrorAction SilentlyContinue)[0].FullName; "cdb $c"
+          Get-ChildItem C:\dumps | ForEach-Object { $_.FullName; & $c -z $_.FullName -y "srv*C:\sym*https://msdl.microsoft.com/download/symbols;$PWD\desktop\target\release" -c ".ecxr;kn 60;~*k 40;q" | Select-Object -Last 260 }
+          exit 0
