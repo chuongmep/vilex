@@ -2,6 +2,8 @@
 
 #[cfg(any(windows, target_os = "macos", test))]
 mod browser;
+#[cfg(any(target_os = "macos", test))]
+mod carrier;
 mod config;
 #[cfg(any(windows, target_os = "macos"))]
 mod icon;
@@ -19,6 +21,8 @@ pub use browser::is_browser;
 pub use browser::CLEAR;
 #[cfg(target_os = "macos")]
 pub use browser::{is_firefox, is_page, needs_clear, one_letter_a_key};
+#[cfg(target_os = "macos")]
+pub use carrier::carrier;
 pub use config::{config_dir, Config};
 #[cfg(any(windows, target_os = "macos"))]
 pub use icon::icon_at;
