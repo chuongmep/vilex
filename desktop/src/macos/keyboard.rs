@@ -291,6 +291,11 @@ unsafe fn handle_key(proxy: Ptr, event: Ptr) -> bool {
         keys::RIGHT if moves() => Key::Right,
         _ => typed_char(event).map_or(Key::Other, Key::Char),
     };
+    if is_repeat {
+        if let Some(block) = with(|a| a.repeat(key)) {
+            return block;
+        }
+    }
     let close = matches!(key, Key::Close);
     if matches!(key, Key::Other) {
         focus::moved();
