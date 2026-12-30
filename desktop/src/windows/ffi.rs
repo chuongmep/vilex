@@ -353,9 +353,22 @@ extern "system" {
     pub fn CoInitializeEx(r: Ptr, flags: u32) -> i32;
 }
 
+/// A SAFEARRAY with one dimension
+#[repr(C)]
+pub struct SafeArray {
+    pub dimensions: u16,
+    pub features: u16,
+    pub element_size: u32,
+    pub locks: u32,
+    pub data: Ptr,
+    pub len: u32,
+    pub first: i32,
+}
+
 #[link(name = "oleaut32")]
 extern "system" {
     pub fn SysFreeString(s: *const u16);
+    pub fn SafeArrayDestroy(a: *mut SafeArray) -> i32;
     pub fn SysStringLen(s: *const u16) -> u32;
     pub fn VariantClear(v: *mut Variant) -> i32;
 }
