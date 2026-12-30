@@ -293,6 +293,11 @@ def bam(app,h,read,clean,at,line=True):
         keys('tooi '); (clk if at else end)(); s=time.perf_counter(); u.keybd_event(ord('D'),u.MapVirtualKeyW(ord('D'),0)&255,0,0); v.append((time.perf_counter()-s)*1000); u.keybd_event(ord('D'),0,2,0); time.sleep(.2); clean()
     print(f'SUM fix {app}: {n} right; first letter after a click held {sorted(v)[4]:.0f} ms, longest {max(v):.0f} ms',flush=True)
 U={}
+def accept():
+    # the privacy page of a new Windows 11 lies over everything
+    for i in range(3):
+        u.SetCursorPos(int(u.GetSystemMetrics(0)*.846),int(u.GetSystemMetrics(1)*.8555)); time.sleep(.3); u.mouse_event(2,0,0,0,0); u.mouse_event(4,0,0,0,0); time.sleep(12)
+    shot('after accept')
 def alive(n): print('SUM alive after',n,S.run('tasklist',shell=True,stdout=S.PIPE).stdout.count(b'vilex.exe'),flush=True)
 def bamrich():
     h=rich('Bam'); 

@@ -17,12 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { n: bam-native, apps: "bamrich,bamnative,bamterm" }
-          - { n: bam-code, apps: bamcode, choco: "vscode notepadplusplus" }
-          - { n: bam-win11, apps: "doi2,bamrich,bamnative", os: windows-11-arm }
-          - { n: native, apps: "winforms,richedit,wpf,suggest,swing,run_box,shnp,tep2,sua" }
-          - { n: editors, apps: "npp2", choco: "notepadplusplus" }
-          - { n: goi, apps: "goi,tai,conhost,wt" }
+          - { n: bam-win11, apps: "accept,bamrich,bamnative,notepad", os: windows-11-arm }
     name: ${{ matrix.n }}
     runs-on: ${{ matrix.os || 'windows-2025' }}
     timeout-minutes: 40
@@ -38,7 +33,7 @@ jobs:
       - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/kt11/win.ps1; exit 0
   word:
     needs: build
-    strategy: { fail-fast: false, matrix: { apps: ["bamword"] } }
+    strategy: { fail-fast: false, matrix: { apps: ["bamword", "bamword,bamword"] } }
     runs-on: windows-2025
     timeout-minutes: 45
     env: { APPS: "${{ matrix.apps }}", PRE: office.ps1, EXE: new }
@@ -47,22 +42,6 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: new, path: dl }
       - run: mkdir built | Out-Null; cp dl/vilex-windows-x64.exe built/vilex.exe; powershell -NoProfile -ExecutionPolicy Bypass -File .github/kt3/win.ps1; exit 0
-  pw:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        b: [chrome, edge, firefox]
-        p: [edit]
-    name: pw-${{ matrix.b }}-${{ matrix.p }}
-    runs-on: windows-2025
-    timeout-minutes: 45
-    env: { BROWSER: "${{ matrix.b }}", PART: "${{ matrix.p }}", DL: "${{ github.workspace }}/dl" }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with: { name: new, path: dl }
-      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/pw/pw.ps1; exit 0
   win10:
     needs: build
     runs-on: ubuntu-latest
