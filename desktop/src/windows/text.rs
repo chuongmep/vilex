@@ -82,12 +82,18 @@ impl Drop for Object {
 }
 
 impl Object {
+    /// The object a method returned. None: it failed. Object(null) must never exist, since dropping it stops Vilex
+    fn from(result: i32, object: Ptr) -> Option<Object> {
+        (result >= 0 && !object.is_null()).then(|| Object(object))
+    }
+
     /// Calls a method whose only argument is where to put the object it returns
     unsafe fn get(&self, slot: usize) -> Option<Object> {
         type Get = unsafe extern "system" fn(Ptr, *mut Ptr) -> i32;
         let get: Get = com_method(self.0, slot);
         let mut out = null_mut();
-        (get(self.0, &mut out) >= 0 && !out.is_null()).then_some(Object(out))
+        let result = get(self.0, &mut out);
+        Object::from(result, out)
     }
 }
 
@@ -103,10 +109,8 @@ unsafe fn read(automation: Ptr) -> Around {
     let selections = pattern.get(GET_SELECTION)?;
     let get_element: GetElement = com_method(selections.0, GET_ELEMENT);
     let mut selection = null_mut();
-    if get_element(selections.0, 0, &mut selection) < 0 || selection.is_null() {
-        return None;
-    }
-    let cursor = Object(selection);
+    let result = get_element(selections.0, 0, &mut selection);
+    let cursor = Object::from(result, selection)?;
     if compare(&cursor, START, &cursor, END)? != 0 {
         return Some(Default::default());
     }
@@ -123,7 +127,7 @@ unsafe fn text_pattern(element: &Object) -> Option<Object> {
     let get: GetPattern = com_method(element.0, GET_CURRENT_PATTERN_AS);
     let mut out = null_mut();
     let result = get(element.0, UIA_TEXT_PATTERN_ID, &IID_TEXT_PATTERN, &mut out);
-    (result >= 0 && !out.is_null()).then_some(Object(out))
+    Object::from(result, out)
 }
 
 /// Below 0: this end of a comes before that end of b
