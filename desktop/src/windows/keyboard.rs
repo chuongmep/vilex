@@ -4,6 +4,7 @@ use super::{
     admin,
     ffi::*,
     password::{in_address_bar, in_password_field, leaves_address_bar, leaves_page},
+    text::text_around,
     tray, WM_SYNC, WM_TAP,
 };
 use crate::app::{
@@ -112,7 +113,10 @@ unsafe extern "system" fn on_mouse(code: i32, wparam: usize, lparam: isize) -> i
         WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN
     );
     if code == 0 && pressed {
-        with(|a| a.press(Key::Other));
+        with(|a| {
+            a.forgetting("mouse click");
+            a.press(Key::Other)
+        });
         if BROWSER.get() {
             leaves_address_bar();
         }
@@ -191,6 +195,19 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
         _ => typed_char(event, front).map_or(Key::Other, Key::Char),
     };
     let resend = matches!(key, Key::Close);
+    if matches!(key, Key::Other) && (shortcut || vk != VK_ESCAPE) {
+        with(|a| {
+            a.forgetting(if shortcut {
+                "shortcut"
+            } else {
+                "arrow or other key"
+            })
+        });
+    }
+    if with(|a| a.needs_word(key)) {
+        let around = text_around();
+        with(|a| a.take_up(around.as_ref().map(|(before, after)| (&**before, &**after))));
+    }
     let edit = with(|a| a.press(key));
     if let Some(edit) = &edit {
         send(edit, resend.then_some((vk, event.scan as u16)));

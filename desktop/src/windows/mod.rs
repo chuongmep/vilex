@@ -5,6 +5,7 @@ mod admin;
 mod ffi;
 mod keyboard;
 mod password;
+mod text;
 mod tray;
 mod window;
 

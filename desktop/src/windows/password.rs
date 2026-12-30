@@ -1,7 +1,7 @@
 //! Which box has the cursor: a password box, where keys go straight through, unchanged and not learned, or a box inside
 //! a web page.
 
-use super::{ffi::*, keyboard::program};
+use super::{ffi::*, keyboard::program, text};
 use crate::app::is_browser;
 use std::{
     mem::zeroed,
@@ -71,6 +71,11 @@ fn cursor_moves_to(bar: usize) {
     unsafe { PostThreadMessageW(THREAD.load(Relaxed), WM_NULL, 0, 0) };
 }
 
+/// The thread that asks other apps, 0 if it is not running
+pub fn thread() -> u32 {
+    THREAD.load(Relaxed)
+}
+
 /// A separate thread listens for Windows reporting that the cursor moved to another box, then asks UI Automation, the way screen
 /// readers do, whether the box with the cursor is a password box. Windows Edit boxes, Edge, Chrome,
 /// Firefox and WinUI apps all answer
@@ -130,6 +135,10 @@ unsafe fn watch(automation: Ptr) {
             }
             // from cursor_moves_to. Asking right now would only find the old box
             ask_again |= msg.msg == WM_NULL;
+            if msg.msg == text::WM_READ {
+                text::answer(automation);
+                continue;
+            }
             DispatchMessageW(&msg);
         }
         if FOCUS_MOVED.swap(false, Relaxed) {
@@ -177,7 +186,7 @@ unsafe fn release(object: Ptr) {
 }
 
 /// The box with the cursor, anywhere on the computer
-unsafe fn focused_element(automation: Ptr) -> Option<Ptr> {
+pub unsafe fn focused_element(automation: Ptr) -> Option<Ptr> {
     // position in the vtable of IUIAutomation
     const GET_FOCUSED_ELEMENT: usize = 8;
     type GetFocused = unsafe extern "system" fn(Ptr, *mut Ptr) -> i32;
