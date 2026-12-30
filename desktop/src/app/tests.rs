@@ -856,6 +856,54 @@ fn a_finished_word_can_be_corrected_after_a_click() {
     assert_eq!(click_into("rất khó ru|", "awr", true), "rất khó rửa");
 }
 
+/// Types into an empty box after a click. The app tells its hint as text around the cursor until a letter comes, and
+/// shows a letter only `late` keys after it was typed
+fn type_over_hint(hint: (&str, &str), keys: &str, late: usize) -> String {
+    let mut a = App::at(None);
+    let mut out = vec![];
+    let mut told = vec![(hint.0.to_string(), hint.1.to_string())];
+    a.forgetting("mouse click");
+    a.press(Key::Other);
+    for c in keys.chars() {
+        let key = Key::Char(c);
+        if a.needs_word(key) {
+            let (before, after) = &told[told.len().saturating_sub(1 + late)];
+            a.take_up(Some((before, after)));
+        }
+        match a.press(key) {
+            Some(edit) => edit.apply(&mut out),
+            None => out.push(c),
+        }
+        told.push((out.iter().collect(), String::new()));
+    }
+    out.iter().collect()
+}
+
+/// Chrome and Firefox tell the hint of an empty chat box as text, before or after the cursor. The first word went on
+/// with it and kept its keys: max nguồn
+#[test]
+fn the_hint_of_an_empty_box_is_no_text() {
+    for hint in [
+        ("Write a message", ""),
+        ("Write a message", "\n"),
+        ("", "Write a message"),
+        ("", "How can I help you today?\n"),
+        ("", "Nhập tin nhắn"),
+    ] {
+        for (keys, want) in [
+            ("max nguoonf ", "mã nguồn "),
+            ("quas ddi ", "quá đi "),
+            ("vaanx gox ", "vẫn gõ "),
+            ("nhaan ", "nhân "),
+            ("toi ddi ", "toi đi "),
+        ] {
+            for late in 0..=1 {
+                assert_eq!(type_over_hint(hint, keys, late), want, "{hint:?} {late}");
+            }
+        }
+    }
+}
+
 /// VS Code tells of an empty box wherever its cursor is, and another app may leave out what follows it. That must not make Vilex forget what it typed there
 #[test]
 fn an_empty_answer_does_not_hide_known_text() {

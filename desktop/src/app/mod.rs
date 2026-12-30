@@ -86,6 +86,8 @@ pub struct App {
     lost: Option<(u128, &'static str)>,
     /// a click, a shortcut or an arrow key moved the cursor, maybe into a word on screen, and nothing was typed since
     moved: bool,
+    /// text that the word being typed seems to go on with, until the screen shows that it is real
+    doubt: Option<Doubt>,
     /// the last key changed the text and never reached the app
     took_key: bool,
     /// the app in front opens something when Shift or Ctrl is tapped twice
@@ -97,6 +99,46 @@ pub struct App {
     /// that app gets the keys now
     in_front_app: bool,
     vim: Vim,
+}
+
+/// What the app told before the first letter of a word that joins other letters. An empty chat box may tell its hint,
+/// Write a message, as if it were text, and the hint goes away with the first letter
+struct Doubt {
+    before: String,
+    after: String,
+    /// letters typed since then
+    typed: String,
+}
+
+impl Doubt {
+    fn new(before: &str, after: &str) -> Option<Doubt> {
+        let joins = before.ends_with(is_word) || after.starts_with(is_word);
+        joins.then(|| Doubt {
+            before: before.into(),
+            after: after.into(),
+            typed: String::new(),
+        })
+    }
+
+    /// How much of the letters typed the app shows, in bytes, and whether the text is still around them.
+    /// None: it shows none of them yet
+    fn check(&self, before: &str, after: &str) -> Option<(usize, bool)> {
+        if before == self.before {
+            return None;
+        }
+        // an app may tell the latest letters a little later
+        let ends = self.typed.char_indices().map(|(at, c)| at + c.len_utf8());
+        let (shown, left) = ends
+            .rev()
+            .find_map(|end| Some((end, before.strip_suffix(&self.typed[..end])?)))?;
+        // apps tell a limited length, so the start may be cut off
+        let same = left.is_empty() == self.before.is_empty() && self.before.ends_with(left);
+        let is_same_word = after
+            .chars()
+            .take_while(|c| is_word(*c))
+            .eq(self.after.chars().take_while(|c| is_word(*c)));
+        Some((shown, same && is_same_word))
+    }
 }
 
 /// An app on this computer
@@ -138,6 +180,7 @@ impl App {
             yielded: false,
             lost: None,
             moved: false,
+            doubt: None,
             took_key: false,
             double_taps: false,
             waiting: false,
@@ -219,6 +262,7 @@ impl App {
     /// va, forget, f leaves vaf on screen
     pub fn forgetting(&mut self, reason: &str) {
         self.moved = true;
+        self.doubt = None;
         if self.typer.cur.is_some() {
             self.lost = Some((self.now(), "forgetting"));
             self.diagnose(&format!("forgot in the middle of a word: {reason}"));
@@ -231,6 +275,7 @@ impl App {
         self.typer.forget();
         self.lost = None;
         self.moved = false;
+        self.doubt = None;
     }
 
     /// Letters typed after a loss join letters on screen that Vilex does not know: pha, forget, an leaves phaan.
@@ -245,10 +290,11 @@ impl App {
     }
 
     /// This key goes on with a word that is on screen but that Vilex forgot or never saw:
-    /// the f of vaf after a click, an after deleting back to pha, or a click into a finished word to correct it
+    /// the f of vaf after a click, an after deleting back to pha, or a click into a finished word to correct it.
+    /// Or that word may have been the hint of an empty box, and the screen can tell by now
     pub fn needs_word(&self, key: Key) -> bool {
         let elsewhere = !self.typer.is_at_end() && !self.typer.is_in_word();
-        (self.lost.is_some() || self.moved || elsewhere)
+        (self.lost.is_some() || self.moved || elsewhere || self.doubt.is_some())
             && self.mode() == Mode::Viet
             && matches!(key, Key::Char(c) if is_word(c))
     }
@@ -256,6 +302,20 @@ impl App {
     /// Takes up the word at the cursor again, from the text before and after it. None: the app does not tell
     pub fn take_up(&mut self, around: Option<(&str, &str)>) {
         self.moved = false;
+        if let Some(doubt) = self.doubt.take() {
+            let told = around
+                .and_then(|(before, after)| Some((before, after, doubt.check(before, after)?)));
+            match told {
+                Some((before, after, (shown, false))) => {
+                    self.diagnose("the text before the word was only a hint");
+                    self.typer.forget();
+                    self.read_word(&format!("{before}{}", &doubt.typed[shown..]), after);
+                }
+                Some(_) => {}
+                None => self.doubt = Some(doubt),
+            }
+            return;
+        }
         // VS Code always reports an empty box, and an app may leave out what follows the cursor. What Vilex typed there is
         // better known
         let around = around.filter(|(before, after)| {
@@ -274,6 +334,11 @@ impl App {
         let Some((before, after)) = around else {
             return;
         };
+        self.doubt = Doubt::new(before, after);
+        self.read_word(before, after);
+    }
+
+    fn read_word(&mut self, before: &str, after: &str) {
         // the text may start inside a word, which is no word to go on with
         let whole = before.find(char::is_whitespace);
         let before = &before[whole.unwrap_or(0)..];
@@ -542,6 +607,13 @@ impl App {
     pub fn press(&mut self, key: Key) -> Option<Edit> {
         let edit = self.press_now(key);
         self.took_key = edit.is_some();
+        self.doubt = match (self.doubt.take(), key) {
+            (Some(mut doubt), Key::Char(c)) if is_word(c) && edit.is_none() => {
+                doubt.typed.push(c);
+                Some(doubt)
+            }
+            _ => None,
+        };
         edit
     }
 
