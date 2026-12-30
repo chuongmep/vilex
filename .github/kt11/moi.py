@@ -276,7 +276,7 @@ def bam(app,h,read,clean,at,line=True):
     def t(name,f,exp):
         f(); time.sleep(.6); ok=rep(app,'fix: '+name,read(),exp); clean(); return ok
     n=0
-    for w,m,e in [('ru','awr ','rửa'),('raast khos ru','awr ','rất khó rửa'),('tooi hoc','j ','tôi học'),('tieeng','s ','tiếng'),('dduong','wf ','đường')]:
+    for w,m,e in [('ru','awr ','rửa'),('raast khos ru','awr ','rất khó rửa'),('tooi hoc','j ','tôi học'),('tieeng','s ','tiếng'),('dduong','f ','đường')]:
         n+=t('End after '+w,lambda:(keys(w),end(),keys(m)),e)
         if at: n+=t('click after '+w,lambda:(keys(w),clk(),keys(m)),e)
     if at:
@@ -293,6 +293,7 @@ def bam(app,h,read,clean,at,line=True):
         keys('tooi '); (clk if at else end)(); s=time.perf_counter(); u.keybd_event(ord('D'),u.MapVirtualKeyW(ord('D'),0)&255,0,0); v.append((time.perf_counter()-s)*1000); u.keybd_event(ord('D'),0,2,0); time.sleep(.2); clean()
     print(f'SUM fix {app}: {n} right; first letter after a click held {sorted(v)[4]:.0f} ms, longest {max(v):.0f} ms',flush=True)
 U={}
+def alive(n): print('SUM alive after',n,S.run('tasklist',shell=True,stdout=S.PIPE).stdout.count(b'vilex.exe'),flush=True)
 def bamrich():
     h=rich('Bam'); 
     keys('raast khos ru'); click(h,800,120); keys('awr '); time.sleep(.5); shot('SNAP'); wipe()

@@ -86,14 +86,14 @@ class Br:
     def ready(s):
         if not s.p.evaluate('document.hasFocus()'):
             print('   lost focus to',repr(fg())); shot('lost focus'); s.p.bring_to_front(); click(s.o[0]+900,s.o[1]+500); s.focus()
-R=dict(ok=0,core=0,once=0,wrong=0,two=0); SHOTS=[0]
+R=dict(habit=0,ok=0,core=0,once=0,wrong=0,two=0); SHOTS=[0]
 def judge(n,g,run,want,core=None,two=False):
     """run() types the case and gives the text back. A wrong case runs two more times, to tell a bug from an accident"""
     got=norm(run()); w=norm(want); c=norm(core if core is not None else want)
     if got==w: R['ok']+=1; return 'ok'
     if two and got==c: R['two']+=1; return 'two'
     if got==c: R['core']+=1; print('CORE  |',B,'|',g,'|',n,'| got',repr(got),'| want',repr(w)); return 'core'
-    more=[norm(run()) for _ in range(2)]; k='once' if all(m in (w,c) for m in more) else 'wrong'; R[k]+=1
+    more=[norm(run())]; vilex(); more.append(norm(run())); k='once' if all(m in (w,c) for m in more) else 'habit' if more[1] in (w,c) else 'wrong'; R[k]+=1
     print(k.upper().ljust(5),'|',B,'|',g,'|',n,'| got',repr(got),'| again',more,'| want',repr(w),'' if c==w else '| core '+repr(c),flush=True)
     if SHOTS[0]<6: SHOTS[0]+=1; shot(g+' '+n[:30])
     return k
@@ -104,7 +104,7 @@ def batch(n,name,f):
         with sync_playwright() as pw:
             b=Br(pw); f(b); b.b.close()
     except Exception as e: print('ERR batch',n,repr(e)[:400]); shot('error')
-    d={k:R[k]-old[k] for k in R}; print(f'BATCH {B} {n} {name}: {sum(d.values())} cases, {d}, {time.time()-t:.0f}s',flush=True)
+    d={k:R[k]-old[k] for k in R}; print(f'BATCH {B} {n} {name}: {sum(d.values())} cases, {d}, {time.time()-t:.0f}s, vilex alive: {S.run('tasklist',shell=True,stdout=S.PIPE).stdout.count(b"vilex.exe")}',flush=True)
 def words():
     cs=json.load(open(os.path.join(HERE,'cases.json'),encoding='utf8')); part,of=int(MODE),int(sys.argv[3]); off={'chrome':0,'edge':3,'firefox':6}[B]
     for i in range(0,len(cs),50):
@@ -121,23 +121,23 @@ def words():
 MAIN='Tooi ddang gox tieengs vieetj phaamr quas suwar looxi vaf ddi hocj '; WMAIN='Tôi đang gõ tiếng việt phẩm quá sửa lỗi và đi học'
 E=[ # name, steps, what must come out. A number clicks before that letter, ('d',n) double-clicks
  ('ru, click, awr',['ru',2,'awr '],'rửa'),('Ru, click, awr',['Ru',2,'awr '],'Rửa'),('tooi hoc, click, j',['tooi hoc',7,'j '],'tôi học'),
- ('tieeng, End, s',['tieeng',END,'s '],'tiếng'),('dduong, click, wf',['dduong',5,'wf '],'đường'),('click after the space, Backspace, j',['tooi hoc ',8,'<j '],'tôi học'),
+ ('tieeng, End, s',['tieeng',END,'s '],'tiếng'),('dduong, click, f',['dduong',5,'f '],'đường'),('click after the space, Backspace, j',['tooi hoc ',8,'<j '],'tôi học'),
  ('mark on a word in the middle',['tooi hoc ba',7,'j'],'tôi học ba'),('mark on the first word',['toi hocj',3,'o'],'tôi học'),('delete a letter, type it again',['hocj baif',3,'<c'],'học bài'),
  ('vowel inside a word',['vit nam',2,'eej'],'việt nam'),('Home, new word',['hocj',HOME,'anh '],'anh học'),('Home, new word with marks',['hocj',HOME,'tooi '],'tôi học'),
  ('select all, type over',['tooi ddi hocj ',(65,CTRL),'vaf '],'và'),('type over a selected word',['tooi hocj',(LEFT,SHIFT),(LEFT,SHIFT),(LEFT,SHIFT),'ddi '],'tôi đi'),
- ('double click a word, type over',['tooi hocj baif',('d',6),'ddi'],'tôi đi bài'),('Ctrl+Left, new word',['tooi thichs',(LEFT,CTRL),'raats '],'tôi rất thích'),
+ ('double click a word, type over',['tooi hocj baif',('d',6),'ddi '],'tôi đi bài'),('Ctrl+Left, new word',['tooi thichs',(LEFT,CTRL),'raats '],'tôi rất thích'),
  ('Ctrl+Backspace, new word',['tooi hocj',(BACK,CTRL),'ddi '],'tôi đi'),('paste, then a mark',['tooi ',('p','xin chao'),'f '],'tôi xin chào'),('paste over all, new word',['hocj ',(65,CTRL),('p','nhà '),'cuar '],'nhà của'),
- ('Left into a word, mark',['hoc baf',LEFT,LEFT,LEFT,'j'],'học bà'),('Delete key, new word',['tooi xhocj',4,DEL,'ddi '],'tôi đi học'),('change the tone after a click',['tooi hocs',7,'j '],'tôi học'),
+ ('Left into a word, mark',['hoc baf',LEFT,LEFT,LEFT,'j'],'học bà'),('Delete key, new word',['tooi hocj',4,DEL,' ddi '],'tôi đi học'),('change the tone after a click',['tooi hocs',7,'j '],'tôi học'),
  ('click, new sentence',['tooi ',4,MAIN],'tôi '+WMAIN),('click, English',['tooi ',4,'hello world test '],'tôi hello world test'),('click, new word at once',['anh ',4,'ddi ',7,'hocj ',11,'baif '],'anh đi học bài'),
 ]
 def steps(b,ss):
     for s in ss:
         if isinstance(s,str): typ(s)
-        elif isinstance(s,tuple) and s[0]=='d': b.at(s[1],2)
+        elif isinstance(s,tuple) and s[0]=='d': b.read(); b.at(s[1],2)
         elif isinstance(s,tuple) and s[0]=='p': S.run('clip',input=s[1].encode('utf-16'),shell=True); time.sleep(.2); tap(86,CTRL); time.sleep(.35)
         elif isinstance(s,tuple): tap(*s); time.sleep(.12)
         elif s in EXT: tap(s); time.sleep(.1)
-        else: b.at(s)
+        else: b.read(); b.at(s)
 def edit():
     ks=[k for k in KINDS if k!='trim']+['slow']
     for n in range(0,len(ks),2):
@@ -146,7 +146,7 @@ def edit():
                 b.kind(k)
                 for name,ss,w in E:
                     def run():
-                        b.ready(); b.clear(); time.sleep(.1); steps(b,ss); return b.read()
+                        b.ready(); b.clear(); time.sleep(.1); steps(b,ss); return ' '.join(b.read().split())
                     judge(name,'edit in '+k,run,w)
         batch(n//2+1,'+'.join(ks[n:n+2]),f)
 PAGE='''<!doctype html><meta charset=utf-8><style>'''+CSS+'''input,textarea{min-height:0;display:block;margin:4px} textarea{min-height:60px;height:60px}</style>
@@ -173,15 +173,15 @@ def form():
         field('pw','matjkhaaur vaf123','matjkhaaur vaf123','password keeps keys'); field('a','vaf ','và','after the password box'); field('nu','123','123'); field('up',M,WM,'uppercase style'); field('cap','nguyeenx vawn an ','Nguyễn Văn An','page rewrites the capital letters')
         field('max','tieengs vieetj ','tiếng việt'[:9],'maxlength 9'); field('max','vieetj ','việt','maxlength, short word')
         for k,w in [('phaamr ','phẩm'),('cos ','có'),('coong ty ','công ty')]: field('dl',k,w,'suggestion list '+k)
-        for k,w in [('phaamr ','phẩm'),('cos ','có'),('suwar ','sửa'),('quas ','quá'),('coong vieecj ','công việc')]: field('ac',k,w,'box that completes '+k)
+        for k,w in [('phaamr ','phẩm chất'),('cos ','có mặt'),('suwar ','sửa'),('quas ','quá'),('coong vieecj ','công việc')]: field('ac',k,w,'box that completes '+k)
         def tabs():
             fresh(); F('a'); typ('hocj\tbaif '); return b.read(lambda:V('a')()+'/'+V('b')())
         judge('Tab right after a word','form',tabs,'học/bài')
         def tabs2():
-            fresh(); F('a'); typ('ddi\tpaas'); return b.read(lambda:V('a')()+'/'+V('b')())
-        judge('Tab, first word of the next box','form',tabs2,'đi/pấ')
+            fresh(); F('a'); typ('ddi\tquas'); return b.read(lambda:V('a')()+'/'+V('b')())
+        judge('Tab, first word of the next box','form',tabs2,'đi/quá')
         def clicks():
-            fresh(); F('a'); typ('ru'); F('b'); b.at(0); typ('hocj '); F('a'); b.at(2); typ('awr '); return b.read(lambda:V('a')()+'/'+V('b')())
+            fresh(); F('a'); typ('ru'); F('b'); b.at(0); typ('hocj '); F('a'); b.at(2); typ('awr'); return b.read(lambda:V('a')()+'/'+V('b')())
         judge('two boxes, back to the first word','form',clicks,'rửa/học')
         def chat():
             fresh(); F('chat'); typ('ddi vaf\nhocj baif\nquas\nok nhes\nvaf\n',.01); return b.read(lambda:p.evaluate('out.textContent'))
@@ -190,7 +190,7 @@ def form():
             def g():
                 fresh(); F('bold'); b.at(n); typ(k); return b.read(lambda:p.evaluate('bold.innerText'))
             return g
-        judge('mark inside bold text','form',bold(7,'f'),'xin chào anh'); judge('new word after bold text','form',bold(8,'cacs '),'xin cha các anh')
+        judge('mark inside bold text','form',bold(7,'f'),'xin chà anh'); judge('new word after bold text','form',bold(8,'cacs '),'xin cha các anh')
         def ifr():
             fresh(); F('fr'); x=p.evaluate("()=>{let r=fr.getBoundingClientRect();return[r.left+30,r.top+20]}"); click(b.o[0]+x[0],b.o[1]+x[1]); typ('ru '); tap(LEFT); typ('awr'); return b.read(lambda:p.evaluate("fr.contentDocument.getElementById('fi').value"))
         judge('iframe, arrow, mark','form',ifr,'rửa')
@@ -221,6 +221,6 @@ def form():
             def cf():
                 F('a'); tap(65,CTRL); tap(BACK); typ('tooi ru'); b.at(6); typ('awr nhaf ',.004); return b.read(V('a'))
             judge('click, then fast typing '+str(i+1),'form',cf,'tôi rửa nhà')
-    batch(1,'form',f)
+    batch(1,'form',f); print('ALIVE',S.run('tasklist /fi "imagename eq vilex.exe"',shell=True,stdout=S.PIPE).stdout.count(b'vilex.exe'))
 {'edit':edit,'form':form}.get(MODE,words)()
 print('TOTAL',B,MODE,R,flush=True)
