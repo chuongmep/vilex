@@ -2,8 +2,8 @@
 
 use super::{ffi::*, focus, menu::refresh, spotlight};
 use crate::app::{
-    is_browser, needs_clear, one_letter_a_key, with, App, FrontApp, Held, Item, Key, Mod, Tap,
-    CLEAR, DOUBLE_MS,
+    carrier, is_browser, needs_clear, one_letter_a_key, with, App, FrontApp, Held, Item, Key, Mod,
+    Tap, CLEAR, DOUBLE_MS,
 };
 use std::{cell::Cell, ptr::null_mut};
 use vilex_core::typer::Edit;
@@ -378,8 +378,20 @@ unsafe fn send(proxy: Ptr, edit: &Edit) {
     }
 }
 
-/// Presses and releases a key. If text is not empty the key types text
+/// The key is down on the keyboard, whatever programs made of it
+unsafe fn is_held(code: u16) -> bool {
+    /// kCGEventSourceStateHIDSystemState
+    const HARDWARE: i32 = 1;
+    CGEventSourceKeyState(HARDWARE, code)
+}
+
+/// Presses and releases a key. If text is not empty, a key that is not held types text and code does not matter
 unsafe fn post(proxy: Ptr, code: u16, text: &[u16]) {
+    let code = if text.is_empty() {
+        code
+    } else {
+        carrier(|key| is_held(key))
+    };
     for down in [true, false] {
         let event = CGEventCreateKeyboardEvent(null_mut(), code, down);
         if event.is_null() {

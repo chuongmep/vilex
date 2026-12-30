@@ -53,6 +53,7 @@ extern "C" {
     pub fn CGEventSetFlags(e: Ptr, flags: u64);
     pub fn CGEventKeyboardGetUnicodeString(e: Ptr, max: usize, len: *mut usize, buf: *mut u16);
     pub fn CGEventKeyboardSetUnicodeString(e: Ptr, len: usize, buf: *const u16);
+    pub fn CGEventSourceKeyState(state: i32, key: u16) -> bool;
     pub fn CGEventCreateKeyboardEvent(source: Ptr, key: u16, down: bool) -> Ptr;
     pub fn CGSessionCopyCurrentDictionary() -> Ptr;
     pub fn AXUIElementCopyAttributeValue(element: Ptr, name: Ptr, value: *mut Ptr) -> i32;
