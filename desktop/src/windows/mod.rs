@@ -2,9 +2,11 @@
 //! A single process that loads nothing into other apps.
 
 mod admin;
+mod classic;
 mod ffi;
 mod keyboard;
 mod password;
+mod text;
 mod tray;
 mod window;
 

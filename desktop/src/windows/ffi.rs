@@ -355,6 +355,8 @@ extern "system" {
 
 #[link(name = "oleaut32")]
 extern "system" {
+    pub fn SysFreeString(s: *const u16);
+    pub fn SysStringLen(s: *const u16) -> u32;
     pub fn VariantClear(v: *mut Variant) -> i32;
 }
 

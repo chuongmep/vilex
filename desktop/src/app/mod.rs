@@ -246,7 +246,6 @@ impl App {
 
     /// This key goes on with a word that is on screen but that Vilex forgot or never saw:
     /// the f of vaf after a click, an after deleting back to pha, or a click into a finished word to correct it
-    #[allow(dead_code)] // only macOS can look at the screen
     pub fn needs_word(&self, key: Key) -> bool {
         let elsewhere = !self.typer.is_at_end() && !self.typer.is_in_word();
         (self.lost.is_some() || self.moved || elsewhere)
@@ -255,7 +254,6 @@ impl App {
     }
 
     /// Takes up the word at the cursor again, from the text before and after it. None: the app does not tell
-    #[allow(dead_code)]
     pub fn take_up(&mut self, around: Option<(&str, &str)>) {
         self.moved = false;
         // VS Code always reports an empty box, and an app may leave out what follows the cursor. What Vilex typed there is
