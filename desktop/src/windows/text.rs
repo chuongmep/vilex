@@ -133,7 +133,16 @@ unsafe fn touches_letter(cursor: &Object) -> Option<bool> {
         return Some(true);
     };
     let letter = moved(cursor, START, -1)?;
-    Some(places(&letter)?.iter().any(|place| follows(at, *place)))
+    let mut found = places(&letter)?;
+    // Firefox only starts to work out where letters are when asked for the first time, and answers with nothing
+    for _ in 0..5 {
+        if !found.is_empty() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+        found = places(&letter)?;
+    }
+    Some(found.iter().any(|place| follows(at, *place)))
 }
 
 /// Where a text is on the screen: left, top, width, height
