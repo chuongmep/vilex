@@ -2,6 +2,7 @@
 
 use super::{
     admin,
+    classic::{ask, focused_box, SMTO_ABORTIFHUNG, TIMEOUT_MS},
     ffi::*,
     password::{in_address_bar, in_password_field, leaves_address_bar, leaves_page},
     text::text_around,
@@ -27,9 +28,6 @@ const SILENCE_MS: i32 = 3000;
 /// Scan code of the backspace key
 const BACK_SCAN: u16 = 0x0E;
 const DELETE_SCAN: u16 = 0x53;
-/// Longest wait for an answer of another app inside the hook
-const TIMEOUT_MS: u32 = 30;
-const SMTO_ABORTIFHUNG: u32 = 2;
 /// While a JetBrains app looks up what a backspace does, it throws away the keys that arrive, whoever sends them:
 /// EventStealer.java. So let it finish each backspace first. In PyCharm 46 of 300 sentences came out wrong without
 /// a pause, 2 of 1200 with 10 ms and none of 1200 with 20 ms
@@ -492,26 +490,14 @@ unsafe fn may_suggest(front: Ptr) -> bool {
     const EM_GETSEL: u32 = 0xB0;
     const WM_GETTEXTLENGTH: u32 = 0x0E;
 
-    let mut input: ThreadInput = std::mem::zeroed();
-    input.size = size_of::<ThreadInput>() as u32;
-    let thread = GetWindowThreadProcessId(front, null_mut());
-    if GetGUIThreadInfo(thread, &mut input) == 0 || input.focus.is_null() {
+    let Some((focus, class)) = focused_box(front) else {
         return false;
-    }
-    // Edit, and what other libraries build on it: WindowsForms10.EDIT.app.0
-    let mut buffer = [0u16; 64];
-    let len = GetClassNameW(input.focus, buffer.as_mut_ptr(), buffer.len() as i32);
-    let class = String::from_utf16_lossy(&buffer[..len.max(0) as usize]).to_lowercase();
-    let one_line = GetWindowLongW(input.focus, GWL_STYLE) & ES_MULTILINE == 0;
+    };
+    let one_line = GetWindowLongW(focus, GWL_STYLE) & ES_MULTILINE == 0;
     if !class.contains("edit") || !one_line {
         return false;
     }
-    let ask = |message| {
-        let mut answer = 0;
-        let flags = SMTO_ABORTIFHUNG;
-        let ok = SendMessageTimeoutW(input.focus, message, 0, 0, flags, TIMEOUT_MS, &mut answer);
-        (ok != 0).then_some(answer)
-    };
+    let ask = |message| ask(focus, message, 0, 0);
     let (Some(selection), Some(length)) = (ask(EM_GETSEL), ask(WM_GETTEXTLENGTH)) else {
         return false;
     };

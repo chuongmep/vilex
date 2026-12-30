@@ -1,6 +1,6 @@
 //! Reads the word at the cursor from the screen, so that a click into a finished word is enough to correct it.
 
-use super::{ffi::*, password::focused_element, password::thread};
+use super::{classic, ffi::*, password::focused_element, password::thread};
 use std::{
     ptr::null_mut,
     sync::{Condvar, Mutex, PoisonError},
@@ -60,7 +60,7 @@ pub fn text_around() -> Around {
 pub unsafe fn answer(automation: Ptr) {
     let lock = || TALK.lock().unwrap_or_else(PoisonError::into_inner);
     let question = lock().asked;
-    let around = read(automation);
+    let around = read(automation).or_else(|| classic::text_around(MAX_BEFORE, MAX_AFTER));
     let mut talk = lock();
     talk.answered = question;
     talk.around = around;
