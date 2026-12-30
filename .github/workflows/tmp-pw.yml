@@ -1,0 +1,21 @@
+name: tmp-pw
+on: { push: { branches: [claude/project-thread-te0owp], paths: [.github/workflows/tmp-pw.yml] } }
+permissions: { contents: read, actions: read }
+jobs:
+  pw:
+    strategy:
+      fail-fast: false
+      matrix:
+        b: [chrome, edge, firefox]
+        p: ["0", "1", "2", "3", edit, form]
+        old: [""]
+        include: [{ b: chrome, p: edit, old: "beta11-" }, { b: chrome, p: form, old: "beta11-" }]
+    name: ${{ matrix.old }}${{ matrix.b }}-${{ matrix.p }}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env: { BROWSER: "${{ matrix.b }}", PART: "${{ matrix.p }}", DL: "${{ github.workspace }}/dl" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: "${{ matrix.old && 'vilex-windows' || 'new' }}", path: dl, run-id: "${{ matrix.old && '52723683644' || '52735114754' }}", github-token: "${{ github.token }}" }
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/pw/pw.ps1; exit 0
