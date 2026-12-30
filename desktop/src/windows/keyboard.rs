@@ -206,7 +206,7 @@ unsafe fn is_shortcut(event: &KeyEvent) -> bool {
     /// LLKHF_EXTENDED: media keys and the like, with the scan codes of other keys
     const EXTENDED: u32 = 1;
     const MAPVK_VK_TO_VSC: u32 = 0;
-    if event.flags & EXTENDED != 0 {
+    if event.flags & EXTENDED != 0 || event.vk == VK_PACKET as u32 {
         return false;
     }
     let held = Held {
@@ -317,6 +317,9 @@ unsafe fn is_held(vk: u16) -> bool {
 unsafe fn typed_char(event: &KeyEvent, front: Ptr) -> Option<char> {
     /// does not change the system's dead key state
     const KEEP_STATE: u32 = 4;
+    if event.vk == VK_PACKET as u32 {
+        return remote_char(event.scan, event.flags);
+    }
     let mut state = [0u8; 256];
     let mut buffer = [0u16; 8];
     if is_held(VK_SHIFT) {
@@ -338,6 +341,17 @@ unsafe fn typed_char(event: &KeyEvent, front: Ptr) -> Option<char> {
         return None;
     }
     char::from_u32(buffer[0] as u32).filter(|c| !c.is_control())
+}
+
+/// Remote Desktop can send characters instead of keys, as Windows App on a Mac does in its Unicode keyboard mode.
+/// They are typed by a person, so they get marks. A program that types text, such as a password manager, sends the same
+/// characters marked as injected, and that text is finished
+fn remote_char(unit: u32, flags: u32) -> Option<char> {
+    const LLKHF_INJECTED: u32 = 0x10;
+    if flags & LLKHF_INJECTED != 0 {
+        return None;
+    }
+    char::from_u32(unit).filter(|c| !c.is_control())
 }
 
 unsafe fn keyboard_layout(window: Ptr) -> Ptr {
@@ -553,6 +567,13 @@ unsafe fn send_inputs(inputs: &[Input]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_characters_from_another_computer_are_typing() {
+        assert_eq!(remote_char('s' as u32, 0), Some('s'));
+        assert_eq!(remote_char('s' as u32, 0x10), None);
+        assert_eq!(remote_char(8, 0), None);
+    }
 
     #[test]
     fn firefox_updated_while_open() {

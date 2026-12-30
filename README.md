@@ -119,6 +119,7 @@ To get a new version, click Update in the Vilex window or run the command again.
 | Close the window | Vilex keeps running in the tray or the menu bar |
 | Pause | Leaves every key to the system's other input methods |
 | Turn off in this app, in the tray or menu bar menu | Vilex stays off in the app you were using, such as a game or Photoshop, and works everywhere else. Choose it again to turn Vilex back on there. Windows and macOS only |
+| Work on another computer through Windows App, RustDesk, AnyDesk, TeamViewer or a virtual machine | Vilex stays off in that app, so that only the Vilex on the other computer adds the marks. If the other computer has no Vietnamese input method, choose Turn off in this app in the menu to take the check mark away. Windows and macOS only |
 | Understand Vim and Neovim commands, in the menu | Adds a small plugin to Vim and Neovim, so that dd deletes a line and Vietnamese works in Insert mode. Choose it again to remove the plugin. Restart Vim afterwards |
 | Type in administrator apps too, in the menu on Windows | Opens Vilex again as administrator, until you quit it. Windows gives no keys of such apps to other programs |
 | A notice at the top of the menu, on macOS | Another app has secure input on, which stops every input method, or macOS is correcting spelling and may change words you just typed. Click the second one to open Keyboard settings |

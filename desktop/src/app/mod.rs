@@ -6,6 +6,7 @@ mod config;
 #[cfg(any(windows, target_os = "macos"))]
 mod icon;
 mod item;
+mod remote;
 mod shortcut;
 mod taps;
 #[cfg(test)]
@@ -334,7 +335,7 @@ impl App {
         changed
     }
 
-    /// The user turned Vilex off in the app that gets the keys now
+    /// Vilex is off in the app that gets the keys now: the user chose so, or it shows another computer
     pub fn is_skipping(&self) -> bool {
         self.in_front_app && self.skips_front()
     }
@@ -381,7 +382,7 @@ impl App {
 
     fn skips_front(&self) -> bool {
         let front = self.front.as_ref();
-        front.is_some_and(|app| self.config.skipped.contains(&app.id))
+        front.is_some_and(|app| self.config.skips(&app.id))
     }
 
     /// Text of this menu item, with the name of the app in front where there is one

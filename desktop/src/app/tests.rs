@@ -566,6 +566,43 @@ fn a_shift_tap_after_a_pause_still_changes_the_word() {
     }
 }
 
+/// The keys go to another computer, which adds the marks: off there from the start, unless the user turns it on
+#[test]
+fn stays_off_in_apps_for_another_computer() {
+    let d = std::env::temp_dir().join(format!("vilex-tu-xa-{}", std::process::id()));
+    let id = if cfg!(target_os = "macos") {
+        "com.microsoft.rdc.macos"
+    } else {
+        "mstsc.exe"
+    };
+    let app = |id: &str| {
+        Some(FrontApp {
+            id: id.into(),
+            name: id.into(),
+        })
+    };
+    let mut a = App::at(Some(d.clone()));
+    assert!(a.enter_app(app(id)));
+    assert!(a.checked(Item::SkipApp) && a.is_skipping());
+    assert_eq!(feed(&mut a, "vieetj "), "vieetj ");
+    assert!(a.enter_app(app("word.exe")));
+    assert_eq!(feed(&mut a, "vieetj "), "việt ");
+
+    // turned on by hand, and still on after reopening
+    a.enter_app(app(id));
+    a.toggle(Item::SkipApp);
+    assert!(!a.checked(Item::SkipApp));
+    assert_eq!(feed(&mut a, "vieetj "), "việt ");
+    let mut again = App::at(Some(d.clone()));
+    assert!(!again.enter_app(app(id)));
+
+    // back to the default, which needs no line in the file
+    again.toggle(Item::SkipApp);
+    assert!(again.is_skipping());
+    assert!(again.config.skipped.is_empty() && again.config.kept.is_empty());
+    let _ = std::fs::remove_dir_all(d);
+}
+
 /// Turned off in one app: keys and taps go straight through there, everywhere else Vilex keeps working
 #[test]
 fn stays_off_in_chosen_apps() {
