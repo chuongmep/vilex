@@ -1,7 +1,7 @@
 name: tmp-win
 on: { push: { branches: [claude/project-thread-te0owp], paths: [.github/workflows/tmp-win.yml] } }
 permissions: { contents: read, actions: read }
-concurrency: { group: tmp-win, cancel-in-progress: false }
+concurrency: { group: "tmp-win-${{ github.sha }}", cancel-in-progress: false }
 jobs:
   win:
     strategy:
