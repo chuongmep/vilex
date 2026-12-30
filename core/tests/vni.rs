@@ -440,3 +440,25 @@ fn vni_cases() {
         bad.len()
     );
 }
+
+/// Someone who types marks as digits clicks behind the n of đôn, which is on screen already, and types 5
+#[test]
+fn digits_go_on_with_a_word_on_screen() {
+    let mut e = engine(Method::Mix);
+    let mut t = Typer::tail();
+    for c in "to6i d9i ho5c tie6ng1 Vie6t5 ".chars() {
+        t.edit_key(&mut e, c);
+    }
+    assert_eq!(e.types_digits(), Some(true));
+    for (word, key, want) in [
+        ("đôn", '5', "độn"),
+        ("đôn", 'j', "độn"),
+        ("hô", '5', "hộ"),
+        ("tiêng", '1', "tiếng"),
+    ] {
+        t.forget();
+        t.set(word.chars().collect(), word.chars().count());
+        t.edit_key(&mut e, key);
+        assert_eq!(t.text.iter().collect::<String>(), want);
+    }
+}
