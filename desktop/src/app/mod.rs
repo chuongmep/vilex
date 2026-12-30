@@ -86,6 +86,8 @@ pub struct App {
     lost: Option<(u128, &'static str)>,
     /// a click, a shortcut or an arrow key moved the cursor, maybe into a word on screen, and nothing was typed since
     moved: bool,
+    /// the last key changed the text and never reached the app
+    took_key: bool,
     /// the app in front opens something when Shift or Ctrl is tapped twice
     double_taps: bool,
     /// the switch key was tapped in such an app: the word changes unless a second tap follows
@@ -136,6 +138,7 @@ impl App {
             yielded: false,
             lost: None,
             moved: false,
+            took_key: false,
             double_taps: false,
             waiting: false,
             front: None,
@@ -539,6 +542,29 @@ impl App {
     /// A key was just pressed. None: the app gets the key itself.
     /// Some: block the key and change the text as told (Enter and Tab are sent again after the change)
     pub fn press(&mut self, key: Key) -> Option<Edit> {
+        let edit = self.press_now(key);
+        self.took_key = edit.is_some();
+        edit
+    }
+
+    /// macOS repeats the letter that is still held. None: handle it like a press. true: keep it from the app.
+    /// Many apps on macOS show a list of accents instead of more letters, so only the screen tells what came of it
+    #[allow(dead_code)] // the other systems do not mark repeats
+    pub fn repeat(&mut self, key: Key) -> Option<bool> {
+        let is_letter = matches!(key, Key::Char(c) if is_word(c));
+        if !is_letter || self.mode() != Mode::Viet || self.vim.takes(self.key_app()) {
+            return None;
+        }
+        // the app never saw the f of và, and a second one would bring back vaf
+        if self.took_key {
+            return Some(true);
+        }
+        self.forgetting("a letter was held");
+        self.typer.forget();
+        Some(false)
+    }
+
+    fn press_now(&mut self, key: Key) -> Option<Edit> {
         // still waiting for a second tap: change the word first, in one go with this key
         let switched = match key {
             Key::Char(_) | Key::Backspace | Key::Close => self.switch_after_wait(),
