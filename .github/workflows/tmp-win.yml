@@ -18,17 +18,11 @@ jobs:
       matrix:
         include:
           - { n: bam-native, apps: "bamrich,bamnative,bamterm" }
-          - { n: bam-chrome, apps: bamweb }
-          - { n: bam-firefox, apps: bamff }
           - { n: bam-code, apps: bamcode, choco: "vscode notepadplusplus" }
-          - { n: bam-win11, apps: "bamrich,bamnative", os: windows-11-arm }
-          - { n: native, apps: "winforms,richedit,wpf,suggest,swing,run_box,shnp,doi2,tep2,sua" }
-          - { n: term, apps: "conhost,wt,mintty,vimgit" }
-          - { n: chrome-edge, apps: "chrome,edge" }
-          - { n: firefox-goi, apps: "firefox,goi,tai" }
-          - { n: editors, apps: "code2,codeterm,npp2", choco: "vscode notepadplusplus" }
-          - { n: pycharm, apps: pycharm2, choco: pycharm-community }
-          - { n: tui, apps: tui, choco: microsoft-windows-terminal }
+          - { n: bam-win11, apps: "doi2,bamrich,bamnative", os: windows-11-arm }
+          - { n: native, apps: "winforms,richedit,wpf,suggest,swing,run_box,shnp,tep2,sua" }
+          - { n: editors, apps: "npp2", choco: "notepadplusplus" }
+          - { n: goi, apps: "goi,tai,conhost,wt" }
     name: ${{ matrix.n }}
     runs-on: ${{ matrix.os || 'windows-2025' }}
     timeout-minutes: 40
@@ -44,7 +38,7 @@ jobs:
       - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/kt11/win.ps1; exit 0
   word:
     needs: build
-    strategy: { fail-fast: false, matrix: { apps: ["bamword", "word,excel"] } }
+    strategy: { fail-fast: false, matrix: { apps: ["bamword"] } }
     runs-on: windows-2025
     timeout-minutes: 45
     env: { APPS: "${{ matrix.apps }}", PRE: office.ps1, EXE: new }
@@ -59,8 +53,7 @@ jobs:
       fail-fast: false
       matrix:
         b: [chrome, edge, firefox]
-        p: ["1", edit, form]
-        include: [{ b: chrome, p: "0" }, { b: chrome, p: "2" }, { b: chrome, p: "3" }]
+        p: [edit]
     name: pw-${{ matrix.b }}-${{ matrix.p }}
     runs-on: windows-2025
     timeout-minutes: 45
@@ -70,3 +63,16 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: new, path: dl }
       - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/pw/pw.ps1; exit 0
+  win10:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: new, path: dl }
+      - run: |
+          mkdir -p oem shared; cp -r .github/kt11/* oem/; cp .github/w10/* oem/; cp dl/vilex-windows-x64.exe oem/vilex.exe
+          sudo mkdir -p /mnt/win; docker run -d --name win -e VERSION=10e -e RAM_SIZE=8G -e CPU_CORES=4 -e DISK_SIZE=40G -e USERNAME=thu -e PASSWORD=thu --device=/dev/kvm --device=/dev/net/tun --cap-add NET_ADMIN -v /mnt/win:/storage -v $PWD/oem:/oem -v $PWD/shared:/shared docker.io/dockurr/windows
+          for i in $(seq 200); do sleep 20; grep -aq DONE shared/out.txt 2>/dev/null && break; if [ "$(docker inspect -f '{{.State.Running}}' win)" = false ]; then echo "STOPPED at $((i / 3)) min"; docker logs win 2>&1 | tail -15 | cut -c1-200; docker start win; fi; done
+          cat shared/out.txt

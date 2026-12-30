@@ -127,7 +127,7 @@ E=[ # name, steps, what must come out. A number clicks before that letter, ('d',
  ('select all, type over',['tooi ddi hocj ',(65,CTRL),'vaf '],'và'),('type over a selected word',['tooi hocj',(LEFT,SHIFT),(LEFT,SHIFT),(LEFT,SHIFT),'ddi '],'tôi đi'),
  ('double click a word, type over',['tooi hocj baif',('d',6),'ddi '],'tôi đi bài'),('Ctrl+Left, new word',['tooi thichs',(LEFT,CTRL),'raats '],'tôi rất thích'),
  ('Ctrl+Backspace, new word',['tooi hocj',(BACK,CTRL),'ddi '],'tôi đi'),('paste, then a mark',['tooi ',('p','xin chao'),'f '],'tôi xin chào'),('paste over all, new word',['hocj ',(65,CTRL),('p','nhà '),'cuar '],'nhà của'),
- ('Left into a word, mark',['hoc baf',LEFT,LEFT,LEFT,'j'],'học bà'),('Delete key, new word',['tooi hocj',4,DEL,' ddi '],'tôi đi học'),('change the tone after a click',['tooi hocs',7,'j '],'tôi học'),
+ ('Left into a word, mark',['hoc baf',LEFT,LEFT,LEFT,'j'],'học bà'),('Delete key, new word',['tooi hocj',3,DEL,' ddi '],'tôi đi học'),('change the tone after a click',['tooi hocs',7,'j '],'tôi học'),
  ('click, new sentence',['tooi ',4,MAIN],'tôi '+WMAIN),('click, English',['tooi ',4,'hello world test '],'tôi hello world test'),('click, new word at once',['anh ',4,'ddi ',7,'hocj ',11,'baif '],'anh đi học bài'),
 ]
 def steps(b,ss):
