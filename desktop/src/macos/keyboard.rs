@@ -2,7 +2,8 @@
 
 use super::{ffi::*, focus, menu::refresh, spotlight};
 use crate::app::{
-    is_browser, needs_clear, with, App, FrontApp, Held, Item, Key, Mod, Tap, CLEAR, DOUBLE_MS,
+    is_browser, needs_clear, one_letter_a_key, with, App, FrontApp, Held, Item, Key, Mod, Tap,
+    CLEAR, DOUBLE_MS,
 };
 use std::{cell::Cell, ptr::null_mut};
 use vilex_core::typer::Edit;
@@ -354,16 +355,22 @@ pub unsafe fn front_app() -> Option<FrontApp> {
 /// proxy: null when no key is being handled
 unsafe fn send(proxy: Ptr, edit: &Edit) {
     let mut delete = edit.delete;
+    let app = front_app().map_or(String::new(), |app| app.id);
     if delete > 0 && spotlight::may_suggest() {
         // removes only the filled-in text
         post(proxy, keys::FORWARD_DELETE as u16, &[]);
-    } else if delete > 0 && front_app().is_some_and(|app| needs_clear(&app.id, || focus::in_page()))
-    {
+    } else if delete > 0 && needs_clear(&app, || focus::in_page()) {
         post(proxy, 0, &[CLEAR as u16]);
         delete += 1;
     }
     for _ in 0..delete {
         post(proxy, keys::DELETE as u16, &[]);
+    }
+    if one_letter_a_key(&app) {
+        for letter in edit.insert.chars() {
+            post(proxy, 0, letter.encode_utf16(&mut [0; 2]));
+        }
+        return;
     }
     let units: Vec<u16> = edit.insert.encode_utf16().collect();
     for part in units.chunks(MAX_UNITS) {
