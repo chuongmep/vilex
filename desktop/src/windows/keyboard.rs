@@ -203,7 +203,8 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
         });
     }
     if with(|a| a.needs_word(key)) {
-        let around = text_around();
+        let around = text_around()
+            .filter(|(before, after)| !(starts_file_name(before, after) && is_dialog(front)));
         with(|a| a.take_up(around.as_ref().map(|(before, after)| (&**before, &**after))));
     }
     let edit = with(|a| a.press(key));
@@ -293,12 +294,26 @@ unsafe extern "system" fn on_foreground(_: Ptr, _: u32, _: Ptr, _: i32, _: i32, 
     follow_front_window();
 }
 
-unsafe fn is_taskbar(window: Ptr) -> bool {
+unsafe fn class_name(window: Ptr) -> String {
     let mut buffer = [0u16; 64];
     let len = GetClassNameW(window, buffer.as_mut_ptr(), buffer.len() as i32);
-    let class = String::from_utf16_lossy(&buffer[..len.max(0) as usize]);
+    String::from_utf16_lossy(&buffer[..len.max(0) as usize])
+}
+
+/// The Open and Save dialogs, and other standard dialogs of Windows
+unsafe fn is_dialog(window: Ptr) -> bool {
+    class_name(window) == "#32770"
+}
+
+/// The cursor is right after a folder, with no name there yet. Letters after a path are kept as typed, but in a Save
+/// dialog a folder pasted first is followed by a file name, which may be Vietnamese
+fn starts_file_name(before: &str, after: &str) -> bool {
+    before.ends_with('\\') && after.trim().is_empty()
+}
+
+unsafe fn is_taskbar(window: Ptr) -> bool {
     matches!(
-        class.as_str(),
+        class_name(window).as_str(),
         "Shell_TrayWnd"
             | "Shell_SecondaryTrayWnd"
             | "NotifyIconOverflowWindow"
@@ -576,6 +591,14 @@ mod tests {
         assert_eq!(remote_char('s' as u32, 0), Some('s'));
         assert_eq!(remote_char('s' as u32, 0x10), None);
         assert_eq!(remote_char(8, 0), None);
+    }
+
+    #[test]
+    fn a_file_name_starts_after_a_folder() {
+        assert!(starts_file_name(r"C:\my files\", ""));
+        assert!(!starts_file_name(r"C:\my files\", "a.txt"));
+        assert!(!starts_file_name(r"C:\my files\co", ""));
+        assert!(!starts_file_name("", ""));
     }
 
     #[test]
