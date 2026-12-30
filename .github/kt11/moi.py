@@ -190,4 +190,81 @@ def cai():
 def goiword():
     h=office('Word','WINWORD.EXE',['/q','/w']); L=lambda:(grab() or '').lower()
     rolls('Word',L,wipe); many('Word',L,wipe,30); S.run('taskkill /f /im WINWORD.EXE',shell=True,stdout=S.DEVNULL)
+
+COMMON='them dung go cu la va co khong duoc nguoi trong cho nhung mot cac den voi hay thi ma'
+VN='thêm dùng gõ cũ và là có không được người trong những một các đến với thì mà để về từ lên này đó khi bị tại sẽ đã đang rất nhiều cần làm việc xem hết trả lời mở đóng lưu tệp chạy lỗi sửa mới bạn tôi anh chị em nhà xe đường sách bàn ghế cơm nước mùa sông biển trời đất'.split()
+def aw(x): return telex(unicodedata.normalize('NFC',x)).strip()
+def compare(app,read,clean,rounds=2):
+    # every word alone with Vilex, then the same characters without any Vilex: whose change is it
+    res={}
+    for who_ in ('Vilex','none'):
+        if who_=='none': S.run('taskkill /f /im vilex.exe',shell=True,stdout=S.DEVNULL); time.sleep(1)
+        bad={}
+        for r in range(rounds):
+            for i in range(0,len(VN),6):
+                part=VN[i:i+6]; exp=' '.join(['nam']+part)+' '
+                if who_=='Vilex': keys('nam '+' '.join(aw(x) for x in part)+' ',40); exp=want('nam '+' '.join(aw(x) for x in part)+' ')
+                else:
+                    for c in unicodedata.normalize('NFC',exp):
+                        if c==' ' or ord(c)<128: key(c)
+                        else: rawtext(c)
+                        time.sleep(.04)
+                time.sleep(.5); g=unicodedata.normalize('NFC',norm(read())).lower().split(); e=unicodedata.normalize('NFC',norm(exp)).lower().split()
+                for a,x in zip(g,e):
+                    if a!=x: bad[x+' -> '+a]=bad.get(x+' -> '+a,0)+1
+                if len(g)!=len(e): bad['LEN '+' '.join(e)+' -> '+' '.join(g)]=1
+                clean()
+        res[who_]=bad; print(f'SUM {app} by {who_}, {rounds} times {len(VN)} words:',bad,flush=True)
+def wordai():
+    h=office('Word','WINWORD.EXE',['/q','/w']); keys(' ',300); time.sleep(3); wipe(); shot('Word before'); compare('Word',lambda:grab(),wipe); S.run('taskkill /f /im WINWORD.EXE',shell=True,stdout=S.DEVNULL)
+def npai():
+    old=windows(); pop(['notepad',txt('ai.txt')]); h=front(old,40); time.sleep(8); compare('Notepad 11',grab,wipe,2); shot('Notepad ai')
+def np15():
+    # is the garbled first sentence of the new Notepad from Vilex
+    for r in range(4):
+        old=windows(); pop(['notepad',txt('ng%d.txt'%r)]); h=front(old,40); time.sleep(2)
+        for i in range(4):
+            g0=[]; 
+            for c in MAIN:
+                key(c); time.sleep(.06)
+                f=u.GetForegroundWindow()
+                if f!=h: g0.append(c)
+            time.sleep(.8); rep('Notepad 11',f'window {r} sentence {i} away {"".join(g0)}',grab(),WMAIN); wipe()
+        S.run('taskkill /f /im Notepad.exe',shell=True,stdout=S.DEVNULL); time.sleep(2)
+def shifts(app,cmd,wait):
+    old=windows(); pop(cmd); h=front(old,40); time.sleep(wait); keys('! '); wipe(); n=0
+    ws=['maf','laf','nhaf','baf','thaf','raf','caf','taf','haf','gaf','vaif','taif','saif','daif','ngaif','baif','maif','caif','haif','toif']
+    for w in ws:
+        keys('tooi '+w); time.sleep(.6); keys('\x03'); time.sleep(.8); n+=rep(app,'Shift once '+w,grab(),'tôi '+w); wipe()
+    for i in range(10): keys('ddi hocj\x01\x01\x01\x02\x02\x02 baif '); time.sleep(.6); rep(app,'arrows there and back %d'%i,grab(),'đi học bài'); wipe()
+    print('SUM shift',app,n,'of',len(ws),flush=True); close(h)
+def shsub(): shifts('Sublime Text',[find(PF+r'\Sublime Text*\sublime_text.exe'),txt('ss.txt')],4)
+def shnp(): shifts('Notepad',[r'C:\Windows\System32\notepad.exe',txt('sn.txt')],3)
+def shrich(): h=rich('Sh'); close(h); shifts('RichEdit',ps('Sh2','Add-Type -AssemblyName System.Windows.Forms;$f=New-Object Windows.Forms.Form;$f.Text="Sh2";$t=New-Object Windows.Forms.RichTextBox;$t.Dock="Fill";$f.Controls.Add($t);[void]$f.ShowDialog()'),2)
+def doi2():
+    # the window changes with a click, no Alt that would open a menu
+    a=rich('A'); u.SetWindowPos(W.HWND(a),None,0,0,480,350,4); b=rich('B'); u.SetWindowPos(W.HWND(b),None,500,0,480,350,4); time.sleep(1)
+    ga=lambda:click(a,400,250); gb=lambda:click(b,400,250)
+    for w1,w2 in [('vie','etj '),('tie','engs '),('phaa','mr '),('ddu','wowcj ')]:
+        gb(); wipe(); keys('abc '); ga(); wipe(); keys(w1); gb(); keys(w2); time.sleep(.4); g=grab(); ga(); x=grab(); ok=norm(g).startswith('abc ') and len(norm(g))>4; print('OK    |' if ok else 'WRONG |','RichEdit | window changes by a click inside',w1,'|',repr(x),repr(g),flush=True)
+    close(a); close(b)
+def tep2():
+    d=os.path.join(TMP,'thu muc 2'); shutil.rmtree(d,ignore_errors=True); os.makedirs(d); open(d+'\\zz.txt','w').close()
+    old=windows(); pop('explorer "'+d+'"'); h=front(old,40); time.sleep(12); r=W.RECT(); u.GetWindowRect(W.HWND(h),C.byref(r)); shot('Explorer open')
+    for n,exp in [('tieengs vieetj phaamr','tiếng việt phẩm.txt'),('quas suwar looxi','quá sửa lỗi.txt')]:
+        one(0x24,0); one(0x24,1); time.sleep(.3); key(' '); time.sleep(.3); one(0x71,0); one(0x71,1); time.sleep(.8); keys(n+'.' if 0 else n); time.sleep(.4); shot('Explorer rename'); keys('\n'); time.sleep(1.5); rep('Explorer','rename a file',' '.join(os.listdir(d)),exp)
+    close(h)
+def ime():
+    # the Japanese and Chinese input methods of Windows
+    c='$l=New-WinUserLanguageList en-US; $l.Add("ja-JP"); $l.Add("zh-Hans-CN"); $l.Add("ko-KR"); Set-WinUserLanguageList $l -Force; foreach($x in "ja-JP","zh-CN","ko-KR"){ (Add-WindowsCapability -Online -Name "Language.Basic~~~$x~0.0.1.0").RestartNeeded }; Get-WinUserLanguageList | % { $_.LanguageTag + " " + ($_.InputMethodTips -join ",") }'
+    print(S.run(['powershell','-NoProfile',c],stdout=S.PIPE,stderr=S.STDOUT,timeout=900).stdout.decode('utf8','replace')[-700:]); time.sleep(5)
+    h=rich('Ime'); th=u.GetWindowThreadProcessId(W.HWND(h),None)
+    for i in range(5):
+        now=(u.GetKeyboardLayout(th) or 0)&0xffffffff; keys('tooi ddi hocj '); time.sleep(.6); shot('IME %x %d'%(now,i)); print('   back layout %x'%now,repr(grab()) ); keys('!'); keys('!'); wipe()
+        one(0x5B,0); key(' '); one(0x5B,1); time.sleep(2)
+    close(h)
+def suaweb():
+    h=page('ce'); 
+    for w,m,e in [('ru','awr ','rửa'),('tie','engs ','tiếng')]:
+        keys(w); click(h,700,300); keys(m); time.sleep(.6); rep('Chrome ce','fix: click after '+w+', then '+m,settled(),e); wipe()
 APPS.update({n:f for n,f in list(globals().items()) if callable(f)})
