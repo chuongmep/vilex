@@ -119,7 +119,7 @@ class Native:
     """a program without Playwright: the text is cut to the clipboard"""
     web=False; can=set('kp'); k='text'
     def __init__(s,pw):
-        S.run('true' if not WIN else 'cd',shell=True); s.pr=S.Popen(NATIVE[APP],shell=isinstance(NATIVE[APP],str),stdout=None if APP=='wt' else S.DEVNULL,stderr=None if APP=='wt' else S.DEVNULL); time.sleep(float(os.environ.get('WAIT') or {'word':20}.get(APP,6))); shot() if WIN else 0
+        S.run('true' if not WIN else 'cd',shell=True); s.pr=S.Popen(NATIVE[APP],shell=isinstance(NATIVE[APP],str),stdout=None if APP=='wt' else S.DEVNULL,stderr=None if APP=='wt' else S.DEVNULL); time.sleep(float(os.environ.get('WAIT') or {'word':20}.get(APP,6))); (shot(),[tap('esc',after=700) for _ in range(3)],shot()) if APP=='word' else 0
     def kind(s,n): (click(500,450) if n==0 or 1 else 0)
     def ready(s): pass
     def clear(s): tap('a',CMD,after=30); tap('\b',after=60)
@@ -127,6 +127,7 @@ class Native:
         for i in range(4):
             setclip('@@none'); tap('a',CMD,after=30+40*i); tap('c',CMD,after=50+80*i); g=getclip()
             if g!='@@none': return g
+        if APP=='word' and COUNT['blank']<3: COUNT['blank']+=1; shot()
         return ''
     def close(s): (None if APP=='wt' else quiet('taskkill /f /im '+{'word':'winword'}.get(APP,APP)+'.exe')) if WIN else s.pr.kill()
 LINE=os.path.join(TMP,'line'+os.environ.get('DISPLAY','')[1:]+'.txt')

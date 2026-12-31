@@ -18,6 +18,7 @@ static MODEL: &[u8] = include_bytes!("../../model/ship.bin");
 /// Same amounts as in the desktop app
 const MAX_BEFORE: i32 = 64;
 const MAX_AFTER: i32 = 16;
+const TS_SS_TRANSITORY: u32 = 4;
 /// Milliseconds without a key. By then the app shows all that was typed
 const REST: u32 = 100;
 /// Milliseconds after a shortcut, such as Ctrl+A, in which the app may not have done it yet
@@ -41,6 +42,25 @@ struct Mind {
     /// what the app shows as unfinished
     shown: Vec<char>,
     fresh: Option<SystemTime>,
+    /// The text around the word being typed, as far as the keys tell. None: something else may have changed it
+    line: Option<(Vec<char>, Vec<char>)>,
+}
+
+impl Mind {
+    /// What follows the cursor. VS Code gives the right text before the cursor, but what comes after it is often old
+    fn after(&self, before: &[char], given: Vec<char>) -> Vec<char> {
+        let Some((start, end)) = &self.line else {
+            return given;
+        };
+        let line = [start, &self.shown, end].map(|t| &t[..]).concat();
+        match line.strip_prefix(before) {
+            Some(_) if before.is_empty() && (given.is_empty() || !line.starts_with(&given)) => {
+                vec![]
+            }
+            Some(rest) => rest.to_vec(),
+            None => given,
+        }
+    }
 }
 
 #[implement(
@@ -64,6 +84,10 @@ pub struct Service {
     timer: Cell<usize>,
     /// when the last shortcut was pressed
     shortcut: Cell<Option<Instant>>,
+    /// The cursor may stand in front of text: it was moved, not left behind by typing
+    moved: Cell<bool>,
+    /// Text goes to the app only when a composition ends, and cannot be read. Terminals and old edit boxes
+    one_way: Cell<bool>,
 }
 
 // SAFETY: registered as an apartment service, so Windows calls and releases it only on the thread that made it
@@ -89,6 +113,9 @@ unsafe extern "system" fn on_mouse(code: i32, message: WPARAM, about: LPARAM) ->
     ];
     if code == HC_ACTION as i32 && PRESSES.contains(&(message.0 as u32)) {
         let service = SERVICE.with_borrow(|s| s.clone());
+        if let Some(service) = &service {
+            service.moved.set(true);
+        }
         note(format_args!(
             "mouse, composing {:?}",
             service.as_ref().map(|s| s.is_composing())
@@ -220,7 +247,7 @@ impl Service_Impl {
 
     unsafe fn wait_for_rest(&self) {
         let _ = KillTimer(None, self.timer.take());
-        if self.composition.borrow().is_some() {
+        if self.composition.borrow().is_some() && !self.one_way.get() {
             self.timer.set(SetTimer(None, 0, REST, Some(on_rest)));
         }
     }
@@ -262,6 +289,7 @@ impl Service_Impl {
             typer: Typer::tail(),
             shown: vec![],
             fresh: None,
+            line: None,
         }))
     }
 
@@ -274,6 +302,7 @@ impl Service_Impl {
                 m.fresh = asked;
                 m.engine.reset();
                 m.typer = Typer::tail();
+                m.line = None;
             }
         });
     }
@@ -304,7 +333,9 @@ impl Service_Impl {
         let mut moved = 0;
         let (mut before, mut after) = (vec![], vec![]);
         let settled = (self.shortcut.get()).is_none_or(|t| t.elapsed().as_millis() > SETTLE);
-        if settled && place.IsEmpty(cookie)?.as_bool() {
+        let one_way = context.GetStatus()?.dwStaticFlags & TS_SS_TRANSITORY != 0;
+        self.one_way.set(one_way);
+        if !one_way && settled && place.IsEmpty(cookie)?.as_bool() {
             let near = place.Clone()?;
             near.ShiftStart(cookie, -MAX_BEFORE, &mut moved, std::ptr::null())?;
             before = read(&near, cookie);
@@ -317,7 +348,8 @@ impl Service_Impl {
             place.GetExtent(&mut from.0, &mut from.1)?;
         }
         note(format_args!(
-            "around the cursor at {from:?} {before:?} {after:?}"
+            "around the cursor at {from:?} one way {one_way} moved {} {before:?} {after:?}",
+            self.moved.get()
         ));
         let word = self.with(|m| {
             // the text may start inside a word, which is no word to go on with
@@ -326,11 +358,20 @@ impl Service_Impl {
                 before.drain(..whole.unwrap_or(0));
             }
             let cursor = before.len();
+            let after = if self.moved.get() {
+                m.after(&before, after)
+            } else {
+                vec![]
+            };
+            let all = after.clone();
             before.extend(after.into_iter().take_while(|c| is_word(*c)));
             m.typer.forget();
             m.typer.set(before, cursor);
             m.typer.start_at_word();
             m.shown = m.typer.still_open().chars().collect();
+            let start = m.typer.before_cursor();
+            let start = start[..start.len() - m.shown.len()].to_vec();
+            m.line = Some((start, all));
             units(&m.shown)
         });
         if word > 0 {
@@ -351,6 +392,11 @@ impl Service_Impl {
             return Err(E_FAIL.into());
         };
         let range = composition.GetRange()?;
+        if self.one_way.get() && !certain.is_empty() && !open.is_empty() {
+            self.show(context, cookie, certain, &[])?;
+            self.start(context, cookie, &selection(context, cookie)?)?;
+            return self.show(context, cookie, &[], open);
+        }
         let text: String = certain.iter().chain(open).collect();
         let text: Vec<u16> = text.encode_utf16().collect();
         range.SetText(cookie, 0, &text)?;
@@ -382,6 +428,9 @@ impl Service_Impl {
                 (String::new(), m.typer.still_open())
             };
             m.shown = open.chars().collect();
+            if let Some((start, _)) = &mut m.line {
+                start.extend(certain.chars());
+            }
             (certain.chars().collect::<Vec<_>>(), m.shown.clone())
         });
         note(format_args!("{key:?} {certain:?} {open:?}"));
@@ -394,7 +443,13 @@ impl Service_Impl {
     unsafe fn finish(&self, context: &ITfContext, cookie: u32, key: Key) -> Result<()> {
         if self.going.get() && (key == Key::Other || !self.go_on(context, cookie)?) {
             self.going.set(false);
-            self.with(|m| m.typer.forget());
+            self.with(|m| {
+                m.typer.forget();
+                let shown = std::mem::take(&mut m.shown);
+                if let Some((start, _)) = &mut m.line {
+                    start.extend(shown);
+                }
+            });
             return Ok(());
         }
         let (old, word) = self.with(|m| {
@@ -404,6 +459,9 @@ impl Service_Impl {
                 m.typer.edit_close(&mut m.engine).apply(&mut word);
             }
             m.typer.forget();
+            if let Some((start, _)) = &mut m.line {
+                start.extend(&word);
+            }
             (old, word)
         });
         if old != word {
@@ -461,15 +519,35 @@ impl ITfTextInputProcessorEx_Impl for Service_Impl {
 
 impl ITfKeyEventSink_Impl for Service_Impl {
     fn OnSetFocus(&self, _: BOOL) -> Result<()> {
+        self.moved.set(true);
+        self.with(|m| m.line = None);
         Ok(())
     }
 
     fn OnTestKeyDown(&self, context: Ref<ITfContext>, key: WPARAM, scan: LPARAM) -> Result<BOOL> {
+        const MOVES: [VIRTUAL_KEY; 8] = [
+            VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_HOME, VK_END, VK_PRIOR, VK_NEXT,
+        ];
+        let moves = MOVES.contains(&VIRTUAL_KEY(key.0 as u16));
         let key = meaning(key, scan);
+        if moves {
+            self.moved.set(true);
+        } else if matches!(key, Key::Other | Key::Close) {
+            self.moved.set(false);
+        }
         if key == Key::Other && is_down(VK_CONTROL) {
             self.shortcut.set(Some(Instant::now()));
         }
         unsafe { self.finish_before(context.as_ref(), key) };
+        let changes = match key {
+            Key::Other => !moves,
+            Key::Close => true,
+            Key::Backspace => !self.is_composing(),
+            _ => false,
+        };
+        if changes {
+            self.with(|m| m.line = None);
+        }
         let takes = match key {
             Key::Char(_) => !context.is_none(),
             Key::Backspace => self.is_composing(),
