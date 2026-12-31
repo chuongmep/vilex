@@ -101,6 +101,8 @@ pub struct Service {
     shortcut: Cell<Option<Instant>>,
     /// The cursor may stand in front of text: it was moved, not left behind by typing
     moved: Cell<bool>,
+    /// The text has more than one cursor. VS Code tells what stands before one of them only
+    many: Cell<bool>,
     /// how many letters of the word stand before the composition
     held: Cell<usize>,
     /// The app got the last key itself and may not have done it yet. What must stand before the cursor then, and since when
@@ -141,6 +143,7 @@ unsafe extern "system" fn on_mouse(code: i32, message: WPARAM, about: LPARAM) ->
             service.moved.set(true);
         }
         if let Some(service) = service {
+            service.many.set(is_down(VK_MENU));
             service.leave();
         }
     }
@@ -366,6 +369,18 @@ impl Service_Impl {
         }
     }
 
+    /// The shortcuts of VS Code for more cursors, and Esc to go back to one
+    fn count_cursors(&self, key: VIRTUAL_KEY) {
+        let (ctrl, alt) = (is_down(VK_CONTROL), is_down(VK_MENU));
+        match key {
+            VK_ESCAPE => self.many.set(false),
+            VK_UP | VK_DOWN if ctrl && alt => self.many.set(true),
+            VK_D | VK_F2 if ctrl => self.many.set(true),
+            VK_L if ctrl && is_down(VK_SHIFT) => self.many.set(true),
+            _ => {}
+        }
+    }
+
     fn is_settled(&self) -> bool {
         (self.shortcut.get()).is_none_or(|t| t.elapsed().as_millis() > SETTLE)
     }
@@ -413,7 +428,7 @@ impl Service_Impl {
         let place = selection(context, cookie)?;
         let mut moved = 0;
         let (mut before, mut after) = (vec![], vec![]);
-        if self.is_settled() && place.IsEmpty(cookie)?.as_bool() {
+        if self.is_settled() && !self.many.get() && place.IsEmpty(cookie)?.as_bool() {
             let near = place.Clone()?;
             near.ShiftStart(cookie, -MAX_BEFORE, &mut moved, std::ptr::null())?;
             before = read(&near, cookie);
@@ -543,30 +558,34 @@ impl Service_Impl {
     }
 
     /// The app gets this key itself, so that VS Code closes the bracket or lists what may follow the period.
-    /// It ends the word first
-    unsafe fn pass(&self, context: &ITfContext, cookie: u32, c: char) -> Result<()> {
-        self.waits.replace(Some((vec![c], Instant::now())));
+    /// It ends the word first. false: the key changes the word, and then the app must not get it in between
+    unsafe fn pass(&self, context: &ITfContext, cookie: u32, c: char) -> Result<bool> {
         if !self.is_composing() {
-            return Ok(());
+            self.waits.replace(Some((vec![c], Instant::now())));
+            return Ok(true);
         }
-        let (old, word, goes_on) = self.with(|m| {
+        let (old, certain, open) = self.with(|m| {
             let Settings { typer, engine, .. } = &mut m.settings;
             let old = m.shown.clone();
-            let mut word = old.clone();
-            typer.edit_key(engine, c).apply(&mut word);
-            word.pop();
-            let (_, open) = m.parts();
-            m.line = None;
-            // hàm.map may turn out to be code, and then hàm gets its keys back
-            (
-                old,
-                word,
-                !open.iter().all(char::is_ascii) && !PAIRS.contains(c),
-            )
+            typer.edit_key(engine, c);
+            let (certain, open) = m.parts();
+            (old, certain, open)
         });
-        self.close(context, cookie, &old, &word)?;
+        let new = [&certain[..], &open].concat();
+        if new.split_last() != Some((&c, &old)) {
+            self.put(context, cookie, &old, &new, certain.len())?;
+            self.going
+                .set(self.composition.borrow().is_none() && !open.is_empty());
+            self.wait_for_rest();
+            return Ok(false);
+        }
+        self.end(cookie)?;
+        self.waits.replace(Some((vec![c], Instant::now())));
+        self.with(|m| m.line = None);
+        // hàm.map may turn out to be code, and then hàm gets its keys back
+        let goes_on = !open.iter().all(char::is_ascii) && !PAIRS.contains(c);
         self.going.set(goes_on);
-        Ok(())
+        Ok(true)
     }
 
     /// Ends the composition with this text. Opening a word again closes the list of VS Code that Enter chooses from,
@@ -661,12 +680,31 @@ impl Service_Impl {
         }
     }
 
+    /// Does this for a key that should go to the app, and says whether it did what the key does already
+    fn takes_after_all(
+        &self,
+        context: &ITfContext,
+        work: impl FnOnce(&Service_Impl, &ITfContext, u32) -> Result<bool> + 'static,
+    ) -> bool {
+        let goes = Rc::new(Cell::new(true));
+        let answer = goes.clone();
+        let _ = unsafe {
+            self.change(context, move |s, c, cookie| {
+                answer.set(work(s, c, cookie)?);
+                Ok(())
+            })
+        };
+        self.done.set(!goes.get());
+        !goes.get()
+    }
+
     /// What to do before a key. true: this service takes it
     fn asks(&self, context: Option<&ITfContext>, key: WPARAM, scan: LPARAM) -> bool {
         const MOVES: [VIRTUAL_KEY; 8] = [
             VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_HOME, VK_END, VK_PRIOR, VK_NEXT,
         ];
         let moves = MOVES.contains(&VIRTUAL_KEY(key.0 as u16));
+        self.count_cursors(VIRTUAL_KEY(key.0 as u16));
         let key = meaning(key, scan);
         if key == Key::Modifier {
             return false;
@@ -674,8 +712,8 @@ impl Service_Impl {
         self.place.replace(context.cloned());
         if let (Key::Char(c), Some(context)) = (key, context) {
             if self.goes_to_app(c) {
-                let _ = unsafe { self.change(context, move |s, x, cookie| s.pass(x, cookie, c)) };
-                return false;
+                return self
+                    .takes_after_all(context, move |s, x, cookie| unsafe { s.pass(x, cookie, c) });
             }
         }
         if key == Key::Backspace {
@@ -683,16 +721,7 @@ impl Service_Impl {
                 return true;
             }
             if let Some(context) = context.filter(|_| self.going.get()) {
-                let plain = Rc::new(Cell::new(true));
-                let answer = plain.clone();
-                let _ = unsafe {
-                    self.change(context, move |s, c, cookie| {
-                        answer.set(s.erase(c, cookie)?);
-                        Ok(())
-                    })
-                };
-                self.done.set(!plain.get());
-                return !plain.get();
+                return self.takes_after_all(context, |s, c, cookie| unsafe { s.erase(c, cookie) });
             }
         }
         if matches!(key, Key::Other | Key::Close) {
