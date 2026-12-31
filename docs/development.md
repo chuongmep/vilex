@@ -8,6 +8,7 @@ For anyone who wants to change the code, build it or repeat the measurements. Ho
 | --- | --- |
 | core | The Rust core, with no external libraries. src/typer is the typing layer shared by the web page and the three systems, src/engine guesses words, syl.rs holds the syllable rules, model.rs reads the model, api.rs is the wasm entry point, sim.rs and bin/bench.rs are for measuring, bin/train.rs is for training |
 | desktop | The installable input method for Windows, macOS and Linux. src/app is the shared part, src/windows, src/macos and src/linux connect to each system, src/ui and ui/settings.html are the window |
+| tsf | The text service that types in VS Code on Windows, a DLL inside vilex.exe. It uses the windows crate |
 | cai.sh, cai.ps1 | The one-command installers, also embedded in the app for the Update button in desktop/src/update.rs |
 | model | ship.bin (the 4 MB model), vilex_core.wasm (the built core), nhat-loi-cu.wasm (the Japanese core and older typing methods for comparison) |
 | docs | Comparison, model, 30 problems and images |
@@ -35,6 +36,8 @@ For anyone who wants to change the code, build it or repeat the measurements. Ho
 | Settings file and remembered words | desktop/src/app/config.rs |
 | Keyboard hook on Windows, event tap on macOS | desktop/src/windows/keyboard.rs, desktop/src/macos/keyboard.rs |
 | Which box has the cursor on Windows, apps run as administrator | desktop/src/windows/password.rs, desktop/src/windows/admin.rs |
+| VS Code on Windows: when the text service types, adding and removing it | desktop/src/windows/service.rs |
+| VS Code on Windows: what each key does to the word | tsf/src/service.rs |
 | Settings window | desktop/ui/settings.html, settings.css, settings.js and settings-text.js (text in both languages) |
 | Typing box on the web page | page/js/typing-box.js |
 | Text, figures and tables on the web page | page/index.html, page/js/content.js, then add the English version to page/js/english.js |
@@ -47,6 +50,7 @@ Rust uses rustfmt, configured in rustfmt.toml. JavaScript, HTML, CSS and JSON us
 ```
 (cd core && cargo fmt)
 (cd desktop && cargo fmt)
+(cd tsf && cargo fmt)
 (cd paper/experiments && cargo fmt)
 bun install                # first time only, for Prettier and jsdom. Get Bun at https://bun.sh
 bun run format
@@ -63,7 +67,30 @@ cargo build --release      # Windows, Linux. Linux needs the libibus-1.0-dev pac
 ./linux/package-deb.sh     # Linux: creates vilex-linux-x64.deb, double-click to install. Needs dpkg-deb
 ```
 
-Why it is built this way: a keyboard hook on Windows and an event tap on macOS need only one process. TSF loads the input method into every app, so keeping it light would take a separate server process, which is left for a later version.
+Why it is built this way: a keyboard hook on Windows and an event tap on macOS need only one process, and nobody has to install anything as administrator. TSF, the way Windows has for input methods, loads a DLL into every app. In a test on the same cases it was better than the hook only in VS Code, about the same in Firefox and Word, and worse in Edge, Windows Terminal, Notepad and Notepad++. So Vilex uses it only in VS Code, and only when the user asks for it.
+
+To put the service for VS Code into vilex.exe on Windows, build it first. Without VILEX_TSF, vilex.exe builds as before and the menu item is missing:
+
+```
+cd tsf
+cargo build --release
+set VILEX_TSF=%CD%\target\release\vilex_tsf.dll
+cd ..\desktop
+cargo build --release
+```
+
+## The text service for VS Code
+
+VS Code tells the keyboard hook nothing about its text, so a click into an old word could not correct it. It does tell a text service.
+
+- The menu item runs vilex.exe as administrator with --them-vscode or --go-vscode. That puts the DLL and the model into a folder of their own under C:\Program Files\Vilex, where only administrators may write, and registers it. A new version of Vilex goes on with the old DLL until the user chooses the item again, which then says update.
+- Windows loads the DLL into every app once Vilex starts, but it does nothing outside VS Code, VS Code Insiders, VSCodium, Cursor and Windsurf.
+- The hook sees each key first and tells the service, by a message to its hidden window, whether to type (follow in desktop/src/windows/service.rs, on_message in tsf/src/talk.rs). It does so only while Vietnamese is on and the cursor is in an editor. In the terminal inside VS Code, in other boxes and when the service is missing, the hook types as before. When Vilex quits, the service stops.
+- The service reads the same settings, changed words and shorthand as the desktop app (tsf/src/settings.rs).
+- The word being typed is a composition, shown with an underline. VS Code ignores a click while there is one, so it ends after 100 ms without a key and opens again when the word goes on.
+- Brackets, quotes, periods and the like go to VS Code as normal keys, so that it closes brackets and lists suggestions. The letters after them wait until VS Code shows that key, usually a few milliseconds and 150 ms at most.
+- VS Code hands no shortcuts to the service, so the hook announces them. After a shortcut that adds a cursor, and until a click, Esc twice, Ctrl+A, Ctrl+Home or Ctrl+End, the service does not read old words: a fix would change the text at the other cursors too.
+- A service takes the place of a keyboard layout, so it works only with English (United States), layout US. With another layout the menu item says so.
 
 ## Building the core and the web page
 
@@ -236,7 +263,7 @@ To find out why a word was left with its raw keys on macOS, such as vaf for và,
 
 When a letter goes on with such a word, Vilex on macOS first reads the last 64 characters before the cursor and 16 after it from the screen (text_around in desktop/src/macos/focus.rs) and takes the word up again (take_up in desktop/src/app/mod.rs), so a click between va and f still gives và. It does this only right after a loss or for the first letters after a click, a shortcut or an arrow key, never while typing normally, and keeps the text in memory only, like the text it typed itself. An empty chat box in Chrome or Firefox may tell its hint, such as Write a message, as if it were text. So when that first letter joins other letters, Vilex looks again at the next letters: if the text went away as soon as a letter came, it was a hint and the word stands alone (Doubt in desktop/src/app/mod.rs). Chrome and apps built with Electron, such as Claude, answer only after a program asks for the role of the app (AXRole), and then need about 50 ms. Vilex asks at the first such letter after the app starts and waits for the answer once, at most 200 ms, before that key goes on. It never sets AXEnhancedUserInterface, which tells apps that a screen reader is running. Firefox reads out a page only if the page was opened, focused or changed after such a question, so Vilex asks each time Firefox comes to the front while Vietnamese typing is on, every 0.1 seconds for about ten seconds, because a Firefox that is still starting may answer before it reads out pages (wake_firefox in desktop/src/macos/focus.rs). When Firefox was open before Vilex started, its page answers after you switch to another app and back.
 
-So a click into a finished word is enough to correct it. In the middle of a word Vilex can only change what is before the cursor, so it looks for a Vietnamese syllable that ends with the letters after it (fit_after in core/src/typer/mod.rs): th, then aaf before the n gives thần. Letters that make no such syllable stay as typed, because they may be code or English. A space or Enter there leaves both as they are. Linux gets both sides of the cursor from IBus in apps where Vilex fixes letters in place. Windows reads both sides of the cursor through UI Automation (desktop/src/windows/text.rs). The thread that looks for password boxes asks the app, and the keyboard hook waits for the answer once, at most 100 ms, because Windows removes a hook that takes over 300 ms. Edit and RichEdit boxes of older programs and Notepad++ tell nothing there, so the same thread asks them by window messages (windows/classic.rs). Without an answer in time, the letters stay as typed. Hints in empty boxes must not count as text: browsers report a hint that a page draws with CSS, as many chat boxes do, as text before the cursor, so the last letter must touch the cursor on the screen (touches_letter). VS Code and boxes with a label report the hint after the cursor, so Vilex takes up nothing when no text comes before it. In standard dialogs such as Save, a folder right before the cursor does not count (starts_file_name in windows/keyboard.rs): after pasting C:\work\, the letters cos start a file name and give có, while elsewhere letters after a path stay as typed. The editor of VS Code tells its text on neither Windows nor macOS, so there it works after the arrow keys within text that Vilex typed, not after a click.
+So a click into a finished word is enough to correct it. In the middle of a word Vilex can only change what is before the cursor, so it looks for a Vietnamese syllable that ends with the letters after it (fit_after in core/src/typer/mod.rs): th, then aaf before the n gives thần. Letters that make no such syllable stay as typed, because they may be code or English. A space or Enter there leaves both as they are. Linux gets both sides of the cursor from IBus in apps where Vilex fixes letters in place. Windows reads both sides of the cursor through UI Automation (desktop/src/windows/text.rs). The thread that looks for password boxes asks the app, and the keyboard hook waits for the answer once, at most 100 ms, because Windows removes a hook that takes over 300 ms. Edit and RichEdit boxes of older programs and Notepad++ tell nothing there, so the same thread asks them by window messages (windows/classic.rs). Without an answer in time, the letters stay as typed. Hints in empty boxes must not count as text: browsers report a hint that a page draws with CSS, as many chat boxes do, as text before the cursor, so the last letter must touch the cursor on the screen (touches_letter). VS Code and boxes with a label report the hint after the cursor, so Vilex takes up nothing when no text comes before it. In standard dialogs such as Save, a folder right before the cursor does not count (starts_file_name in windows/keyboard.rs): after pasting C:\work\, the letters cos start a file name and give có, while elsewhere letters after a path stay as typed. The editor of VS Code tells its text to neither UI Automation nor the Accessibility of macOS, so there it works after the arrow keys within text that Vilex typed, not after a click. On Windows the text service described above takes care of that.
 
 The window has no system title bar on Windows and macOS: the minimize button, the close button and the drag area are in ui/settings.html.
 

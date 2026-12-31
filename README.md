@@ -104,7 +104,7 @@ To get a new version, click Update in the Vilex window or run the command again.
 
 | System | Do once after installing | Uninstall |
 | --- | --- | --- |
-| Windows | Nothing | Turn off Open at login, quit Vilex, delete vilex.exe (if you installed with the command or the Update button, it is in %LOCALAPPDATA%\Programs\Vilex, with a Vilex shortcut in Start), then delete %APPDATA%\vilex and %LOCALAPPDATA%\Vilex |
+| Windows | Nothing | Turn off Correct old words in VS Code if you turned it on, and Open at login, quit Vilex, delete vilex.exe (if you installed with the command or the Update button, it is in %LOCALAPPDATA%\Programs\Vilex, with a Vilex shortcut in Start), then delete %APPDATA%\vilex and %LOCALAPPDATA%\Vilex |
 | macOS 11 or later, Apple M1 chip or later | Turn on Vilex under Accessibility. If the build is not notarized by Apple, macOS blocks the first launch: go to System Settings, Privacy & Security, and click Open Anyway | Quit Vilex from the menu bar icon first, then turn it off under Accessibility and delete Vilex.app and ~/Library/Application Support/vilex |
 | Linux with IBus | GNOME: Vilex adds itself to the keyboard list on first launch, press Super+Space to select it. Others: add Vietnamese (Vilex) in your keyboard settings | Remove the vilex package in your software manager, or run setup.sh --go if you installed with the command |
 
@@ -121,6 +121,7 @@ To get a new version, click Update in the Vilex window or run the command again.
 | Turn off in this app, in the tray or menu bar menu | Vilex stays off in the app you were using, such as a game or Photoshop, and works everywhere else. Choose it again to turn Vilex back on there. Windows and macOS only |
 | Work on another computer through Windows App, RustDesk, AnyDesk, TeamViewer or a virtual machine | Vilex stays off in that app, so that only the Vilex on the other computer adds the marks. If the other computer has no Vietnamese input method, choose Turn off in this app in the menu to take the check mark away. Windows and macOS only |
 | Understand Vim and Neovim commands, in the menu | Adds a small plugin to Vim and Neovim, so that dd deletes a line and Vietnamese works in Insert mode. Choose it again to remove the plugin. Restart Vim afterwards |
+| Correct old words in VS Code, in the menu on Windows | Click into a finished word in VS Code, Cursor or Windsurf and type the mark. Windows asks for administrator rights once, because this part is loaded by Windows itself. Needs the keyboard English (United States). Choose it again to remove that part |
 | Type in administrator apps too, in the menu on Windows | Opens Vilex again as administrator, until you quit it. Windows gives no keys of such apps to other programs |
 | A notice at the top of the menu, on macOS | Another app has secure input on, which stops every input method, or macOS is correcting spelling and may change words you just typed. Click the second one to open Keyboard settings |
 

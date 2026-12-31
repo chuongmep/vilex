@@ -40,7 +40,10 @@ jobs:
               tar -czf out/vilex-linux-x64.tar.gz -C dist vilex
               ./linux/package-deb.sh && mv vilex-linux-x64.deb out/ ;;
             windows)
-              RUSTFLAGS="-C target-feature=+crt-static" cargo build --release
+              export RUSTFLAGS="-C target-feature=+crt-static"
+              (cd ../tsf && cargo build --release)
+              export VILEX_TSF="$(cygpath -m "$PWD/../tsf/target/release/vilex_tsf.dll")"
+              cargo build --release
               cp target/release/vilex.exe dist/ && cp target/release/vilex.exe out/vilex-windows-x64.exe ;;
             macos)
               ./macos/package-app.sh && cp -R target/Vilex.app dist/
@@ -58,6 +61,14 @@ jobs:
           if [ "${{ matrix.name }}" != linux ]; then
             "$exe" & pid=$!; sleep 4; kill -0 $pid; kill $pid
           fi
+      - if: matrix.name == 'windows'
+        name: Try adding and removing the service for VS Code
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\Software\Classes\CLSID\{6F0F5A3E-2C0B-4B0E-9B61-7A1D5F0C8E21}\InprocServer32'
+          $change = { param($what) (Start-Process desktop\dist\vilex.exe $what -Wait -PassThru).ExitCode }
+          if ((& $change --them-vscode) -ne 0 -or -not (Test-Path $key)) { throw 'not added' }
+          if ((& $change --go-vscode) -ne 0 -or (Test-Path $key)) { throw 'not removed' }
       - if: matrix.name == 'linux'
         name: Try installing the .deb package
         run: |

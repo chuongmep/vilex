@@ -1,5 +1,5 @@
-name: tmp-ghep-11
-on: { push: { branches: [claude/project-thread-fpzuo0], paths: [.github/workflows/tmp-ghep-11.yml] } }
+name: tmp-ghep-12
+on: { push: { branches: [claude/project-thread-fpzuo0], paths: [.github/workflows/tmp-ghep-12.yml] } }
 permissions: { contents: read }
 jobs:
   build:
@@ -20,17 +20,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { app: "vscode", part: 11, of: 40, secs: 2700, ver: both, pkg: "", only: "" }
-          - { app: "vscode", part: 12, of: 40, secs: 2700, ver: both, pkg: "", only: "" }
           - { app: "vscode", part: 0, of: 1, secs: 900, ver: both, pkg: "probe", only: "" }
-          - { app: "chrome", part: 3, of: 40, secs: 700, ver: both, pkg: "", only: "" }
-          - { app: "notepad", part: 3, of: 40, secs: 500, ver: both, pkg: "", only: "" }
-          - { app: "wt", part: 3, of: 40, secs: 500, ver: both, pkg: "", only: "" }
-          - { app: "word", part: 3, of: 40, secs: 500, ver: both, pkg: "", only: "" }
-          - { app: "chrome", part: 3, of: 40, secs: 700, ver: main, pkg: "", only: "" }
-          - { app: "notepad", part: 3, of: 40, secs: 500, ver: main, pkg: "", only: "" }
-          - { app: "wt", part: 3, of: 40, secs: 500, ver: main, pkg: "", only: "" }
-          - { app: "word", part: 3, of: 40, secs: 500, ver: main, pkg: "", only: "" }
+          - { app: "vscode", part: 0, of: 1, secs: 900, ver: both, pkg: "probe_60", only: "" }
+          - { app: "vscode", part: 0, of: 1, secs: 900, ver: main, pkg: "probe", only: "" }
+          - { app: "vscode", part: 0, of: 1, secs: 900, ver: main, pkg: "probe_60", only: "" }
+          - { app: "vscode", part: 5, of: 40, secs: 700, ver: both, pkg: "", only: "" }
     name: ${{ matrix.ver }} ${{ matrix.app }} ${{ matrix.pkg }} ${{ matrix.part }}
     runs-on: windows-2025
     timeout-minutes: 75

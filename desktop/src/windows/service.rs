@@ -40,6 +40,8 @@ pub static ACTIVE: AtomicBool = AtomicBool::new(false);
 thread_local! {
     /// the window of the service told last, and what it was told
     static TOLD: Cell<(Ptr, bool)> = const { Cell::new((null_mut(), false)) };
+    /// the last key was Esc
+    static ESCAPED: Cell<bool> = const { Cell::new(false) };
 }
 
 // ---- typing
@@ -95,17 +97,24 @@ pub unsafe fn switch() -> bool {
 pub unsafe fn tell_shortcut(vk: u16, ctrl: bool, alt: bool, shift: bool) {
     const VK_UP: u16 = 0x26;
     const VK_DOWN: u16 = 0x28;
+    const VK_END: u16 = 0x23;
+    const VK_HOME: u16 = 0x24;
     const VK_F2: u16 = 0x71;
     let is = |letter: u8| vk == letter as u16;
-    if !ctrl && !alt {
-        return;
-    }
-    let adds_cursor = match vk {
-        VK_UP | VK_DOWN => ctrl && alt,
-        VK_F2 => ctrl,
-        _ => ctrl && (is(b'D') || shift && is(b'L')),
+    // the first Esc may only close a list
+    let escaped = ESCAPED.replace(vk == VK_ESCAPE);
+    let cursors = match vk {
+        VK_ESCAPE if escaped => 0,
+        VK_ESCAPE => 2,
+        VK_UP | VK_DOWN if ctrl && alt => 1,
+        VK_F2 if ctrl => 1,
+        _ if ctrl && (is(b'D') || shift && is(b'L')) => 1,
+        VK_HOME | VK_END if ctrl => 0,
+        _ if ctrl && is(b'A') => 0,
+        _ if ctrl || alt => 2,
+        _ => return,
     };
-    PostMessageW(TOLD.get().0, WM_SHORTCUT, adds_cursor as usize, 0);
+    PostMessageW(TOLD.get().0, WM_SHORTCUT, cursors, 0);
 }
 
 // ---- adding and removing

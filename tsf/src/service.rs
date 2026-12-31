@@ -177,16 +177,15 @@ pub fn start_anew() {
     }
 }
 
-/// A shortcut is on its way to the app. many: it gives the text more than one cursor. Only a click ends that
-/// for sure: Esc may just close a list
-pub fn shortcut(many: bool) {
+/// A shortcut is on its way to the app. many: it gives the text more than one cursor, or only one again
+pub fn shortcut(many: Option<bool>) {
     if let Some(service) = SERVICE.with_borrow(|s| s.clone()) {
         service.leave();
         service.shortcut.set(Some(Instant::now()));
         service.with(|m| m.line = None);
         service.moved.set(false);
-        if many {
-            service.many.set(true);
+        if let Some(many) = many {
+            service.many.set(many);
         }
     }
 }
