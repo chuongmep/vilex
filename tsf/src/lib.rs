@@ -1,8 +1,11 @@
-//! Trial: Vilex as a Windows text service (TSF). The app itself holds the word being typed, so there is nothing to
-//! delete and type again. Not part of any release.
+//! Vilex in VS Code on Windows, as a text service (TSF). VS Code itself holds the word being typed and tells what stands
+//! around it, so there is nothing to delete and type again. The desktop app carries this DLL, installs it when the user
+//! asks for it, and tells it when to type. It types in every other app the way it always did.
 #![cfg(windows)]
 mod register;
 mod service;
+mod settings;
+mod talk;
 
 use register::*;
 use service::Service;
@@ -10,8 +13,6 @@ use std::ffi::c_void;
 use windows::Win32::Foundation::{CLASS_E_CLASSNOTAVAILABLE, CLASS_E_NOAGGREGATION, S_FALSE};
 use windows::Win32::System::Com::{IClassFactory, IClassFactory_Impl};
 use windows_core::*;
-
-pub use register::{activate, CLASS, PROFILE};
 
 #[implement(IClassFactory)]
 struct Factory;
@@ -62,4 +63,10 @@ extern "system" fn DllRegisterServer() -> HRESULT {
 #[no_mangle]
 extern "system" fn DllUnregisterServer() -> HRESULT {
     unsafe { unregister() }.into()
+}
+
+/// on 1: the service is there for every program of this session, 0: it is not. The result is an HRESULT
+#[no_mangle]
+extern "system" fn VilexActivate(on: i32) -> HRESULT {
+    unsafe { activate(on != 0) }.into()
 }

@@ -5,6 +5,7 @@ use super::{
     classic::{ask, focused_box, SMTO_ABORTIFHUNG, TIMEOUT_MS},
     ffi::*,
     password::{in_address_bar, in_password_field, leaves_address_bar, leaves_page},
+    service,
     text::text_around,
     tray, WM_SYNC, WM_TAP,
 };
@@ -133,6 +134,7 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
             a.typer.forget();
             a.not_a_tap();
         });
+        service::follow(GetForegroundWindow(), false);
         return false;
     }
     let front = follow_front_window();
@@ -192,6 +194,14 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
         VK_RIGHT if moves_one_letter() => Key::Right,
         _ => typed_char(event, front).map_or(Key::Other, Key::Char),
     };
+    // in VS Code the service sees this key next. Here it only counts as a key that was pressed
+    if service::follow(front, with(App::types_here)) {
+        with(|a| {
+            a.forgetting("the service types");
+            a.press(Key::Other)
+        });
+        return false;
+    }
     let resend = matches!(key, Key::Close);
     if matches!(key, Key::Other) && (shortcut || vk != VK_ESCAPE) {
         with(|a| {

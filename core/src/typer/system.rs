@@ -164,6 +164,12 @@ impl Typer {
         self.sent = self.word_at_cursor().0;
     }
 
+    /// The app has all the text before the cursor, and nothing of it may change any more
+    pub fn start_at_cursor(&mut self) {
+        self.forget_words();
+        self.sent = self.pos;
+    }
+
     /// The text before the cursor that may still change
     pub fn still_open(&self) -> String {
         string(&self.text[self.sent.min(self.pos)..self.pos])

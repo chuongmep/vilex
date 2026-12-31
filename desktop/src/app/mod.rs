@@ -42,7 +42,7 @@ use vilex_core::{
 };
 use vim::Vim;
 
-static MODEL: &[u8] = include_bytes!("../../../model/ship.bin");
+pub static MODEL: &[u8] = include_bytes!("../../../model/ship.bin");
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Key {
@@ -448,6 +448,13 @@ impl App {
     #[cfg(target_os = "linux")]
     pub fn leave_box(&mut self) {
         self.vim.leave();
+    }
+
+    /// The next key is text in the app in front, and Vilex is on there
+    #[cfg(windows)]
+    pub fn types_here(&mut self) -> bool {
+        self.follow_vim();
+        self.mode() == Mode::Viet && !self.vim.takes(self.key_app())
     }
 
     fn skips_front(&self) -> bool {
