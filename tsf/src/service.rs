@@ -103,8 +103,6 @@ pub struct Service {
     moved: Cell<bool>,
     /// The text has more than one cursor. VS Code tells what stands before one of them only
     many: Cell<bool>,
-    /// how many letters of the word stand before the composition
-    held: Cell<usize>,
     /// The app got the last key itself and may not have done it yet. What must stand before the cursor then, and since when
     waits: RefCell<Option<(Vec<char>, Instant)>>,
     /// keys that came meanwhile
@@ -176,6 +174,13 @@ pub fn start_anew() {
     if let Some(service) = SERVICE.with_borrow(|s| s.clone()) {
         service.leave();
         service.mind.replace(None);
+    }
+}
+
+/// A key gave the text more than one cursor, or only one again
+pub fn many_cursors(many: bool) {
+    if let Some(service) = SERVICE.with_borrow(|s| s.clone()) {
+        service.many.set(many);
     }
 }
 
@@ -369,18 +374,6 @@ impl Service_Impl {
         }
     }
 
-    /// The shortcuts of VS Code for more cursors, and Esc to go back to one
-    fn count_cursors(&self, key: VIRTUAL_KEY) {
-        let (ctrl, alt) = (is_down(VK_CONTROL), is_down(VK_MENU));
-        match key {
-            VK_ESCAPE => self.many.set(false),
-            VK_UP | VK_DOWN if ctrl && alt => self.many.set(true),
-            VK_D | VK_F2 if ctrl => self.many.set(true),
-            VK_L if ctrl && is_down(VK_SHIFT) => self.many.set(true),
-            _ => {}
-        }
-    }
-
     fn is_settled(&self) -> bool {
         (self.shortcut.get()).is_none_or(|t| t.elapsed().as_millis() > SETTLE)
     }
@@ -461,8 +454,8 @@ impl Service_Impl {
         Ok(())
     }
 
-    /// Changes the unfinished word from old to new, and nothing before the first letter that differs: VS Code repeats this
-    /// at every other cursor, where another word may stand. The first letters of new are certain and leave the composition
+    /// Changes the unfinished word from old to new. The first letters of new are certain and leave the composition.
+    /// The composition always holds the whole word: VS Code gets it wrong when it starts inside a word typed just before
     unsafe fn put(
         &self,
         context: &ITfContext,
@@ -471,37 +464,32 @@ impl Service_Impl {
         new: &[char],
         certain: usize,
     ) -> Result<()> {
-        let same = old.iter().zip(new).take_while(|(a, b)| a == b).count();
-        if self.composition.borrow().is_none() || same < self.held.get() {
-            if same == old.len() && same == new.len() {
+        if self.composition.borrow().is_none() {
+            if old == new {
                 return Ok(());
             }
-            self.end(cookie)?;
             let place = selection(context, cookie)?;
-            if same < old.len() {
-                place.ShiftStart(cookie, -units(&old[same..]), &mut 0, std::ptr::null())?;
+            if !old.is_empty() {
+                place.ShiftStart(cookie, -units(old), &mut 0, std::ptr::null())?;
             }
             self.start(context, cookie, &place)?;
-            self.held.set(same);
         }
         let Some(composition) = self.composition.borrow().clone() else {
             return Err(E_FAIL.into());
         };
-        let held = self.held.get();
         let range = composition.GetRange()?;
-        let text: String = new[held..].iter().collect();
+        let text: String = new.iter().collect();
         let text: Vec<u16> = text.encode_utf16().collect();
         range.SetText(cookie, 0, &text)?;
         put_cursor_behind(context, cookie, &range)?;
-        if new.len() == held.max(certain) {
+        if new.len() == certain {
             return self.end(cookie);
         }
-        if certain > held {
-            let by = units(&new[held..certain]);
+        if certain > 0 {
+            let by = units(&new[..certain]);
             range.ShiftStart(cookie, by, &mut 0, std::ptr::null())?;
             composition.ShiftStart(cookie, &range)?;
         }
-        self.held.set(held.saturating_sub(certain));
         Ok(())
     }
 
@@ -704,7 +692,6 @@ impl Service_Impl {
             VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_HOME, VK_END, VK_PRIOR, VK_NEXT,
         ];
         let moves = MOVES.contains(&VIRTUAL_KEY(key.0 as u16));
-        self.count_cursors(VIRTUAL_KEY(key.0 as u16));
         let key = meaning(key, scan);
         if key == Key::Modifier {
             return false;

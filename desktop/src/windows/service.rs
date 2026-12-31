@@ -22,6 +22,7 @@ static DLL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/vilex_tsf.dll"));
 const CLASS: &str = "VilexTsf1";
 const WM_ON: u32 = 0x8001;
 const WM_SWITCH: u32 = 0x8002;
+const WM_CURSORS: u32 = 0x8003;
 
 /// Where Windows notes the DLL of the service
 const SERVER: &str =
@@ -87,6 +88,23 @@ pub unsafe fn follow(front: Ptr, viet: bool) -> bool {
 pub unsafe fn switch() -> bool {
     let (service, on) = TOLD.get();
     on && PostMessageW(service, WM_SWITCH, 0, 0) != 0
+}
+
+/// A key on its way to VS Code while the service types. With more than one cursor VS Code tells what stands before one of
+/// them only, and a fix there would change the text at the others
+pub unsafe fn count_cursors(vk: u16, ctrl: bool, alt: bool, shift: bool) {
+    const VK_UP: u16 = 0x26;
+    const VK_DOWN: u16 = 0x28;
+    const VK_F2: u16 = 0x71;
+    let many = match vk {
+        VK_ESCAPE => false,
+        VK_UP | VK_DOWN if ctrl && alt => true,
+        VK_F2 if ctrl => true,
+        _ if ctrl && vk == b'D' as u16 => true,
+        _ if ctrl && shift && vk == b'L' as u16 => true,
+        _ => return,
+    };
+    PostMessageW(TOLD.get().0, WM_CURSORS, many as usize, 0);
 }
 
 // ---- adding and removing

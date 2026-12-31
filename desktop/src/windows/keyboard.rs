@@ -200,6 +200,8 @@ unsafe fn handle_key(event: &KeyEvent, down: bool) -> bool {
             a.forgetting("the service types");
             a.press(Key::Other)
         });
+        let [ctrl, alt, shift] = [VK_CONTROL, VK_MENU, VK_SHIFT].map(|vk| is_held(vk));
+        service::count_cursors(vk, ctrl, alt, shift);
         return false;
     }
     let resend = matches!(key, Key::Close);
