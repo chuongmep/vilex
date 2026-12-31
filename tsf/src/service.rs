@@ -1,7 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::io::Write;
 use std::mem::ManuallyDrop;
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 use vilex_core::{
     engine::Engine,
     model::Model,
@@ -20,6 +20,8 @@ const MAX_BEFORE: i32 = 64;
 const MAX_AFTER: i32 = 16;
 /// Milliseconds without a key. By then the app shows all that was typed
 const REST: u32 = 100;
+/// Milliseconds after a shortcut, such as Ctrl+A, in which the app may not have done it yet
+const SETTLE: u128 = 100;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Key {
@@ -60,6 +62,8 @@ pub struct Service {
     /// the composition ended after the last key, but the next one may go on with the word
     going: Cell<bool>,
     timer: Cell<usize>,
+    /// when the last shortcut was pressed
+    shortcut: Cell<Option<Instant>>,
 }
 
 // SAFETY: registered as an apartment service, so Windows calls and releases it only on the thread that made it
@@ -299,7 +303,8 @@ impl Service_Impl {
         let place = selection(context, cookie)?;
         let mut moved = 0;
         let (mut before, mut after) = (vec![], vec![]);
-        if place.IsEmpty(cookie)?.as_bool() {
+        let settled = (self.shortcut.get()).is_none_or(|t| t.elapsed().as_millis() > SETTLE);
+        if settled && place.IsEmpty(cookie)?.as_bool() {
             let near = place.Clone()?;
             near.ShiftStart(cookie, -MAX_BEFORE, &mut moved, std::ptr::null())?;
             before = read(&near, cookie);
@@ -461,6 +466,9 @@ impl ITfKeyEventSink_Impl for Service_Impl {
 
     fn OnTestKeyDown(&self, context: Ref<ITfContext>, key: WPARAM, scan: LPARAM) -> Result<BOOL> {
         let key = meaning(key, scan);
+        if key == Key::Other && is_down(VK_CONTROL) {
+            self.shortcut.set(Some(Instant::now()));
+        }
         unsafe { self.finish_before(context.as_ref(), key) };
         let takes = match key {
             Key::Char(_) => !context.is_none(),
