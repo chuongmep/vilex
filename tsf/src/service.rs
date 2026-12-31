@@ -18,8 +18,6 @@ static MODEL: &[u8] = include_bytes!("../../model/ship.bin");
 /// Same amounts as in the desktop app
 const MAX_BEFORE: i32 = 64;
 const MAX_AFTER: i32 = 16;
-/// Milliseconds without a key. By then the app shows all that was typed
-const REST: u32 = 100;
 /// Milliseconds after a shortcut, such as Ctrl+A, in which the app may not have done it yet
 const SETTLE: u128 = 100;
 
@@ -61,7 +59,8 @@ pub struct Service {
     mouse: Cell<HHOOK>,
     /// the composition ended after the last key, but the next one may go on with the word
     going: Cell<bool>,
-    timer: Cell<usize>,
+    /// where the mouse was last
+    pointer: Cell<POINT>,
     /// when the last shortcut was pressed
     shortcut: Cell<Option<Instant>>,
 }
@@ -87,6 +86,16 @@ unsafe extern "system" fn on_mouse(code: i32, message: WPARAM, about: LPARAM) ->
         WM_NCRBUTTONDOWN,
         WM_NCMBUTTONDOWN,
     ];
+    let moves = [WM_MOUSEMOVE, WM_NCMOUSEMOVE].contains(&(message.0 as u32));
+    if code == HC_ACTION as i32 && moves {
+        let point = (*(about.0 as *const MOUSEHOOKSTRUCT)).pt;
+        if let Some(service) = SERVICE.with_borrow(|s| s.clone()) {
+            // Windows also reports a mouse that stands still
+            if service.pointer.replace(point) != point && service.composition.borrow().is_some() {
+                service.rest();
+            }
+        }
+    }
     if code == HC_ACTION as i32 && PRESSES.contains(&(message.0 as u32)) {
         let service = SERVICE.with_borrow(|s| s.clone());
         note(format_args!(
@@ -99,16 +108,6 @@ unsafe extern "system" fn on_mouse(code: i32, message: WPARAM, about: LPARAM) ->
         }
     }
     CallNextHookEx(None, code, message, about)
-}
-
-unsafe extern "system" fn on_rest(_: HWND, _: u32, timer: usize, _: u32) {
-    let _ = KillTimer(None, timer);
-    if let Some(service) = SERVICE.with_borrow(|s| s.clone()) {
-        if service.timer.get() == timer {
-            service.timer.set(0);
-            service.rest();
-        }
-    }
 }
 
 type Work = Box<dyn FnOnce(u32) -> Result<()>>;
@@ -204,7 +203,8 @@ impl Service_Impl {
         self.composition.borrow().is_some() || self.going.get()
     }
 
-    /// Ends the composition while nobody types. VS Code ignores a click as long as there is one
+    /// Ends the composition when the mouse starts to move. VS Code ignores a click as long as there is one, and when
+    /// it ends with the click itself that is too late
     unsafe fn rest(&self) {
         let Some(place) = self.place.borrow().clone() else {
             return;
@@ -216,13 +216,6 @@ impl Service_Impl {
             }
             Ok(())
         });
-    }
-
-    unsafe fn wait_for_rest(&self) {
-        let _ = KillTimer(None, self.timer.take());
-        if self.composition.borrow().is_some() {
-            self.timer.set(SetTimer(None, 0, REST, Some(on_rest)));
-        }
     }
 
     /// Goes on with the word of the last key. Says whether it still stands before the cursor
@@ -386,7 +379,6 @@ impl Service_Impl {
         });
         note(format_args!("{key:?} {certain:?} {open:?}"));
         self.show(context, cookie, &certain, &open)?;
-        self.wait_for_rest();
         Ok(())
     }
 
