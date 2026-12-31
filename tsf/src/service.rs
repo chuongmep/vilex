@@ -88,6 +88,8 @@ pub struct Service {
     moved: Cell<bool>,
     /// Text goes to the app only when a composition ends, and cannot be read. Terminals and old edit boxes
     one_way: Cell<bool>,
+    /// The certain part went to the app, the open part is still to be shown
+    pending: Cell<bool>,
 }
 
 // SAFETY: registered as an apartment service, so Windows calls and releases it only on the thread that made it
@@ -226,6 +228,21 @@ unsafe fn put_cursor_behind(context: &ITfContext, cookie: u32, range: &ITfRange)
     result
 }
 
+/// Chromium calls its boxes transitory as well, but it gives their text and takes changes like any other
+unsafe fn class_name(context: &ITfContext) -> Result<String> {
+    let mut name = [0; 64];
+    let len = GetClassNameW(context.GetActiveView()?.GetWnd()?, &mut name);
+    Ok(String::from_utf16_lossy(&name[..len as usize]))
+}
+
+/// VS Code and what is made from it ignore a click as long as a word is open
+fn ignores_clicks() -> bool {
+    const APPS: [&str; 5] = ["code", "code - insiders", "vscodium", "cursor", "windsurf"];
+    let path = std::env::current_exe().unwrap_or_default();
+    let name = path.file_stem().unwrap_or_default().to_string_lossy();
+    APPS.contains(&&*name.to_lowercase())
+}
+
 impl Service_Impl {
     fn is_composing(&self) -> bool {
         self.composition.borrow().is_some() || self.going.get()
@@ -247,7 +264,7 @@ impl Service_Impl {
 
     unsafe fn wait_for_rest(&self) {
         let _ = KillTimer(None, self.timer.take());
-        if self.composition.borrow().is_some() && !self.one_way.get() {
+        if self.composition.borrow().is_some() && ignores_clicks() {
             self.timer.set(SetTimer(None, 0, REST, Some(on_rest)));
         }
     }
@@ -333,7 +350,8 @@ impl Service_Impl {
         let mut moved = 0;
         let (mut before, mut after) = (vec![], vec![]);
         let settled = (self.shortcut.get()).is_none_or(|t| t.elapsed().as_millis() > SETTLE);
-        let one_way = context.GetStatus()?.dwStaticFlags & TS_SS_TRANSITORY != 0;
+        let one_way = context.GetStatus()?.dwStaticFlags & TS_SS_TRANSITORY != 0
+            && !class_name(context)?.starts_with("Chrome_");
         self.one_way.set(one_way);
         if !one_way && settled && place.IsEmpty(cookie)?.as_bool() {
             let near = place.Clone()?;
@@ -393,9 +411,9 @@ impl Service_Impl {
         };
         let range = composition.GetRange()?;
         if self.one_way.get() && !certain.is_empty() && !open.is_empty() {
-            self.show(context, cookie, certain, &[])?;
-            self.start(context, cookie, &selection(context, cookie)?)?;
-            return self.show(context, cookie, &[], open);
+            // an old box takes only what stands in it when the edit session is over, so the rest needs a session of its own
+            self.pending.set(true);
+            return self.show(context, cookie, certain, &[]);
         }
         let text: String = certain.iter().chain(open).collect();
         let text: Vec<u16> = text.encode_utf16().collect();
@@ -567,7 +585,16 @@ impl ITfKeyEventSink_Impl for Service_Impl {
         let Some(context) = context.as_ref().filter(|_| takes) else {
             return Ok(false.into());
         };
-        let done = unsafe { self.change(context, move |s, c, cookie| s.press(c, cookie, key)) };
+        let done = unsafe {
+            let done = self.change(context, move |s, c, cookie| s.press(c, cookie, key));
+            if self.pending.take() {
+                let _ = self.change(context, |s, c, cookie| {
+                    s.start(c, cookie, &selection(c, cookie)?)?;
+                    s.show(c, cookie, &[], &s.with(|m| m.shown.clone()))
+                });
+            }
+            done
+        };
         Ok(done.is_ok().into())
     }
 
