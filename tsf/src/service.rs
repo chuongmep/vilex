@@ -3,6 +3,7 @@
 use crate::{settings::Settings, talk::Window};
 use std::cell::{Cell, RefCell};
 use std::mem::ManuallyDrop;
+use std::rc::Rc;
 use std::time::Instant;
 use vilex_core::typer::is_word;
 use windows::Win32::Foundation::*;
@@ -17,8 +18,11 @@ const MAX_BEFORE: i32 = 64;
 const MAX_AFTER: i32 = 16;
 /// Milliseconds without a key. By then the app shows all that was typed
 const REST: u32 = 100;
-/// Milliseconds after a key that the app got itself, in which it may not have done it yet
+/// Milliseconds after a shortcut, such as Ctrl+A, in which the app may not have done it yet
 const SETTLE: u128 = 100;
+/// How often to look, and for how long, whether the app has done a key that it got itself
+const LOOK: u32 = 10;
+const PATIENCE: u128 = 150;
 /// VS Code closes these by itself, and only does so while nobody changes them again
 const PAIRS: &str = "()[]{}<>\"'`";
 
@@ -93,14 +97,20 @@ pub struct Service {
     /// the composition ended after the last key, but the next one may go on with the word
     going: Cell<bool>,
     timer: Cell<usize>,
-    /// when the last shortcut or other key for the app itself was pressed
+    /// when the last shortcut was pressed
     shortcut: Cell<Option<Instant>>,
     /// The cursor may stand in front of text: it was moved, not left behind by typing
     moved: Cell<bool>,
-    /// The app got the last key itself, and the next word starts right behind it
-    follows: Cell<bool>,
-    /// time and code of the last key that went to the app
-    passed: Cell<(i32, usize)>,
+    /// how many letters of the word stand before the composition
+    held: Cell<usize>,
+    /// The app got the last key itself and may not have done it yet. What must stand before the cursor then, and since when
+    waits: RefCell<Option<(Vec<char>, Instant)>>,
+    /// keys that came meanwhile
+    queue: RefCell<Vec<Key>>,
+    /// time and code of the last key that Windows asked about, and the answer
+    asked: Cell<(i32, usize, bool)>,
+    /// that key is done already
+    done: Cell<bool>,
     window: RefCell<Option<Window>>,
 }
 
@@ -142,7 +152,11 @@ unsafe extern "system" fn on_rest(_: HWND, _: u32, timer: usize, _: u32) {
     if let Some(service) = SERVICE.with_borrow(|s| s.clone()) {
         if service.timer.get() == timer {
             service.timer.set(0);
-            service.rest();
+            if service.queue.borrow().is_empty() {
+                service.rest();
+            } else {
+                service.work_off(false);
+            }
         }
     }
 }
@@ -265,9 +279,11 @@ impl Service_Impl {
     /// VS Code has something of its own to do for this key. It never does for letters, and rarely for the rest
     fn goes_to_app(&self, c: char) -> bool {
         let starts = || {
-            !self.is_composing() || self.with(|m| m.shown.is_empty() || m.shown.ends_with(&[' ']))
+            self.is_free() && !self.is_composing()
+                || self.with(|m| m.shown.is_empty() || m.shown.ends_with(&[' ']))
         };
         match c {
+            _ if !self.is_free() => false,
             '\'' => starts(),
             _ => !is_word(c) && !" ,;!?".contains(c),
         }
@@ -287,45 +303,67 @@ impl Service_Impl {
         });
     }
 
-    unsafe fn wait_for_rest(&self) {
-        let _ = KillTimer(None, self.timer.take());
+    fn wait_for_rest(&self) {
+        let _ = unsafe { KillTimer(None, self.timer.take()) };
         if self.composition.borrow().is_some() {
-            self.timer.set(SetTimer(None, 0, REST, Some(on_rest)));
+            self.wait(REST);
         }
     }
 
-    /// Opens the word of the last key again. Says whether it still stands before the cursor
-    unsafe fn open_again(&self, context: &ITfContext, cookie: u32, word: &[char]) -> Result<bool> {
+    /// These letters still stand before the cursor
+    unsafe fn is_there(&self, context: &ITfContext, cookie: u32, word: &[char]) -> Result<bool> {
         let place = selection(context, cookie)?;
-        let mut moved = 0;
-        if !place.IsEmpty(cookie)?.as_bool() {
-            return Ok(false);
-        }
-        place.ShiftStart(cookie, -units(word), &mut moved, std::ptr::null())?;
-        if read(&place, cookie) != word {
-            return Ok(false);
-        }
-        self.start(context, cookie, &place)?;
-        Ok(true)
+        place.Collapse(cookie, TF_ANCHOR_START)?;
+        place.ShiftStart(cookie, -units(word), &mut 0, std::ptr::null())?;
+        Ok(read(&place, cookie) == word)
     }
 
-    /// Goes on with the word of the last key, if there is one
-    unsafe fn go_on(&self, context: &ITfContext, cookie: u32) -> Result<bool> {
-        let shown = self.with(|m| m.shown.clone());
-        if self.going.take() && self.open_again(context, cookie, &shown)? {
-            self.follows.set(false);
-            return Ok(true);
+    /// The app has done the key that it got itself, as far as it tells
+    fn has_caught_up(&self, context: &ITfContext) -> bool {
+        let Some((text, since)) = self.waits.borrow().clone() else {
+            return true;
+        };
+        let there = Rc::new(Cell::new(since.elapsed().as_millis() > PATIENCE));
+        if !there.get() {
+            let answer = there.clone();
+            let _ = unsafe {
+                self.change(context, move |s, c, cookie| {
+                    answer.set(s.is_there(c, cookie, &text)?);
+                    Ok(())
+                })
+            };
         }
-        if !self.follows.take() || self.is_settled() {
-            return Ok(false);
+        if there.get() {
+            self.waits.replace(None);
         }
-        // the app may not show the last key yet, but what stands there is known
-        self.with(|m| {
-            m.settings.typer.start_at_cursor();
-            m.shown.clear();
-        });
-        self.start(context, cookie, &selection(context, cookie)?)?;
-        Ok(true)
+        there.get()
+    }
+
+    /// No key waits for the app
+    fn is_free(&self) -> bool {
+        self.queue.borrow().is_empty()
+    }
+
+    /// Types the keys that waited. now: even if the app has not caught up
+    fn work_off(&self, now: bool) {
+        let Some(place) = self.place.borrow().clone() else {
+            self.queue.take();
+            return;
+        };
+        if !now && !self.has_caught_up(&place) {
+            return self.wait(LOOK);
+        }
+        self.waits.replace(None);
+        for key in self.queue.take() {
+            let _ = unsafe { self.change(&place, move |s, c, cookie| s.press(c, cookie, key)) };
+        }
+    }
+
+    fn wait(&self, ms: u32) {
+        unsafe {
+            let _ = KillTimer(None, self.timer.take());
+            self.timer.set(SetTimer(None, 0, ms, Some(on_rest)));
+        }
     }
 
     fn is_settled(&self) -> bool {
@@ -337,7 +375,6 @@ impl Service_Impl {
         let start: ITfContextComposition = context.cast()?;
         let composition = start.StartComposition(cookie, place, &sink)?;
         self.composition.replace(Some(composition));
-        self.place.replace(Some(context.clone()));
         Ok(())
     }
 
@@ -370,7 +407,7 @@ impl Service_Impl {
             .ok()
     }
 
-    /// Takes the word at the cursor back into the composition, so that a click is enough to correct it
+    /// Reads the word at the cursor, so that a click is enough to correct it
     unsafe fn open(&self, context: &ITfContext, cookie: u32) -> Result<()> {
         self.with(|m| m.settings.sync());
         let place = selection(context, cookie)?;
@@ -384,7 +421,7 @@ impl Service_Impl {
             near.ShiftEnd(cookie, MAX_AFTER, &mut moved, std::ptr::null())?;
             after = read(&near, cookie);
         }
-        let word = self.with(|m| {
+        self.with(|m| {
             // the text may start inside a word, which is no word to go on with
             if units(&before) >= MAX_BEFORE {
                 let whole = before.iter().position(|c| !is_word(*c));
@@ -405,70 +442,101 @@ impl Service_Impl {
             let start = m.settings.typer.before_cursor();
             let start = start[..start.len() - m.shown.len()].to_vec();
             m.line = Some((start, all));
-            units(&m.shown)
         });
-        if word > 0 {
-            place.ShiftStart(cookie, -word, &mut moved, std::ptr::null())?;
-        }
-        self.start(context, cookie, &place)
+        Ok(())
     }
 
-    /// Puts text in the place of the composition. The first letters of it are certain and leave the composition
-    unsafe fn show(
+    /// Changes the unfinished word from old to new, and nothing before the first letter that differs: VS Code repeats this
+    /// at every other cursor, where another word may stand. The first letters of new are certain and leave the composition
+    unsafe fn put(
         &self,
         context: &ITfContext,
         cookie: u32,
-        certain: &[char],
-        open: &[char],
+        old: &[char],
+        new: &[char],
+        certain: usize,
     ) -> Result<()> {
+        let same = old.iter().zip(new).take_while(|(a, b)| a == b).count();
+        if self.composition.borrow().is_none() || same < self.held.get() {
+            if same == old.len() && same == new.len() {
+                return Ok(());
+            }
+            self.end(cookie)?;
+            let place = selection(context, cookie)?;
+            if same < old.len() {
+                place.ShiftStart(cookie, -units(&old[same..]), &mut 0, std::ptr::null())?;
+            }
+            self.start(context, cookie, &place)?;
+            self.held.set(same);
+        }
         let Some(composition) = self.composition.borrow().clone() else {
             return Err(E_FAIL.into());
         };
+        let held = self.held.get();
         let range = composition.GetRange()?;
-        let text: String = certain.iter().chain(open).collect();
+        let text: String = new[held..].iter().collect();
         let text: Vec<u16> = text.encode_utf16().collect();
         range.SetText(cookie, 0, &text)?;
         put_cursor_behind(context, cookie, &range)?;
-        if !certain.is_empty() && !open.is_empty() {
-            let mut moved = 0;
-            range.ShiftStart(cookie, units(certain), &mut moved, std::ptr::null())?;
+        if new.len() == held.max(certain) {
+            return self.end(cookie);
+        }
+        if certain > held {
+            let by = units(&new[held..certain]);
+            range.ShiftStart(cookie, by, &mut 0, std::ptr::null())?;
             composition.ShiftStart(cookie, &range)?;
         }
-        if open.is_empty() {
-            self.composition.replace(None);
-            composition.EndComposition(cookie)?;
-        }
+        self.held.set(held.saturating_sub(certain));
         Ok(())
     }
 
     unsafe fn press(&self, context: &ITfContext, cookie: u32, key: Key) -> Result<()> {
-        if self.composition.borrow().is_none() && !self.go_on(context, cookie)? {
-            self.open(context, cookie)?;
+        if self.composition.borrow().is_none() {
+            let shown = self.with(|m| m.shown.clone());
+            if !self.going.take() || !self.is_there(context, cookie, &shown)? {
+                self.open(context, cookie)?;
+            }
         }
-        let (certain, open) = self.with(|m| {
+        let (old, certain, open) = self.with(|m| {
+            let old = m.shown.clone();
             let Settings { typer, engine, .. } = &mut m.settings;
             match key {
                 Key::Char(c) => drop(typer.edit_key(engine, c)),
                 _ => drop(typer.edit_backspace()),
             }
-            m.parts()
+            let (certain, open) = m.parts();
+            (old, certain, open)
         });
-        self.show(context, cookie, &certain, &open)?;
+        self.put(
+            context,
+            cookie,
+            &old,
+            &[&certain[..], &open].concat(),
+            certain.len(),
+        )?;
+        self.going
+            .set(self.composition.borrow().is_none() && !open.is_empty());
         self.wait_for_rest();
         Ok(())
     }
 
     /// Shows the next reading of the last word
     unsafe fn switch(&self, context: &ITfContext, cookie: u32) -> Result<()> {
-        if self.composition.borrow().is_none() {
-            let shown = self.with(|m| m.shown.clone());
-            if !self.going.take() || !self.open_again(context, cookie, &shown)? {
-                return Ok(());
-            }
+        let old = self.with(|m| m.shown.clone());
+        if self.composition.borrow().is_none() && !self.is_there(context, cookie, &old)? {
+            self.going.set(false);
+            return Ok(());
         }
         let parts = self.with(|m| m.settings.switch().then(|| m.parts()));
         if let Some((certain, open)) = parts {
-            self.show(context, cookie, &certain, &open)?;
+            self.going.set(false);
+            self.put(
+                context,
+                cookie,
+                &old,
+                &[&certain[..], &open].concat(),
+                certain.len(),
+            )?;
         }
         self.wait_for_rest();
         Ok(())
@@ -477,31 +545,68 @@ impl Service_Impl {
     /// The app gets this key itself, so that VS Code closes the bracket or lists what may follow the period.
     /// It ends the word first
     unsafe fn pass(&self, context: &ITfContext, cookie: u32, c: char) -> Result<()> {
+        self.waits.replace(Some((vec![c], Instant::now())));
         if !self.is_composing() {
-            if self.follows.get() {
-                self.with(|m| m.settings.typer.edit_key(&mut m.settings.engine, c));
-            }
             return Ok(());
         }
-        let (old, word) = self.with(|m| {
+        let (old, word, goes_on) = self.with(|m| {
             let Settings { typer, engine, .. } = &mut m.settings;
             let old = m.shown.clone();
             let mut word = old.clone();
             typer.edit_key(engine, c).apply(&mut word);
             word.pop();
             let (_, open) = m.parts();
-            // hàm.map may turn out to be code, and then hàm gets its keys back
-            let marked = !open.iter().all(char::is_ascii) && !PAIRS.contains(c);
-            self.going.set(marked);
             m.line = None;
-            (old, word)
+            // hàm.map may turn out to be code, and then hàm gets its keys back
+            (
+                old,
+                word,
+                !open.iter().all(char::is_ascii) && !PAIRS.contains(c),
+            )
         });
-        self.follows.set(true);
-        match self.composition.borrow().is_some() {
-            true if old == word => self.end(cookie),
-            false if old == word || !self.open_again(context, cookie, &old)? => Ok(()),
-            _ => self.show(context, cookie, &word, &[]),
+        self.close(context, cookie, &old, &word)?;
+        self.going.set(goes_on);
+        Ok(())
+    }
+
+    /// Ends the composition with this text. Opening a word again closes the list of VS Code that Enter chooses from,
+    /// so that only happens for a change
+    unsafe fn close(
+        &self,
+        context: &ITfContext,
+        cookie: u32,
+        old: &[char],
+        new: &[char],
+    ) -> Result<()> {
+        let is_open = self.composition.borrow().is_some();
+        if old != new && (is_open || self.is_there(context, cookie, old)?) {
+            self.put(context, cookie, old, new, new.len())?;
         }
+        self.end(cookie)
+    }
+
+    /// Backspace while nothing is open. true: the app deletes a letter by itself, and nothing else changes
+    unsafe fn erase(&self, context: &ITfContext, cookie: u32) -> Result<bool> {
+        let old = self.with(|m| m.shown.clone());
+        if self.waits.borrow().is_none() && !self.is_there(context, cookie, &old)? {
+            self.going.set(false);
+            return Ok(true);
+        }
+        let (new, before) = self.with(|m| {
+            m.line = None;
+            let _ = m.settings.typer.edit_backspace();
+            let (certain, open) = m.parts();
+            let before = m.settings.typer.before_cursor();
+            let near = before.len().saturating_sub(MAX_BEFORE as usize / 2);
+            ([certain, open].concat(), before[near..].to_vec())
+        });
+        self.going.set(self.with(|m| !m.shown.is_empty()));
+        if new[..] == old[..old.len().saturating_sub(1)] {
+            self.waits.replace(Some((before, Instant::now())));
+            return Ok(true);
+        }
+        self.close(context, cookie, &old, &new)?;
+        Ok(false)
     }
 
     unsafe fn end(&self, cookie: u32) -> Result<()> {
@@ -525,26 +630,84 @@ impl Service_Impl {
             }
             (old, word)
         });
-        // opening a word again closes the list of VS Code that Enter chooses from, so only do it for a change
-        if old != word && (was_open || self.open_again(context, cookie, &old)?) {
-            return self.show(context, cookie, &word, &[]);
+        if was_open || old != word {
+            self.close(context, cookie, &old, &word)?;
         }
-        self.end(cookie)
+        Ok(())
     }
 
     /// The cursor goes elsewhere, or somebody else types from now on
     pub fn leave(&self) {
-        self.follows.set(false);
+        self.work_off(true);
         let place = self.place.borrow().clone();
         unsafe { self.finish_before(place.as_ref(), Key::Other) };
     }
 
     /// The switch key was tapped
     pub fn next_reading(&self) {
+        self.work_off(true);
         let place = self.place.borrow().clone();
         if let Some(place) = place.filter(|_| self.is_composing()) {
             let _ = unsafe { self.change(&place, |s, c, cookie| s.switch(c, cookie)) };
         }
+    }
+
+    /// What to do before a key. true: this service takes it
+    fn asks(&self, context: Option<&ITfContext>, key: WPARAM, scan: LPARAM) -> bool {
+        const MOVES: [VIRTUAL_KEY; 8] = [
+            VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_HOME, VK_END, VK_PRIOR, VK_NEXT,
+        ];
+        let moves = MOVES.contains(&VIRTUAL_KEY(key.0 as u16));
+        let key = meaning(key, scan);
+        if key == Key::Modifier {
+            return false;
+        }
+        self.place.replace(context.cloned());
+        if let (Key::Char(c), Some(context)) = (key, context) {
+            if self.goes_to_app(c) {
+                let _ = unsafe { self.change(context, move |s, x, cookie| s.pass(x, cookie, c)) };
+                return false;
+            }
+        }
+        if key == Key::Backspace {
+            if !self.is_free() || self.composition.borrow().is_some() {
+                return true;
+            }
+            if let Some(context) = context.filter(|_| self.going.get()) {
+                let plain = Rc::new(Cell::new(true));
+                let answer = plain.clone();
+                let _ = unsafe {
+                    self.change(context, move |s, c, cookie| {
+                        answer.set(s.erase(c, cookie)?);
+                        Ok(())
+                    })
+                };
+                self.done.set(!plain.get());
+                return !plain.get();
+            }
+        }
+        if matches!(key, Key::Other | Key::Close) {
+            self.work_off(true);
+        }
+        if moves {
+            self.moved.set(true);
+        } else if matches!(key, Key::Other | Key::Close) {
+            self.moved.set(false);
+        }
+        if key == Key::Other && is_down(VK_CONTROL) {
+            self.shortcut.set(Some(Instant::now()));
+        }
+        unsafe { self.finish_before(context, key) };
+        let changes = match key {
+            Key::Other => !moves,
+            Key::Close => true,
+            Key::Backspace => true,
+            _ => false,
+        };
+        if changes {
+            self.with(|m| m.line = None);
+        }
+        matches!(key, Key::Char(_)) && context.is_some()
     }
 
     unsafe fn finish_before(&self, context: Option<&ITfContext>, key: Key) {
@@ -599,59 +762,25 @@ impl ITfTextInputProcessorEx_Impl for Service_Impl {
 impl ITfKeyEventSink_Impl for Service_Impl {
     fn OnSetFocus(&self, _: BOOL) -> Result<()> {
         self.moved.set(true);
+        self.waits.replace(None);
+        self.queue.take();
         self.with(|m| m.line = None);
         Ok(())
     }
 
     fn OnTestKeyDown(&self, context: Ref<ITfContext>, key: WPARAM, scan: LPARAM) -> Result<BOOL> {
-        const MOVES: [VIRTUAL_KEY; 8] = [
-            VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_HOME, VK_END, VK_PRIOR, VK_NEXT,
-        ];
         if !self.is_on() {
             self.leave();
             return Ok(false.into());
         }
-        let place = (unsafe { GetMessageTime() }, key.0);
-        let moves = MOVES.contains(&VIRTUAL_KEY(key.0 as u16));
-        let key = meaning(key, scan);
-        if let Key::Char(c) = key {
-            if self.goes_to_app(c) {
-                // Windows may ask twice about the same key
-                if let Some(context) = context.as_ref().filter(|_| self.passed.get() != place) {
-                    self.passed.set(place);
-                    let _ =
-                        unsafe { self.change(context, move |s, x, cookie| s.pass(x, cookie, c)) };
-                    self.shortcut.set(Some(Instant::now()));
-                }
-                return Ok(false.into());
-            }
+        // Windows may ask twice about the same key
+        let time = unsafe { GetMessageTime() };
+        let (last, code, takes) = self.asked.get();
+        if (last, code) == (time, key.0) {
+            return Ok(takes.into());
         }
-        if matches!(key, Key::Other | Key::Close | Key::Backspace) {
-            self.follows.set(false);
-        }
-        if moves {
-            self.moved.set(true);
-        } else if matches!(key, Key::Other | Key::Close) {
-            self.moved.set(false);
-        }
-        if key == Key::Other && is_down(VK_CONTROL) {
-            self.shortcut.set(Some(Instant::now()));
-        }
-        unsafe { self.finish_before(context.as_ref(), key) };
-        let changes = match key {
-            Key::Other => !moves,
-            Key::Close => true,
-            Key::Backspace => !self.is_composing(),
-            _ => false,
-        };
-        if changes {
-            self.with(|m| m.line = None);
-        }
-        let takes = match key {
-            Key::Char(_) => !context.is_none(),
-            Key::Backspace => self.is_composing(),
-            _ => false,
-        };
+        let takes = self.asks(context.as_ref(), key, scan);
+        self.asked.set((time, key.0, takes));
         Ok(takes.into())
     }
 
@@ -661,14 +790,25 @@ impl ITfKeyEventSink_Impl for Service_Impl {
 
     fn OnKeyDown(&self, context: Ref<ITfContext>, key: WPARAM, scan: LPARAM) -> Result<BOOL> {
         let key = meaning(key, scan);
-        if !self.is_on() || matches!(key, Key::Char(c) if self.goes_to_app(c)) {
-            return Ok(false.into());
-        }
-        unsafe { self.finish_before(context.as_ref(), key) };
-        let takes = matches!(key, Key::Char(_)) || key == Key::Backspace && self.is_composing();
-        let Some(context) = context.as_ref().filter(|_| takes) else {
+        let Some(context) = context
+            .as_ref()
+            .filter(|_| self.asked.get().2 && self.is_on())
+        else {
             return Ok(false.into());
         };
+        if self.done.take() {
+            return Ok(true.into());
+        }
+        if !self.is_free() || !self.has_caught_up(context) {
+            let mut queue = self.queue.borrow_mut();
+            match key {
+                Key::Backspace => drop(queue.pop()),
+                _ => queue.push(key),
+            }
+            drop(queue);
+            self.wait(LOOK);
+            return Ok(true.into());
+        }
         let done = unsafe { self.change(context, move |s, c, cookie| s.press(c, cookie, key)) };
         Ok(done.is_ok().into())
     }
