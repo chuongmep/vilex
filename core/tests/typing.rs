@@ -794,6 +794,45 @@ fn code_after_a_dot() {
     }
 }
 
+/// jira is not jỉa: names of developer tools stay as typed, alone and in a Vietnamese sentence, in any capitals
+#[test]
+fn tool_names_stay_as_typed() {
+    let tools = [
+        "dask", "dayjs", "druid", "hasura", "jax", "jest", "jira", "jre", "json", "neo4j", "odoo",
+        "tox", "xray",
+    ];
+    for guess in [false, true] {
+        let mut e = plain();
+        e.guess = guess;
+        for tool in tools {
+            let capital = tool[..1].to_uppercase() + &tool[1..];
+            for name in [tool.to_string(), capital, tool.to_uppercase()] {
+                for (keys, want) in [
+                    ("{} ", "{} "),
+                    ("dungf {}. ", "dùng {}. "),
+                    ("vaof {}, rooif ", "vào {}, rồi "),
+                    ("tajo ticket treen {} nhes ", "tạo ticket trên {} nhé "),
+                    ("{} ddang bij looix ", "{} đang bị lỗi "),
+                    ("open the {} board now ", "open the {} board now "),
+                ] {
+                    let keys = keys.replace("{}", &name);
+                    let got = simulate(&mut e, Kind::Vilex, &keys);
+                    assert_eq!(got, want.replace("{}", &name), "{keys}, guessing {guess}");
+                }
+            }
+        }
+    }
+    // words with nearly the same keys, and lôm côm
+    check_words(&[
+        ("giar vowf", "giả vờ"),
+        ("loom coom", "lôm côm"),
+        ("quay video loom", "quay video loom"),
+        ("rust tieenf", "rút tiền"),
+        ("nest chuwx", "nét chữ"),
+        ("xayr ra", "xảy ra"),
+    ]);
+}
+
 /// Names in code keep their letters although char, var, buf are also the keys of chả, vả, bù
 #[test]
 fn names_in_code_stay_as_typed() {
