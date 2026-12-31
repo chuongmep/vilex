@@ -27,12 +27,12 @@ def do(st):
         elif x[0]=='x': tap('ctrl','shift') if 0 else (ev('ctrl',1),nap(30),ev('shift',1),nap(30),ev('shift',0),nap(30),ev('ctrl',0),nap(500))
         elif x[0]=='k': tap(x[1],*x[2:],hold=30,after=90)
 with sync_playwright() as pw:
-    vilex(); b=Code(pw); p=b.p; b.kind(0)
+    vilex(); quiet('taskkill /f /im vilex.exe'); D=os.path.join(os.environ['APPDATA'],'vilex','chan-doan.txt'); open(D,'w').close(); S.Popen([VX,'--an']); time.sleep(2.5); b=Code(pw); p=b.p; b.kind(0)
     # a JavaScript file, so that there are brackets and suggestions
     tap('k','ctrl'); tap('m'); nap(900); typ('javascript'); nap(900); tap('\n'); nap(2500); shot(); b.kind(0); print('UI',ui(),hex(u.GetKeyboardLayout(0)&0xffffffff))
     for n,st in C:
         try:
-            b.ready(); b.clear(); nap(150); do(st); nap(500); g=p.evaluate(G); print('CODE',json.dumps([n,g.replace('\xa0',' ')],ensure_ascii=False)); tap('esc'); tap('esc')
+            b.ready(); b.clear(); nap(150); do(st); nap(500); g=p.evaluate(G); print('CODE',json.dumps([n,g.replace('\xa0',' ')],ensure_ascii=False)); tap('esc'); tap('esc'); n in('ngoac','sua tu cu') and print('DIAG',n,open(D).read())
         except Exception as e: print('ERR',n,repr(e)[:200])
     b.clear(); tap('f','ctrl'); nap(900); print('UI find',ui()); typ('tieengs vieetj '); nap(600); print('CODE',json.dumps(['o tim',p.evaluate("(document.activeElement.value||document.activeElement.textContent||'')")],ensure_ascii=False)); shot(); tap('esc'); nap(300)
     tap('p','ctrl','shift'); nap(900); print('UI lenh',ui()); typ('tieengs vieetj '); nap(600); print('CODE',json.dumps(['bang lenh',p.evaluate("(document.activeElement.value||'')")],ensure_ascii=False)); tap('esc'); nap(300)
@@ -40,4 +40,4 @@ with sync_playwright() as pw:
     for i,(n,t,s) in enumerate([('nhanh','tieengs vieetj quas',0),('cham','tieengs vieetj quas',1)]):
         f=os.path.join(TMP,f't{i}.txt'); typ(f"sc -enc utf8 $env:TEMP\\t{i}.txt '"); (slow(t,150) if s else typ(t)); nap(400); typ("'"); tap('\n'); nap(2500); print('CODE',json.dumps(['dong lenh '+n,open(f,encoding='utf-8-sig').read().strip() if os.path.exists(f) else None],ensure_ascii=False))
     shot(); os.path.exists(os.path.join(TMP,'t0.txt')); typ('cafs '); tap('1','ctrl'); nap(30); typ('vieetj quas '); nap(600); print('CODE',json.dumps(['ve o soan ngay',p.evaluate(G)],ensure_ascii=False)); print('UI cuoi',ui())
-    print('vilex',alive()); os._exit(0)
+    print('DIAG',open(D).read()); print('vilex',alive()); os._exit(0)

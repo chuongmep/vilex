@@ -77,6 +77,8 @@ pub unsafe fn follow(front: Ptr, viet: bool) -> bool {
             return false;
         }
         TOLD.set((service, on));
+        let who = if on { "service" } else { "hook" };
+        with(|a| a.diagnose(&format!("VS Code: the {who} types")));
     }
     TOLD.get().1
 }
