@@ -107,8 +107,8 @@ pub struct Service {
     waits: RefCell<Option<(Vec<char>, Instant)>>,
     /// keys that came meanwhile
     queue: RefCell<Vec<Key>>,
-    /// time and code of the last key that Windows asked about, and the answer
-    asked: Cell<(i32, usize, bool)>,
+    /// Time and code of the key that Windows asked about, and the answer. VS Code hands over keys without asking first
+    asked: Cell<Option<(i32, usize, bool)>>,
     /// that key is done already
     done: Cell<bool>,
     window: RefCell<Option<Window>>,
@@ -652,6 +652,15 @@ impl Service_Impl {
         }
     }
 
+    /// The same as asks, but only does it once for a key
+    fn answer(&self, context: Option<&ITfContext>, key: WPARAM, scan: LPARAM) -> bool {
+        let time = unsafe { GetMessageTime() };
+        match self.asked.take() {
+            Some((last, code, takes)) if (last, code) == (time, key.0) => takes,
+            _ => self.asks(context, key, scan),
+        }
+    }
+
     /// What to do before a key. true: this service takes it
     fn asks(&self, context: Option<&ITfContext>, key: WPARAM, scan: LPARAM) -> bool {
         const MOVES: [VIRTUAL_KEY; 8] = [
@@ -773,14 +782,9 @@ impl ITfKeyEventSink_Impl for Service_Impl {
             self.leave();
             return Ok(false.into());
         }
-        // Windows may ask twice about the same key
-        let time = unsafe { GetMessageTime() };
-        let (last, code, takes) = self.asked.get();
-        if (last, code) == (time, key.0) {
-            return Ok(takes.into());
-        }
-        let takes = self.asks(context.as_ref(), key, scan);
-        self.asked.set((time, key.0, takes));
+        let takes = self.answer(context.as_ref(), key, scan);
+        self.asked
+            .set(Some((unsafe { GetMessageTime() }, key.0, takes)));
         Ok(takes.into())
     }
 
@@ -789,11 +793,13 @@ impl ITfKeyEventSink_Impl for Service_Impl {
     }
 
     fn OnKeyDown(&self, context: Ref<ITfContext>, key: WPARAM, scan: LPARAM) -> Result<BOOL> {
+        if !self.is_on() {
+            self.leave();
+            return Ok(false.into());
+        }
+        let takes = self.answer(context.as_ref(), key, scan);
         let key = meaning(key, scan);
-        let Some(context) = context
-            .as_ref()
-            .filter(|_| self.asked.get().2 && self.is_on())
-        else {
+        let Some(context) = context.as_ref().filter(|_| takes) else {
             return Ok(false.into());
         };
         if self.done.take() {

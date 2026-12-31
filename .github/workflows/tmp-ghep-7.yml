@@ -1,5 +1,5 @@
-name: tmp-ghep-6
-on: { push: { branches: [claude/project-thread-fpzuo0], paths: [.github/workflows/tmp-ghep-6.yml] } }
+name: tmp-ghep-7
+on: { push: { branches: [claude/project-thread-fpzuo0], paths: [.github/workflows/tmp-ghep-7.yml] } }
 permissions: { contents: read }
 jobs:
   build:
@@ -22,8 +22,8 @@ jobs:
         include:
           - { app: "vscode", part: 0, of: 1, secs: 900, ver: both, pkg: "probe", only: "" }
           - { app: "vscode", part: 0, of: 1, secs: 900, ver: both, pkg: "probe_60", only: "" }
-          - { app: "vscode", part: 0, of: 1, secs: 900, ver: main, pkg: "probe", only: "" }
-          - { app: "vscode", part: 0, of: 1, secs: 900, ver: main, pkg: "probe_60", only: "" }
+          - { app: "vscode", part: 0, of: 1, secs: 900, ver: main, pkg: "probe_120", only: "" }
+          - { app: "vscode", part: 0, of: 1, secs: 900, ver: both, pkg: "probe_120", only: "" }
           - { app: "vscode", part: 11, of: 40, secs: 1500, ver: both, pkg: "", only: "" }
           - { app: "vscode", part: 12, of: 40, secs: 1500, ver: both, pkg: "", only: "" }
     name: ${{ matrix.ver }} ${{ matrix.app }} ${{ matrix.pkg }} ${{ matrix.part }}
