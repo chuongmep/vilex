@@ -177,10 +177,16 @@ pub fn start_anew() {
     }
 }
 
-/// A key gave the text more than one cursor, or only one again
-pub fn many_cursors(many: bool) {
+/// A shortcut is on its way to the app. many: it gives the text more than one cursor, or only one again
+pub fn shortcut(many: Option<bool>) {
     if let Some(service) = SERVICE.with_borrow(|s| s.clone()) {
-        service.many.set(many);
+        service.leave();
+        service.shortcut.set(Some(Instant::now()));
+        service.with(|m| m.line = None);
+        service.moved.set(false);
+        if let Some(many) = many {
+            service.many.set(many);
+        }
     }
 }
 
@@ -455,7 +461,8 @@ impl Service_Impl {
     }
 
     /// Changes the unfinished word from old to new. The first letters of new are certain and leave the composition.
-    /// The composition always holds the whole word: VS Code gets it wrong when it starts inside a word typed just before
+    /// A new composition holds the whole word, because VS Code gets it wrong when it starts inside a word typed just
+    /// before. And it does not give up its first letters at once, because VS Code would lose them
     unsafe fn put(
         &self,
         context: &ITfContext,
@@ -464,9 +471,17 @@ impl Service_Impl {
         new: &[char],
         certain: usize,
     ) -> Result<()> {
+        let (mut new, mut certain) = (new, certain);
         if self.composition.borrow().is_none() {
             if old == new {
                 return Ok(());
+            }
+            let mut old = old;
+            if old.starts_with(&new[..certain]) {
+                (old, new) = (&old[certain..], &new[certain..]);
+                certain = 0;
+            } else {
+                certain = new.len();
             }
             let place = selection(context, cookie)?;
             if !old.is_empty() {

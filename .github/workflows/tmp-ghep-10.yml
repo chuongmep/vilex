@@ -1,5 +1,5 @@
-name: tmp-ghep-9
-on: { push: { branches: [claude/project-thread-fpzuo0], paths: [.github/workflows/tmp-ghep-9.yml] } }
+name: tmp-ghep-10
+on: { push: { branches: [claude/project-thread-fpzuo0], paths: [.github/workflows/tmp-ghep-10.yml] } }
 permissions: { contents: read }
 jobs:
   build:

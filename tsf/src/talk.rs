@@ -14,8 +14,9 @@ const CLASS: PCWSTR = w!("VilexTsf1");
 const ON: u32 = WM_APP + 1;
 /// The switch key was tapped
 const SWITCH: u32 = WM_APP + 2;
-/// wparam 1: a shortcut added a cursor, 0: Esc leaves only one. VS Code does not hand shortcuts to this service
-const CURSORS: u32 = WM_APP + 3;
+/// A shortcut or Esc comes next, and VS Code does not hand it to this service.
+/// wparam 1: it adds a cursor, 0: it leaves only one, 2: neither
+const SHORTCUT: u32 = WM_APP + 3;
 
 thread_local! {
     /// a window of the desktop app, while it wants this service to type
@@ -92,7 +93,11 @@ unsafe extern "system" fn on_message(
             APP.set(HWND::default());
         }
         SWITCH => service::next_reading(),
-        CURSORS => service::many_cursors(wparam.0 == 1),
+        SHORTCUT => service::shortcut(match wparam.0 {
+            0 => Some(false),
+            1 => Some(true),
+            _ => None,
+        }),
         _ => return DefWindowProcW(window, message, wparam, lparam),
     }
     LRESULT(0)
