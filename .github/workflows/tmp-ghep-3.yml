@@ -1,5 +1,5 @@
-name: tmp-ghep-2
-on: { push: { branches: [claude/project-thread-fpzuo0], paths: [.github/workflows/tmp-ghep-2.yml] } }
+name: tmp-ghep-3
+on: { push: { branches: [claude/project-thread-fpzuo0], paths: [.github/workflows/tmp-ghep-3.yml] } }
 permissions: { contents: read }
 jobs:
   build:
@@ -24,7 +24,7 @@ jobs:
     name: ${{ matrix.ver }} ${{ matrix.app }} ${{ matrix.pkg }} ${{ matrix.part }}
     runs-on: windows-2025
     timeout-minutes: 75
-    env: { APP: "${{ matrix.app }}", PART: "${{ matrix.part }}", OF: "${{ matrix.of }}", PKG: "${{ matrix.pkg }}", ONLY: "${{ matrix.only }}", SECS: "${{ matrix.secs }}", VER: "${{ matrix.ver }}", LOG: "", PROBE: "${{ startsWith(matrix.pkg, 'probe') && 'ma.py' || '' }}", DL: "${{ github.workspace }}/dl" }
+    env: { APP: "${{ matrix.app }}", PART: "${{ matrix.part }}", OF: "${{ matrix.of }}", PKG: "${{ matrix.pkg }}", ONLY: "${{ matrix.only }}", SECS: "${{ matrix.secs }}", VER: "${{ matrix.ver }}", LOG: "", PROBE: "${{ matrix.pkg == 'probe2' && 'diag.py' || startsWith(matrix.pkg, 'probe') && 'ma.py' || '' }}", DL: "${{ github.workspace }}/dl" }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
