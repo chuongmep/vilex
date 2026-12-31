@@ -117,7 +117,65 @@ unsafe fn read(automation: Ptr) -> Around {
     let all = pattern.get(DOCUMENT_RANGE)?;
     let before = stretch(&cursor, START, -MAX_BEFORE, &all)?;
     let after = stretch(&cursor, END, MAX_AFTER, &all)?;
-    Some((before, after))
+    // Before the first letter there is no word to go on with, and the text after may be a hint that goes away: VS Code
+    // answers with "The editor is not accessible at this time", and empty boxes of a page with their label
+    if before.is_empty() && !after.is_empty() {
+        return None;
+    }
+    let new_word = before.ends_with(char::is_whitespace) || before.is_empty();
+    (new_word || touches_letter(&cursor)?).then_some((before, after))
+}
+
+/// Many chat boxes draw a hint such as "Write a message" with CSS, and browsers pass it off as text before the cursor.
+/// The cursor on the screen is then not right after its last letter. true if the app does not tell where the cursor is
+unsafe fn touches_letter(cursor: &Object) -> Option<bool> {
+    let Some(&at) = places(cursor)?.first() else {
+        return Some(true);
+    };
+    let letter = moved(cursor, START, -1)?;
+    let mut found = places(&letter)?;
+    // Firefox only starts to work out where letters are when asked for the first time, and answers with nothing
+    for _ in 0..5 {
+        if !found.is_empty() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+        found = places(&letter)?;
+    }
+    Some(found.iter().any(|place| follows(at, *place)))
+}
+
+/// Where a text is on the screen: left, top, width, height
+type Place = [f64; 4];
+
+/// The cursor stands right after this letter. The hint has letters without a width
+fn follows(cursor: Place, letter: Place) -> bool {
+    let [x, y, _, height] = cursor;
+    let [left, top, width, letter_height] = letter;
+    let gap = (left + width - x).abs();
+    width > 1.0 && gap <= height / 4.0 && y < top + letter_height && top < y + height
+}
+
+/// One place for each line of the text
+unsafe fn places(range: &Object) -> Option<Vec<Place>> {
+    const GET_BOUNDING_RECTANGLES: usize = 10;
+    type GetPlaces = unsafe extern "system" fn(Ptr, *mut *mut SafeArray) -> i32;
+    let get_places: GetPlaces = com_method(range.0, GET_BOUNDING_RECTANGLES);
+    let mut array = null_mut();
+    if get_places(range.0, &mut array) < 0 {
+        return None;
+    }
+    if array.is_null() {
+        return Some(vec![]);
+    }
+    let SafeArray { data, len, .. } = *array;
+    let places = if data.is_null() {
+        vec![]
+    } else {
+        std::slice::from_raw_parts(data as *const Place, len as usize / 4).to_vec()
+    };
+    SafeArrayDestroy(array);
+    Some(places)
 }
 
 unsafe fn text_pattern(element: &Object) -> Option<Object> {
@@ -139,21 +197,25 @@ unsafe fn compare(a: &Object, end: i32, b: &Object, other: i32) -> Option<i32> {
     (compare(a.0, end, b.0, other, &mut order) >= 0).then_some(order)
 }
 
-/// The text from the cursor to this many characters away, without leaving the box: a web page may have more text around it
-unsafe fn stretch(cursor: &Object, end: i32, by: i32, all: &Object) -> Option<String> {
+/// A copy of the range with this end moved by so many characters
+unsafe fn moved(range: &Object, end: i32, by: i32) -> Option<Object> {
     const CLONE: usize = 3;
     const MOVE_ENDPOINT_BY_UNIT: usize = 14;
-    const MOVE_ENDPOINT_BY_RANGE: usize = 15;
     const TEXT_UNIT_CHARACTER: i32 = 0;
     type ByUnit = unsafe extern "system" fn(Ptr, i32, i32, i32, *mut i32) -> i32;
+
+    let copy = range.get(CLONE)?;
+    let by_unit: ByUnit = com_method(copy.0, MOVE_ENDPOINT_BY_UNIT);
+    let mut count = 0;
+    (by_unit(copy.0, end, TEXT_UNIT_CHARACTER, by, &mut count) >= 0).then_some(copy)
+}
+
+/// The text from the cursor to this many characters away, without leaving the box: a web page may have more text around it
+unsafe fn stretch(cursor: &Object, end: i32, by: i32, all: &Object) -> Option<String> {
+    const MOVE_ENDPOINT_BY_RANGE: usize = 15;
     type ByRange = unsafe extern "system" fn(Ptr, i32, Ptr, i32) -> i32;
 
-    let range = cursor.get(CLONE)?;
-    let by_unit: ByUnit = com_method(range.0, MOVE_ENDPOINT_BY_UNIT);
-    let mut moved = 0;
-    if by_unit(range.0, end, TEXT_UNIT_CHARACTER, by, &mut moved) < 0 {
-        return None;
-    }
+    let range = moved(cursor, end, by)?;
     if compare(&range, end, all, end)? * by.signum() > 0 {
         let by_range: ByRange = com_method(range.0, MOVE_ENDPOINT_BY_RANGE);
         if by_range(range.0, end, all.0, end) < 0 {
@@ -178,4 +240,21 @@ unsafe fn text(range: &Object) -> Option<String> {
     let text = String::from_utf16_lossy(units);
     SysFreeString(string);
     Some(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Measured in Edge and Firefox
+    #[test]
+    fn a_hint_is_not_text_before_the_cursor() {
+        let cursor = [205.0, 100.0, 1.0, 26.0];
+        assert!(follows(cursor, [193.0, 100.0, 12.0, 26.0]));
+        assert!(!follows(cursor, [193.0, 100.0, 1.0, 26.0]));
+        let at_the_start = [20.0, 107.0, 1.0, 26.0];
+        assert!(!follows(at_the_start, [189.0, 107.0, 13.0, 26.0]));
+        let next_line = [189.0, 155.0, 1.0, 26.0];
+        assert!(!follows(next_line, [177.0, 107.0, 12.0, 26.0]));
+    }
 }
