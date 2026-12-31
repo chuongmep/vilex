@@ -97,15 +97,15 @@ pub unsafe fn tell_shortcut(vk: u16, ctrl: bool, alt: bool, shift: bool) {
     const VK_DOWN: u16 = 0x28;
     const VK_F2: u16 = 0x71;
     let is = |letter: u8| vk == letter as u16;
-    let cursors = match vk {
-        VK_ESCAPE => 0,
-        VK_UP | VK_DOWN if ctrl && alt => 1,
-        VK_F2 if ctrl => 1,
-        _ if ctrl && (is(b'D') || shift && is(b'L')) => 1,
-        _ if ctrl || alt => 2,
-        _ => return,
+    if !ctrl && !alt {
+        return;
+    }
+    let adds_cursor = match vk {
+        VK_UP | VK_DOWN => ctrl && alt,
+        VK_F2 => ctrl,
+        _ => ctrl && (is(b'D') || shift && is(b'L')),
     };
-    PostMessageW(TOLD.get().0, WM_SHORTCUT, cursors, 0);
+    PostMessageW(TOLD.get().0, WM_SHORTCUT, adds_cursor as usize, 0);
 }
 
 // ---- adding and removing

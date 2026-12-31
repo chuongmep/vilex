@@ -14,8 +14,7 @@ const CLASS: PCWSTR = w!("VilexTsf1");
 const ON: u32 = WM_APP + 1;
 /// The switch key was tapped
 const SWITCH: u32 = WM_APP + 2;
-/// A shortcut or Esc comes next, and VS Code does not hand it to this service.
-/// wparam 1: it adds a cursor, 0: it leaves only one, 2: neither
+/// A shortcut comes next, and VS Code does not hand it to this service. wparam 1: it adds a cursor
 const SHORTCUT: u32 = WM_APP + 3;
 
 thread_local! {
@@ -93,11 +92,7 @@ unsafe extern "system" fn on_message(
             APP.set(HWND::default());
         }
         SWITCH => service::next_reading(),
-        SHORTCUT => service::shortcut(match wparam.0 {
-            0 => Some(false),
-            1 => Some(true),
-            _ => None,
-        }),
+        SHORTCUT => service::shortcut(wparam.0 == 1),
         _ => return DefWindowProcW(window, message, wparam, lparam),
     }
     LRESULT(0)
