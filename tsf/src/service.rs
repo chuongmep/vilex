@@ -8,8 +8,10 @@ use vilex_core::{
     typer::{is_word, Typer},
 };
 use windows::Win32::Foundation::*;
+use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::TextServices::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
 use windows_core::*;
 
 static MODEL: &[u8] = include_bytes!("../../model/ship.bin");
@@ -50,6 +52,9 @@ pub struct Service {
     client: Cell<u32>,
     mind: RefCell<Option<Mind>>,
     composition: RefCell<Option<ITfComposition>>,
+    /// where the composition is
+    place: RefCell<Option<ITfContext>>,
+    mouse: Cell<HHOOK>,
 }
 
 // SAFETY: registered as an apartment service, so Windows calls and releases it only on the thread that made it
@@ -58,6 +63,30 @@ unsafe impl Sync for Service {}
 // SAFETY: always a synchronous session, which runs on the thread that asks for it
 unsafe impl Send for Session {}
 unsafe impl Sync for Session {}
+
+thread_local! {
+    static SERVICE: RefCell<Option<ComObject<Service>>> = const { RefCell::new(None) };
+}
+
+/// Some apps leave the cursor where it is when a click comes in the middle of a composition, so end it first
+unsafe extern "system" fn on_mouse(code: i32, message: WPARAM, about: LPARAM) -> LRESULT {
+    const PRESSES: [u32; 6] = [
+        WM_LBUTTONDOWN,
+        WM_RBUTTONDOWN,
+        WM_MBUTTONDOWN,
+        WM_NCLBUTTONDOWN,
+        WM_NCRBUTTONDOWN,
+        WM_NCMBUTTONDOWN,
+    ];
+    if code == HC_ACTION as i32 && PRESSES.contains(&(message.0 as u32)) {
+        let service = SERVICE.with_borrow(|s| s.clone());
+        if let Some(service) = service {
+            let place = service.place.borrow().clone();
+            service.finish_before(place.as_ref(), Key::Other);
+        }
+    }
+    CallNextHookEx(None, code, message, about)
+}
 
 type Work = Box<dyn FnOnce(u32) -> Result<()>>;
 
@@ -230,6 +259,7 @@ impl Service_Impl {
         let start: ITfContextComposition = context.cast()?;
         let composition = start.StartComposition(cookie, &place, &sink)?;
         self.composition.replace(Some(composition));
+        self.place.replace(Some(context.clone()));
         Ok(())
     }
 
@@ -318,6 +348,9 @@ impl ITfTextInputProcessor_Impl for Service_Impl {
 
     fn Deactivate(&self) -> Result<()> {
         self.composition.replace(None);
+        self.place.replace(None);
+        SERVICE.set(None);
+        let _ = unsafe { UnhookWindowsHookEx(self.mouse.take()) };
         if let Some(threads) = self.threads.take() {
             let keys: ITfKeystrokeMgr = threads.cast()?;
             unsafe { keys.UnadviseKeyEventSink(self.client.get())? };
@@ -335,6 +368,10 @@ impl ITfTextInputProcessorEx_Impl for Service_Impl {
         let sink: ITfKeyEventSink = self.to_interface();
         unsafe { keys.AdviseKeyEventSink(client, &sink, true)? };
         self.threads.replace(Some(threads.clone()));
+        SERVICE.set(Some(self.to_object()));
+        let hook =
+            unsafe { SetWindowsHookExW(WH_MOUSE, Some(on_mouse), None, GetCurrentThreadId()) };
+        self.mouse.set(hook.unwrap_or_default());
         Ok(())
     }
 }

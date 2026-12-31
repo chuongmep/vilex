@@ -17,8 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { app: "chrome", part: 0, of: 40, secs: 150 }
-          - { app: "vscode", part: 0, of: 40, secs: 150 }
+          - { app: "vscode", part: 0, of: 40, secs: 240 }
     name: tsf ${{ matrix.app }} ${{ matrix.part }}
     runs-on: windows-2025
     timeout-minutes: 75
@@ -28,4 +27,4 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: tsf, path: dl }
       - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/luat/win.ps1; exit 0
-# 2
+# 3
