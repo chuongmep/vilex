@@ -18,6 +18,8 @@ static MODEL: &[u8] = include_bytes!("../../model/ship.bin");
 /// Same amounts as in the desktop app
 const MAX_BEFORE: i32 = 64;
 const MAX_AFTER: i32 = 16;
+/// Milliseconds without a key. By then the app shows all that was typed
+const REST: u32 = 100;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Key {
@@ -57,6 +59,7 @@ pub struct Service {
     mouse: Cell<HHOOK>,
     /// the composition ended after the last key, but the next one may go on with the word
     going: Cell<bool>,
+    timer: Cell<usize>,
 }
 
 // SAFETY: registered as an apartment service, so Windows calls and releases it only on the thread that made it
@@ -92,6 +95,16 @@ unsafe extern "system" fn on_mouse(code: i32, message: WPARAM, about: LPARAM) ->
         }
     }
     CallNextHookEx(None, code, message, about)
+}
+
+unsafe extern "system" fn on_rest(_: HWND, _: u32, timer: usize, _: u32) {
+    let _ = KillTimer(None, timer);
+    if let Some(service) = SERVICE.with_borrow(|s| s.clone()) {
+        if service.timer.get() == timer {
+            service.timer.set(0);
+            service.rest();
+        }
+    }
 }
 
 type Work = Box<dyn FnOnce(u32) -> Result<()>>;
@@ -187,9 +200,25 @@ impl Service_Impl {
         self.composition.borrow().is_some() || self.going.get()
     }
 
-    /// Trial: leaves no composition open between two keys
-    fn is_short(&self) -> bool {
-        std::env::var_os("VILEX_TSF").is_some_and(|v| v == "short")
+    /// Ends the composition while nobody types. VS Code ignores a click as long as there is one
+    unsafe fn rest(&self) {
+        let Some(place) = self.place.borrow().clone() else {
+            return;
+        };
+        let _ = self.change(&place, |s, _, cookie| {
+            if let Some(composition) = s.composition.take() {
+                composition.EndComposition(cookie)?;
+                s.going.set(true);
+            }
+            Ok(())
+        });
+    }
+
+    unsafe fn wait_for_rest(&self) {
+        let _ = KillTimer(None, self.timer.take());
+        if self.composition.borrow().is_some() {
+            self.timer.set(SetTimer(None, 0, REST, Some(on_rest)));
+        }
     }
 
     /// Goes on with the word of the last key. Says whether it still stands before the cursor
@@ -352,12 +381,7 @@ impl Service_Impl {
         });
         note(format_args!("{key:?} {certain:?} {open:?}"));
         self.show(context, cookie, &certain, &open)?;
-        if self.is_short() && !open.is_empty() {
-            if let Some(composition) = self.composition.take() {
-                composition.EndComposition(cookie)?;
-            }
-            self.going.set(true);
-        }
+        self.wait_for_rest();
         Ok(())
     }
 
