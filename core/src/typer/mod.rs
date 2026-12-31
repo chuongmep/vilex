@@ -64,6 +64,8 @@ pub struct Typer {
     ctx: Vec<(String, Lang)>,
     /// the method of the guesser at the latest key
     method: Method,
+    /// This person types marks as digits
+    digits: bool,
     /// how long this has been English, kept across punctuation
     english: u8,
     /// None: nothing is saved for undo
@@ -254,7 +256,8 @@ impl Typer {
         if text.is_ascii() {
             return text.to_string();
         }
-        to_keys(text, self.kind == Kind::Vni || self.method == Method::Vni)
+        let vni = self.kind == Kind::Vni || self.method == Method::Vni || self.digits;
+        to_keys(text, vni)
     }
 
     /// Start and end of the word with the cursor, not reaching into the part handed to the app
@@ -429,6 +432,7 @@ impl Typer {
 
     fn letter(&mut self, engine: &Engine, key: char) {
         self.method = engine.method;
+        self.digits = engine.types_digits() == Some(true);
         let mut word = self.current_or_open(engine);
         if word.locked {
             word.locked = false;

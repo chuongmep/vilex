@@ -270,15 +270,25 @@ unsafe extern "C" fn on_capabilities(_: Ptr, capabilities: c_uint, _: Ptr) {
 }
 
 /// The app tells the text around its cursor, after a click for example. Each letter from Vilex brings such a message too,
-/// sometimes a few letters late, so only text that Vilex did not just make means that the cursor went elsewhere
-unsafe extern "C" fn on_text(_: Ptr, text: Ptr, cursor: c_uint, _anchor: c_uint, _: Ptr) {
+/// sometimes a few letters late, so only text that Vilex did not just make means that the cursor went elsewhere.
+/// The next letter replaces selected text, so then there is no word to go on with. Kate selects all without a word to
+/// Vilex about Ctrl+A
+unsafe extern "C" fn on_text(_: Ptr, text: Ptr, cursor: c_uint, anchor: c_uint, _: Ptr) {
+    let is_selected = cursor != anchor;
     let text = CStr::from_ptr(ibus_text_get_text(text)).to_string_lossy();
-    let before: String = text.chars().take(cursor as usize).collect();
-    AFTER.set(text.chars().skip(cursor as usize).take(MAX_AFTER).collect());
+    let cursor = if is_selected { 0 } else { cursor as usize };
+    let before: String = text.chars().take(cursor).collect();
+    let after = text.chars().skip(cursor).take(MAX_AFTER);
+    AFTER.set(if is_selected {
+        String::new()
+    } else {
+        after.collect()
+    });
     if TARGET.with_borrow(Target::way) != Way::Preedit {
         with(|a| {
             let known = a.typer.before_cursor();
-            if known.is_empty() || !TRAIL.with_borrow(|trail| trail.leads_to(known, &before)) {
+            let is_known = |trail: &Trail| trail.leads_to(known, &before);
+            if is_selected || known.is_empty() || !TRAIL.with_borrow(is_known) {
                 a.forgetting("the cursor moved");
                 a.typer.forget();
             }
@@ -554,10 +564,9 @@ unsafe fn handle_key_directly(engine: Ptr, key: Key, way: Way) -> bool {
     }
     let in_word = with(|a| a.typer.cur.is_some());
     let after = with(|a| a.typer.before_cursor().last().copied());
-    let edit = with(|a| {
-        TRAIL.with_borrow_mut(|trail| trail.leave(a.typer.before_cursor()));
-        a.press(key)
-    });
+    let known = with(|a| a.typer.before_cursor().to_vec());
+    TRAIL.with_borrow_mut(|trail| trail.leave(&known));
+    let edit = with(|a| a.press(key));
     // Letters that Vilex leaves alone also go through it, because a key handed back can reach the app after the next fix
     let edit = edit.or_else(|| match key {
         Key::Char(c) if in_word || is_word(c) || c == ' ' && after.is_some() => Some(Edit {
@@ -575,6 +584,10 @@ unsafe fn handle_key_directly(engine: Ptr, key: Key, way: Way) -> bool {
         BEFORE.take();
         return false;
     };
+    // Kate tells the text after each Backspace, before the new letters are there
+    for left in (known.len().saturating_sub(edit.delete)..known.len()).rev() {
+        TRAIL.with_borrow_mut(|trail| trail.leave(&known[..left]));
+    }
     // Kate puts the second bracket there itself, and only steps over it when the key arrives as a key
     let mut edit = edit;
     let own_key = way == Way::Backspace && without_key(&mut edit, key);
