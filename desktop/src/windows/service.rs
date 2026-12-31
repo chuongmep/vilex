@@ -12,7 +12,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
     ptr::{null, null_mut},
-    sync::atomic::{AtomicUsize, Ordering::Relaxed},
+    sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed},
 };
 
 /// Empty when this build has no service, see build.rs
@@ -32,6 +32,9 @@ pub const REMOVE: &str = "--go-vscode";
 
 /// The window whose cursor is in an editor of VS Code, 0 if none. The thread of password.rs keeps it
 pub static EDITOR: AtomicUsize = AtomicUsize::new(0);
+
+/// The service was let into the apps
+pub static ACTIVE: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
     /// the window of the service told last, and what it was told
@@ -54,17 +57,9 @@ unsafe fn find(app: Ptr) -> Ptr {
     }
 }
 
-/// The service is in this app
-pub unsafe fn is_in(app: Ptr) -> bool {
-    !DLL.is_empty() && !app.is_null() && !find(app).is_null()
-}
-
 /// Before each key: tells the service in the window in use whether it types. true: it does, and the hook must not.
 /// The message comes before the key, because Windows hands out posted messages first
 pub unsafe fn follow(front: Ptr, viet: bool) -> bool {
-    if DLL.is_empty() {
-        return false;
-    }
     let (told, was_on) = TOLD.get();
     let on = viet && EDITOR.load(Relaxed) == front as usize;
     // the service was told to stay quiet when it started
@@ -166,9 +161,15 @@ unsafe fn call(dll: &Path, name: &[u8], number: i32) -> bool {
 
 /// Lets the service into the apps of this session, or takes it out again
 pub fn activate(on: bool) {
-    if let Some(dll) = installed().filter(|_| !DLL.is_empty()) {
-        unsafe { call(&dll, b"VilexActivate\0", on as i32) };
-    }
+    let Some(dll) = installed().filter(|_| !DLL.is_empty()) else {
+        return;
+    };
+    // Windows ignores this from the thread that has the windows of Vilex
+    let change = std::thread::spawn(move || unsafe { call(&dll, b"VilexActivate\0", on as i32) });
+    let done = change.join().unwrap_or(false);
+    ACTIVE.store(on && done, Relaxed);
+    let word = if done { "ok" } else { "failed" };
+    with(|a| a.diagnose(&format!("service for VS Code, on {on}: {word}")));
 }
 
 /// Asks Windows to run this program as administrator, which then adds or removes the service

@@ -15,6 +15,6 @@ def act(t):
 def go(p,b,t):
     b.ready(); b.clear(); typ('tieng viet'); nap(500); b.at(5); typ('s'); nap(600); print('DIAG',t,repr(b.text()))
 with sync_playwright() as pw:
-    vilex(); look('start'); b=Code(pw); b.kind(0); nap(500); look('code'); go(b.p,b,'first'); look('typed')
-    act('python'); nap(1500); look('after act'); b.kind(0); go(b.p,b,'second'); look('end')
+    vilex(); quiet('taskkill /f /im vilex.exe'); D=os.path.join(os.environ['APPDATA'],'vilex','chan-doan.txt'); open(D,'w').close(); S.Popen([VX,'--an']); time.sleep(2.5); look('start'); print('DIAG',open(D).read()); b=Code(pw); b.kind(0); nap(500); look('code'); go(b.p,b,'first'); look('typed')
+    act('python'); nap(1500); look('after act'); b.kind(0); go(b.p,b,'second'); look('end'); print('DIAG',open(D).read())
     os._exit(0)

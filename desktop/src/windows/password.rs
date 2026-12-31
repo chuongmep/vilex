@@ -164,7 +164,7 @@ unsafe fn check_focus(automation: Ptr) {
     let bar = element.is_some_and(|e| {
         is_browser_window(window) && is_text_box(e) && is_in_page(automation, e) == Some(false)
     });
-    let editor = service::is_in(window as Ptr) && element.is_some_and(|e| is_editor(e));
+    let editor = service::ACTIVE.load(Relaxed) && element.is_some_and(|e| is_editor(e));
     service::EDITOR.store(mark(editor), Relaxed);
     if moves == MOVES.load(Relaxed) {
         ADDRESS_BAR.store(mark(bar), Relaxed);
