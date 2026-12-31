@@ -55,6 +55,8 @@ pub struct Service {
     /// where the composition is
     place: RefCell<Option<ITfContext>>,
     mouse: Cell<HHOOK>,
+    /// the composition ended after the last key, but the next one may go on with the word
+    going: Cell<bool>,
 }
 
 // SAFETY: registered as an apartment service, so Windows calls and releases it only on the thread that made it
@@ -80,6 +82,10 @@ unsafe extern "system" fn on_mouse(code: i32, message: WPARAM, about: LPARAM) ->
     ];
     if code == HC_ACTION as i32 && PRESSES.contains(&(message.0 as u32)) {
         let service = SERVICE.with_borrow(|s| s.clone());
+        note(format_args!(
+            "mouse, composing {:?}",
+            service.as_ref().map(|s| s.is_composing())
+        ));
         if let Some(service) = service {
             let place = service.place.borrow().clone();
             service.finish_before(place.as_ref(), Key::Other);
@@ -178,7 +184,42 @@ unsafe fn put_cursor_behind(context: &ITfContext, cookie: u32, range: &ITfRange)
 
 impl Service_Impl {
     fn is_composing(&self) -> bool {
-        self.composition.borrow().is_some()
+        self.composition.borrow().is_some() || self.going.get()
+    }
+
+    /// Trial: leaves no composition open between two keys
+    fn is_short(&self) -> bool {
+        std::env::var_os("VILEX_TSF").is_some_and(|v| v == "short")
+    }
+
+    /// Goes on with the word of the last key. Says whether it still stands before the cursor
+    unsafe fn go_on(&self, context: &ITfContext, cookie: u32) -> Result<bool> {
+        if !self.going.take() {
+            return Ok(false);
+        }
+        let shown = self.with(|m| m.shown.clone());
+        let place = selection(context, cookie)?;
+        let mut moved = 0;
+        if !place.IsEmpty(cookie)?.as_bool() {
+            return Ok(false);
+        }
+        place.ShiftStart(cookie, -units(&shown), &mut moved, std::ptr::null())?;
+        let there = read(&place, cookie);
+        if there != shown {
+            note(format_args!("{shown:?} is not there but {there:?}"));
+            return Ok(false);
+        }
+        self.start(context, cookie, &place)?;
+        Ok(true)
+    }
+
+    unsafe fn start(&self, context: &ITfContext, cookie: u32, place: &ITfRange) -> Result<()> {
+        let sink: ITfCompositionSink = self.to_interface();
+        let start: ITfContextComposition = context.cast()?;
+        let composition = start.StartComposition(cookie, place, &sink)?;
+        self.composition.replace(Some(composition));
+        self.place.replace(Some(context.clone()));
+        Ok(())
     }
 
     fn with<R>(&self, f: impl FnOnce(&mut Mind) -> R) -> R {
@@ -237,7 +278,13 @@ impl Service_Impl {
             near.ShiftEnd(cookie, MAX_AFTER, &mut moved, std::ptr::null())?;
             after = read(&near, cookie);
         }
-        note(format_args!("around the cursor {before:?} {after:?}"));
+        let mut from = (0, 0);
+        if let Ok(place) = place.cast::<ITfRangeACP>() {
+            place.GetExtent(&mut from.0, &mut from.1)?;
+        }
+        note(format_args!(
+            "around the cursor at {from:?} {before:?} {after:?}"
+        ));
         let word = self.with(|m| {
             // the text may start inside a word, which is no word to go on with
             if units(&before) >= MAX_BEFORE {
@@ -255,12 +302,7 @@ impl Service_Impl {
         if word > 0 {
             place.ShiftStart(cookie, -word, &mut moved, std::ptr::null())?;
         }
-        let sink: ITfCompositionSink = self.to_interface();
-        let start: ITfContextComposition = context.cast()?;
-        let composition = start.StartComposition(cookie, &place, &sink)?;
-        self.composition.replace(Some(composition));
-        self.place.replace(Some(context.clone()));
-        Ok(())
+        self.start(context, cookie, &place)
     }
 
     /// Puts text in the place of the composition. The first letters of it are certain and leave the composition
@@ -292,7 +334,7 @@ impl Service_Impl {
     }
 
     unsafe fn press(&self, context: &ITfContext, cookie: u32, key: Key) -> Result<()> {
-        if !self.is_composing() {
+        if self.composition.borrow().is_none() && !self.go_on(context, cookie)? {
             self.open(context, cookie)?;
         }
         let (certain, open) = self.with(|m| {
@@ -309,11 +351,23 @@ impl Service_Impl {
             (certain.chars().collect::<Vec<_>>(), m.shown.clone())
         });
         note(format_args!("{key:?} {certain:?} {open:?}"));
-        self.show(context, cookie, &certain, &open)
+        self.show(context, cookie, &certain, &open)?;
+        if self.is_short() && !open.is_empty() {
+            if let Some(composition) = self.composition.take() {
+                composition.EndComposition(cookie)?;
+            }
+            self.going.set(true);
+        }
+        Ok(())
     }
 
     /// Hands the unfinished word to the app
     unsafe fn finish(&self, context: &ITfContext, cookie: u32, key: Key) -> Result<()> {
+        if self.going.get() && (key == Key::Other || !self.go_on(context, cookie)?) {
+            self.going.set(false);
+            self.with(|m| m.typer.forget());
+            return Ok(());
+        }
         let (old, word) = self.with(|m| {
             let old = std::mem::take(&mut m.shown);
             let mut word = old.clone();
@@ -421,6 +475,7 @@ impl ITfCompositionSink_Impl for Service_Impl {
     fn OnCompositionTerminated(&self, _: u32, _: Ref<ITfComposition>) -> Result<()> {
         note(format_args!("the app ended the word"));
         self.composition.replace(None);
+        self.going.set(false);
         Ok(())
     }
 }

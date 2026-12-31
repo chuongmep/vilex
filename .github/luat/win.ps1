@@ -10,4 +10,4 @@ if ($env:APP -eq "obsidian") { $r=Invoke-RestMethod https://api.github.com/repos
 if ($env:PROBE) { python -m pip install -q uiautomation; python -u $env:PROBE; exit }
 if ($env:PKG) { $p=$env:PKG.Split('_'); $env:KINDS=$p[0]; $env:ONLY=Get-Content "only-$($p[0]).txt"; if ($p.Length -gt 1) { $env:GAP=$p[1] } }
 python -u run.py $env:APP $env:PART $env:OF $env:SECS
-if ($env:LOG) { "session: $((Get-Process -Id $PID).SessionId)"; Get-Content "$env:TEMP\vilex-tsf.log" -Encoding UTF8 | Select-Object -First 400 }
+if ($env:LOG) { "session: $((Get-Process -Id $PID).SessionId)"; Get-Content "$env:TEMP\vilex-tsf.log" -Encoding UTF8 | Select-Object -First 3000 }

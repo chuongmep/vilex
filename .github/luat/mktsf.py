@@ -20,10 +20,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-'''+''.join(f'          - {{ app: "{a}", part: {p}, of: {o}, secs: {s} }}\n' for a,p,o,s in J)+f'''    name: tsf ${{{{ matrix.app }}}} ${{{{ matrix.part }}}}
+'''+''.join(f'          - {{ app: "{a}", part: {p}, of: {o}, secs: {s}, how: "{e[0] if e else ''}", only: "{e[1] if len(e)>1 else ''}" }}\n' for a,p,o,s,*e in J)+f'''    name: tsf ${{{{ matrix.app }}}} ${{{{ matrix.how }}}} ${{{{ matrix.part }}}}
     runs-on: windows-2025
     timeout-minutes: 75
-    env: {{ APP: "${{{{ matrix.app }}}}", PART: "${{{{ matrix.part }}}}", OF: "${{{{ matrix.of }}}}", SECS: "${{{{ matrix.secs }}}}", VER: tsf, LOG: "{LOG if LOG!='-' else ''}", DL: "${{{{ github.workspace }}}}/dl" }}
+    env: {{ APP: "${{{{ matrix.app }}}}", PART: "${{{{ matrix.part }}}}", OF: "${{{{ matrix.of }}}}", VILEX_TSF: "${{{{ matrix.how }}}}", ONLY: "${{{{ matrix.only }}}}", SECS: "${{{{ matrix.secs }}}}", VER: tsf, LOG: "{LOG if LOG!='-' else ''}", DL: "${{{{ github.workspace }}}}/dl" }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
