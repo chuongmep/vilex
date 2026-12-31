@@ -158,6 +158,17 @@ impl Typer {
         done.then_some(edit)
     }
 
+    /// The app has the text before the word at the cursor. The word itself may still change
+    pub fn start_at_word(&mut self) {
+        self.sent = 0;
+        self.sent = self.word_at_cursor().0;
+    }
+
+    /// The text before the cursor that may still change
+    pub fn still_open(&self) -> String {
+        string(&self.text[self.sent.min(self.pos)..self.pos])
+    }
+
     /// Splits off the part that is certain and goes to the app, from the part that can still change
     pub fn split(&mut self) -> (String, String) {
         let end = self.text.len();

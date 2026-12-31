@@ -1,0 +1,389 @@
+use std::cell::{Cell, RefCell};
+use std::io::Write;
+use std::mem::ManuallyDrop;
+use std::time::SystemTime;
+use vilex_core::{
+    engine::Engine,
+    model::Model,
+    typer::{is_word, Typer},
+};
+use windows::Win32::Foundation::*;
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::UI::TextServices::*;
+use windows_core::*;
+
+static MODEL: &[u8] = include_bytes!("../../model/ship.bin");
+/// Same amounts as in the desktop app
+const MAX_BEFORE: i32 = 64;
+const MAX_AFTER: i32 = 16;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Key {
+    Char(char),
+    Backspace,
+    /// Enter, Tab: they end the word, then go on to the app
+    Close,
+    /// Arrows and shortcuts: the cursor may go anywhere
+    Other,
+    /// Shift and the like change nothing
+    Modifier,
+}
+
+struct Mind {
+    engine: Engine,
+    typer: Typer,
+    /// what the app shows as unfinished
+    shown: Vec<char>,
+    fresh: Option<SystemTime>,
+}
+
+#[implement(
+    ITfTextInputProcessorEx,
+    ITfTextInputProcessor,
+    ITfKeyEventSink,
+    ITfCompositionSink,
+    Agile = false
+)]
+#[derive(Default)]
+pub struct Service {
+    threads: RefCell<Option<ITfThreadMgr>>,
+    client: Cell<u32>,
+    mind: RefCell<Option<Mind>>,
+    composition: RefCell<Option<ITfComposition>>,
+}
+
+// SAFETY: registered as an apartment service, so Windows calls and releases it only on the thread that made it
+unsafe impl Send for Service {}
+unsafe impl Sync for Service {}
+// SAFETY: always a synchronous session, which runs on the thread that asks for it
+unsafe impl Send for Session {}
+unsafe impl Sync for Session {}
+
+type Work = Box<dyn FnOnce(u32) -> Result<()>>;
+
+#[implement(ITfEditSession, Agile = false)]
+struct Session(Cell<Option<Work>>);
+
+impl ITfEditSession_Impl for Session_Impl {
+    fn DoEditSession(&self, cookie: u32) -> Result<()> {
+        self.0.take().map_or(Ok(()), |work| work(cookie))
+    }
+}
+
+/// Only writes when the file is there already
+fn note(what: std::fmt::Arguments) {
+    let path = std::env::temp_dir().join("vilex-tsf.log");
+    if let Ok(mut file) = std::fs::OpenOptions::new().append(true).open(path) {
+        let _ = writeln!(file, "{} {what}", std::process::id());
+    }
+}
+
+fn is_down(key: VIRTUAL_KEY) -> bool {
+    unsafe { GetKeyState(key.0.into()) < 0 }
+}
+
+fn meaning(key: WPARAM, scan: LPARAM) -> Key {
+    let key = VIRTUAL_KEY(key.0 as u16);
+    match key {
+        VK_SHIFT | VK_LSHIFT | VK_RSHIFT | VK_CAPITAL | VK_CONTROL | VK_LCONTROL | VK_RCONTROL
+        | VK_MENU | VK_LMENU | VK_RMENU | VK_LWIN | VK_RWIN | VK_NUMLOCK => return Key::Modifier,
+        VK_BACK if !is_down(VK_CONTROL) => return Key::Backspace,
+        VK_RETURN | VK_TAB => return Key::Close,
+        _ => {}
+    }
+    if is_down(VK_CONTROL) || is_down(VK_MENU) || is_down(VK_LWIN) || is_down(VK_RWIN) {
+        return Key::Other;
+    }
+    let mut state = [0; 256];
+    let mut out = [0; 4];
+    // leaves dead keys alone
+    const KEEP_STATE: u32 = 4;
+    let count = unsafe {
+        let _ = GetKeyboardState(&mut state);
+        let scan = (scan.0 >> 16 & 0xff) as u32;
+        ToUnicode(key.0.into(), scan, Some(&state), &mut out, KEEP_STATE)
+    };
+    match (count, char::from_u32(out[0].into())) {
+        (1, Some(c)) if !c.is_control() => Key::Char(c),
+        _ => Key::Other,
+    }
+}
+
+fn units(text: &[char]) -> i32 {
+    text.iter().map(|c| c.len_utf16() as i32).sum()
+}
+
+unsafe fn read(range: &ITfRange, cookie: u32) -> Vec<char> {
+    let mut buffer = [0; 128];
+    let mut len = 0;
+    if range.GetText(cookie, 0, &mut buffer, &mut len).is_err() {
+        return vec![];
+    }
+    String::from_utf16_lossy(&buffer[..len as usize])
+        .chars()
+        .collect()
+}
+
+unsafe fn selection(context: &ITfContext, cookie: u32) -> Result<ITfRange> {
+    let mut found = [TF_SELECTION::default()];
+    let mut count = 0;
+    context.GetSelection(cookie, TF_DEFAULT_SELECTION, &mut found, &mut count)?;
+    let [found] = found;
+    ManuallyDrop::into_inner(found.range).ok_or_else(|| E_FAIL.into())
+}
+
+unsafe fn put_cursor_behind(context: &ITfContext, cookie: u32, range: &ITfRange) -> Result<()> {
+    let end = range.Clone()?;
+    end.Collapse(cookie, TF_ANCHOR_END)?;
+    let mut place = TF_SELECTION {
+        range: ManuallyDrop::new(Some(end)),
+        style: TF_SELECTIONSTYLE {
+            ase: TF_AE_NONE,
+            fInterimChar: false.into(),
+        },
+    };
+    let result = context.SetSelection(cookie, std::slice::from_ref(&place));
+    ManuallyDrop::drop(&mut place.range);
+    result
+}
+
+impl Service_Impl {
+    fn is_composing(&self) -> bool {
+        self.composition.borrow().is_some()
+    }
+
+    fn with<R>(&self, f: impl FnOnce(&mut Mind) -> R) -> R {
+        let mut mind = self.mind.borrow_mut();
+        f(mind.get_or_insert_with(|| Mind {
+            engine: Engine::new(Model::load_static(MODEL).expect("the model is part of this file")),
+            typer: Typer::tail(),
+            shown: vec![],
+            fresh: None,
+        }))
+    }
+
+    /// A test starts anew by writing this file
+    fn start_anew_if_asked(&self) {
+        let path = std::env::temp_dir().join("vilex-tsf.new");
+        let asked = std::fs::metadata(path).and_then(|m| m.modified()).ok();
+        self.with(|m| {
+            if m.fresh != asked {
+                m.fresh = asked;
+                m.engine.reset();
+                m.typer = Typer::tail();
+            }
+        });
+    }
+
+    /// Runs work while the app lets the text be changed
+    unsafe fn change(
+        &self,
+        context: &ITfContext,
+        work: impl FnOnce(&Service_Impl, &ITfContext, u32) -> Result<()> + 'static,
+    ) -> Result<()> {
+        let (service, inside) = (self.to_object(), context.clone());
+        let work: Work = Box::new(move |cookie| work(&service, &inside, cookie));
+        let session: ITfEditSession = Session(Cell::new(Some(work))).into();
+        let flags = TF_ES_SYNC | TF_ES_READWRITE;
+        let result = context
+            .RequestEditSession(self.client.get(), &session, flags)?
+            .ok();
+        if let Err(e) = &result {
+            note(format_args!("the change failed: {e}"));
+        }
+        result
+    }
+
+    /// Takes the word at the cursor back into the composition, so that a click is enough to correct it
+    unsafe fn open(&self, context: &ITfContext, cookie: u32) -> Result<()> {
+        self.start_anew_if_asked();
+        let place = selection(context, cookie)?;
+        let mut moved = 0;
+        let (mut before, mut after) = (vec![], vec![]);
+        if place.IsEmpty(cookie)?.as_bool() {
+            let near = place.Clone()?;
+            near.ShiftStart(cookie, -MAX_BEFORE, &mut moved, std::ptr::null())?;
+            before = read(&near, cookie);
+            let near = place.Clone()?;
+            near.ShiftEnd(cookie, MAX_AFTER, &mut moved, std::ptr::null())?;
+            after = read(&near, cookie);
+        }
+        note(format_args!("around the cursor {before:?} {after:?}"));
+        let word = self.with(|m| {
+            // the text may start inside a word, which is no word to go on with
+            if units(&before) >= MAX_BEFORE {
+                let whole = before.iter().position(|c| !is_word(*c));
+                before.drain(..whole.unwrap_or(0));
+            }
+            let cursor = before.len();
+            before.extend(after.into_iter().take_while(|c| is_word(*c)));
+            m.typer.forget();
+            m.typer.set(before, cursor);
+            m.typer.start_at_word();
+            m.shown = m.typer.still_open().chars().collect();
+            units(&m.shown)
+        });
+        if word > 0 {
+            place.ShiftStart(cookie, -word, &mut moved, std::ptr::null())?;
+        }
+        let sink: ITfCompositionSink = self.to_interface();
+        let start: ITfContextComposition = context.cast()?;
+        let composition = start.StartComposition(cookie, &place, &sink)?;
+        self.composition.replace(Some(composition));
+        Ok(())
+    }
+
+    /// Puts text in the place of the composition. The first letters of it are certain and leave the composition
+    unsafe fn show(
+        &self,
+        context: &ITfContext,
+        cookie: u32,
+        certain: &[char],
+        open: &[char],
+    ) -> Result<()> {
+        let Some(composition) = self.composition.borrow().clone() else {
+            return Err(E_FAIL.into());
+        };
+        let range = composition.GetRange()?;
+        let text: String = certain.iter().chain(open).collect();
+        let text: Vec<u16> = text.encode_utf16().collect();
+        range.SetText(cookie, 0, &text)?;
+        put_cursor_behind(context, cookie, &range)?;
+        if !certain.is_empty() && !open.is_empty() {
+            let mut moved = 0;
+            range.ShiftStart(cookie, units(certain), &mut moved, std::ptr::null())?;
+            composition.ShiftStart(cookie, &range)?;
+        }
+        if open.is_empty() {
+            self.composition.replace(None);
+            composition.EndComposition(cookie)?;
+        }
+        Ok(())
+    }
+
+    unsafe fn press(&self, context: &ITfContext, cookie: u32, key: Key) -> Result<()> {
+        if !self.is_composing() {
+            self.open(context, cookie)?;
+        }
+        let (certain, open) = self.with(|m| {
+            match key {
+                Key::Char(c) => drop(m.typer.edit_key(&mut m.engine, c)),
+                _ => drop(m.typer.edit_backspace()),
+            }
+            let (certain, open) = if m.typer.is_at_end() {
+                m.typer.split()
+            } else {
+                (String::new(), m.typer.still_open())
+            };
+            m.shown = open.chars().collect();
+            (certain.chars().collect::<Vec<_>>(), m.shown.clone())
+        });
+        note(format_args!("{key:?} {certain:?} {open:?}"));
+        self.show(context, cookie, &certain, &open)
+    }
+
+    /// Hands the unfinished word to the app
+    unsafe fn finish(&self, context: &ITfContext, cookie: u32, key: Key) -> Result<()> {
+        let (old, word) = self.with(|m| {
+            let old = std::mem::take(&mut m.shown);
+            let mut word = old.clone();
+            if key == Key::Close {
+                m.typer.edit_close(&mut m.engine).apply(&mut word);
+            }
+            m.typer.forget();
+            (old, word)
+        });
+        if old != word {
+            return self.show(context, cookie, &word, &[]);
+        }
+        match self.composition.take() {
+            Some(composition) => composition.EndComposition(cookie),
+            None => Ok(()),
+        }
+    }
+
+    unsafe fn finish_before(&self, context: Option<&ITfContext>, key: Key) {
+        if matches!(key, Key::Close | Key::Other) && self.is_composing() {
+            if let Some(context) = context {
+                let _ = self.change(context, move |s, c, cookie| s.finish(c, cookie, key));
+            }
+        }
+    }
+}
+
+impl ITfTextInputProcessor_Impl for Service_Impl {
+    fn Activate(&self, threads: Ref<ITfThreadMgr>, client: u32) -> Result<()> {
+        self.ActivateEx(threads, client, 0)
+    }
+
+    fn Deactivate(&self) -> Result<()> {
+        self.composition.replace(None);
+        if let Some(threads) = self.threads.take() {
+            let keys: ITfKeystrokeMgr = threads.cast()?;
+            unsafe { keys.UnadviseKeyEventSink(self.client.get())? };
+        }
+        Ok(())
+    }
+}
+
+impl ITfTextInputProcessorEx_Impl for Service_Impl {
+    fn ActivateEx(&self, threads: Ref<ITfThreadMgr>, client: u32, _: u32) -> Result<()> {
+        note(format_args!("on in {:?}", std::env::current_exe()));
+        let threads = threads.ok()?;
+        self.client.set(client);
+        let keys: ITfKeystrokeMgr = threads.cast()?;
+        let sink: ITfKeyEventSink = self.to_interface();
+        unsafe { keys.AdviseKeyEventSink(client, &sink, true)? };
+        self.threads.replace(Some(threads.clone()));
+        Ok(())
+    }
+}
+
+impl ITfKeyEventSink_Impl for Service_Impl {
+    fn OnSetFocus(&self, _: BOOL) -> Result<()> {
+        Ok(())
+    }
+
+    fn OnTestKeyDown(&self, context: Ref<ITfContext>, key: WPARAM, scan: LPARAM) -> Result<BOOL> {
+        let key = meaning(key, scan);
+        unsafe { self.finish_before(context.as_ref(), key) };
+        let takes = match key {
+            Key::Char(_) => !context.is_none(),
+            Key::Backspace => self.is_composing(),
+            _ => false,
+        };
+        Ok(takes.into())
+    }
+
+    fn OnTestKeyUp(&self, _: Ref<ITfContext>, _: WPARAM, _: LPARAM) -> Result<BOOL> {
+        Ok(false.into())
+    }
+
+    fn OnKeyDown(&self, context: Ref<ITfContext>, key: WPARAM, scan: LPARAM) -> Result<BOOL> {
+        let key = meaning(key, scan);
+        unsafe { self.finish_before(context.as_ref(), key) };
+        let takes = matches!(key, Key::Char(_)) || key == Key::Backspace && self.is_composing();
+        let Some(context) = context.as_ref().filter(|_| takes) else {
+            return Ok(false.into());
+        };
+        let done = unsafe { self.change(context, move |s, c, cookie| s.press(c, cookie, key)) };
+        Ok(done.is_ok().into())
+    }
+
+    fn OnKeyUp(&self, _: Ref<ITfContext>, _: WPARAM, _: LPARAM) -> Result<BOOL> {
+        Ok(false.into())
+    }
+
+    fn OnPreservedKey(&self, _: Ref<ITfContext>, _: *const GUID) -> Result<BOOL> {
+        Ok(false.into())
+    }
+}
+
+impl ITfCompositionSink_Impl for Service_Impl {
+    /// The app ended the word, after a click for example. The next key looks at the text again
+    fn OnCompositionTerminated(&self, _: u32, _: Ref<ITfComposition>) -> Result<()> {
+        note(format_args!("the app ended the word"));
+        self.composition.replace(None);
+        Ok(())
+    }
+}
