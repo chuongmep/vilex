@@ -167,7 +167,7 @@ pub(super) const SURE_CHANNEL: f32 = 2.0;
 pub(super) const UNKNOWN_NAME: f32 = 14.0;
 /// Cost of conf and other names in NAMES_BESIDE_CODE as typed inside a Vietnamese sentence. A hint outweighs it
 pub(super) const NAME_ASKED_FOR: f32 = 10.3;
-/// Penalty for reading a word of CODE_NAMES as a syllable
+/// Penalty for reading a word of CODE_NAMES or TOOL_NAMES as a syllable
 pub(super) const CODE_NAME: f32 = 20.0;
 /// Most that a name in FOREIGN_NAMES costs as typed, the same as other names with a capital
 pub(super) const KNOWN_NAME: f32 = 8.0;

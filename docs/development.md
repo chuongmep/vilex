@@ -26,6 +26,7 @@ For anyone who wants to change the code, build it or repeat the measurements. Ho
 | Choosing words by the whole sentence | core/src/engine/decode.rs |
 | Cursor, backspace, undo, end of word | core/src/typer/mod.rs |
 | Names in program code, such as var, char and param | CODE_NAMES and NAMES_BESIDE_CODE in core/src/engine/lexicon.rs, core/src/typer/code.rs |
+| Names of developer tools, such as jira and json | TOOL_NAMES in core/src/engine/lexicon.rs |
 | Tapping Shift to change a word | core/src/typer/choices.rs |
 | Shorthand: when a short word becomes its text | core/src/typer/shorthand.rs |
 | The shortcut that turns Vietnamese on or off | desktop/src/app/shortcut.rs, and taps.rs for Ctrl+Shift |
@@ -134,6 +135,8 @@ desktop/src/app/tests.rs replays 14 more reports about Enter, mouse clicks, Back
 With guessing off, a word typed without any mark stays as typed: chuong is chuong, not chương. It used to get marks whenever the keys on their own were no word, or when the word before suggested one: 378 syllables, such as nguoi, truoc and giup. The marked readings are still in the switch key list, and once one is chosen there it is used from then on. See Slot::offered in decode.rs and three tests in core/tests/typing.rs, one of which tries every syllable of the model.
 
 Names in program code stay as typed. Those that are no Vietnamese word people type (param, props, argc, stderr) are in CODE_NAMES and stay everywhere. Those that are also a word (char is chả, var is vả, buf is bù) are in NAMES_BESIDE_CODE. They stay only when the line shows code: a bracket, an equals sign, a star or a slash next to the name, or a line with no Vietnamese that has code in it. Comments and strings count as text. core/src/typer/code.rs has these rules. Typed key by key on lines of open source code that were not used to write them, the share of lines that Vilex changed fell from 2.21% to 0.24% in C, from 5.76% to 0.80% in JavaScript, from 2.04% to 0.39% in Python and from 3.18% to 0.38% in shell scripts. Most of what is left are names such as max and car, and comments.
+
+Names of developer tools whose keys give no Vietnamese word, such as jira (jỉa), jest and json, are in TOOL_NAMES. They stay as typed everywhere, in any capitals. Tools whose keys are a word people type, such as rust (rút), nest (nét), mongo (mông) and hono (hôn), are not in it.
 
 Deleting a wrong letter after a very common English word gives that word back: Thisk and Backspace gives This, not Thí. Each Backspace still removes one letter on screen, and the word is decided when it ends. After a common Vietnamese word the text shown is kept, so nowi and Backspace is still nơ.
 

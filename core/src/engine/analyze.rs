@@ -3,7 +3,7 @@ use super::{
     keys::{is_tone_letter, to_keys},
     lexicon::{
         find_hint, listed, CAPITAL_VNI, CODES, CODE_NAMES, DIGIT_TERMS, ENGLISH_ACRONYMS,
-        FOREIGN_NAMES, NAMES_BESIDE_CODE,
+        FOREIGN_NAMES, NAMES_BESIDE_CODE, TOOL_NAMES,
     },
     params::*,
     readings::{readings, Reading, TypedMarks},
@@ -236,8 +236,9 @@ impl Engine {
                 c.cost += ACRONYM;
             }
         }
-        // params, not phấm. PARAM and Param are the same name
-        if listed(CODE_NAMES, &keys.low) && !(keys.all_caps && keys.chars.len() <= 3) {
+        // params, not phấm. PARAM and Param are the same name. jira, not jỉa
+        let code = listed(CODE_NAMES, &keys.low) && !(keys.all_caps && keys.chars.len() <= 3);
+        if code || listed(TOOL_NAMES, &keys.low) {
             found[0].cost = found[0].cost.min(KNOWN_NAME);
             for c in found.iter_mut().filter(|c| c.text != keys.raw) {
                 c.cost += CODE_NAME;

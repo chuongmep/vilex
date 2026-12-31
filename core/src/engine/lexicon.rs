@@ -272,6 +272,8 @@ const HINTS: &[Hint] = &[
         " nữa sau nền sàn gạch đá đường sân mỏng bánh thịt cá chanh cam giò chả phô khoai dứa \
           xoài chuối vỉa ",
     ),
+    // loom, the screen recorder, or lôm
+    bound("loom", " côm ", " côm "),
     // low or lơ
     bound(
         "low",
@@ -460,6 +462,12 @@ pub(super) fn find_hint(raw: &str) -> Option<&'static Hint> {
 pub(super) const CODE_NAMES: &str = " argc aux chars curr defs desc dest dirs dist dists dword errp errs espree exe exts foo \
     fws gsize hooks iff iteratee kws lexer lru nix os param params parm passwd perm perms pos posix props \
     resp stderr sys syserr thisp toks usageerr usr vars win32 xpos xrefs ypos ";
+
+/// Developer tools and business software whose keys give a syllable that is no word, or one that nobody types with these
+/// keys: jira is not jỉa. They stay as typed everywhere, also with a capital or all in capitals. Not nest, rust, mongo
+/// or hono: nét, rút, mông and hôn are words people type
+pub(super) const TOOL_NAMES: &str =
+    " dask dayjs druid hasura jax jest jira jre json neo4j odoo tox xray ";
 
 /// Names in code whose keys are also a word people type: chả, vả, bù, củ, còn. They stay as typed only next to other code,
 /// see typer/code.rs
