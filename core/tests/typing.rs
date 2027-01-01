@@ -1930,6 +1930,7 @@ fn bold_text_is_no_pointer() {
         ("- **Cos** ", "- **Có** "),
         ("*Cos* ", "*Có* "),
         ("tooi **cos** nhas ", "tôi **có** nhá "),
+        ("Minhf conf **Cos** kees ", "Mình còn **Có** kế "),
         ("char **var; ", "char **var; "),
         ("char *buf, *res; ", "char *buf, *res; "),
         ("dungf char* nhes ", "dùng char* nhé "),

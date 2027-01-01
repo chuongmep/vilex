@@ -103,7 +103,15 @@ impl Typer {
             return;
         };
         let name = last.raw.clone();
-        if is_code_name(&name) && !engine.is_changed(&name) && string(&last.out) != name {
+        // **bold** in a sentence starts with a star too
+        let before = &self.text[..last.start];
+        let line = before.rsplit(|c| *c == '\n').next().unwrap_or(before);
+        let in_sentence = sep == '*' && !line.iter().all(char::is_ascii);
+        if !in_sentence
+            && is_code_name(&name)
+            && !engine.is_changed(&name)
+            && string(&last.out) != name
+        {
             let old = last.out.len();
             self.put(&mut last, &name);
             self.pos = pos - old + last.out.len();
