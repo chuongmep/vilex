@@ -141,6 +141,8 @@ Random typing on 1 January 2027 found these, all fixed and with tests in core/te
 - A punctuation mark after an arrow key had moved past the space: it went before the space.
 - A tone typed before its vowel in Linux apps that get letters early (hand_over): bfa lost its à. Now only letters that start a word go early, and the r of tr.
 - A click or a deletion inside a word that ends in c, ch, p or t, then its tone key: việt was read from the screen with its tone, and j took the tone away again. Word::repeats_tone ignores that key.
+- A marked word on screen followed by another word without a space, as Word drops the space at the end of pasted text: cà and phee gave capheef, because a word read from the screen is worked on as keys. When the new letters make no syllable with it, Typer::stand_alone leaves the word as it is and reads them as a word of their own.
+- A new word typed after a click in a rich text box: browsers turn the space before the cursor into one that does not break as soon as a letter comes, which looked like a hint that went away, and cacs stayed as typed. take_up in desktop/src/app/mod.rs reads both as the same space.
 - Words in Markdown bold: \*\*Cos\*\* stayed as typed, because of pointers such as char \*\*var. See is_bold in code.rs.
 
 With guessing off, a word typed without any mark stays as typed: chuong is chuong, not chương. It used to get marks whenever the keys on their own were no word, or when the word before suggested one: 378 syllables, such as nguoi, truoc and giup. The marked readings are still in the switch key list, and once one is chosen there it is used from then on. See Slot::offered in decode.rs and three tests in core/tests/typing.rs, one of which tries every syllable of the model.
