@@ -788,6 +788,20 @@ fn a_word_lost_halfway_is_taken_up_again() {
     }
 }
 
+/// A click before the last key of vieetj: việt was read from the screen with its tone, and the tone key only says it
+/// again. It is no second press that takes the tone away
+#[test]
+fn a_tone_after_a_click_is_not_doubled() {
+    for (keys, want) in [
+        ("vieet|j ", "việt "),
+        ("Tuyeet|j voiwf ", "Tuyệt vời "),
+        ("cacs|s ", "các "),
+        ("hocj|j ", "học "),
+    ] {
+        assert_eq!(with_clicks("", keys, true), want, "{keys}");
+    }
+}
+
 /// Types keys at the place of | in a text that Vilex never saw, after a click there, then Enter. < is a backspace
 fn click_into(on_screen: &str, keys: &str, tells: bool) -> String {
     let (before, after) = on_screen.split_once('|').unwrap();

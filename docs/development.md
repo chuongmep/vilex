@@ -117,6 +117,8 @@ core/tests/phu.rs has 47,046 cases for areas the sets above do not cover: backsp
 
 desktop/src/app/tests.rs adds 3,000 cases at the desktop layer: Ctrl+Shift in the middle of a sentence, Pause and resume, Enter finishing a word, and changing the input method in the middle of a sentence. tests/web-bridge.mjs has 6,000 cases for the web page bridge, with emoji, Chinese characters and characters outside the BMP between Vietnamese words, and also checks the cursor position in UTF-16. Neither set has any failures. Vietnamese attached directly to letters of another language, such as ban5日本, is counted separately because it has two readings.
 
+core/tests/random.rs types 400 rounds of random keys, with Backspace, arrow keys and Shift taps, in every method. After each step the text that Vilex remembers must be the text in the app.
+
 core/tests/community.rs replays 543 cases taken from bug reports of 35 other projects and from threads on voz.vn, listed with their reports in core/tests/community.txt. Each case runs in an input box and through the system layer. Of the 521 cases with one right answer, 501 are right and 20 are marked as failing. The other 22 have two sensible answers and are only printed. The test fails when another case breaks, and also when a marked case starts working, so the marks stay true. To see the table: cargo test --test community -- --nocapture
 
 core/tests/spoken.rs types 84,540 cases of everyday conversation in about a minute. Every word gets one of the many key orders people really use: each mark key right after its letter, after the vowels or at the end of the word, đ early or late, and a wrong key now and then that is deleted at once. The text is 11,818 lines of [Everyday English Conversations by Lin Says](https://linsays.com) (CC BY 4.0, only the Vietnamese lines, in core/tests/conversations.txt), 242 hand-written spoken sentences and 42 lines of chat spelling. Telex and VNI are typed in the Mix method and in their own method. Of 1,043,412 words, 2,349 with one certain answer were wrong on the first run. Now 248 are, and this number may only go down:
@@ -131,6 +133,15 @@ core/tests/spoken.rs types 84,540 cases of everyday conversation in about a minu
 Another 230 words are Telex keys that are also an English word, such as max (mã) and queen (quên). It was 556 before these, there and theme were read as thế, thể and thêm next to Vietnamese words. They are counted apart. To see every wrong word: VILEX_LOI=loi.txt cargo test --test spoken -- --nocapture. To try your own sentences: VILEX_CAU=file.txt.
 
 desktop/src/app/tests.rs replays 14 more reports about Enter, mouse clicks, Backspace, Shift and English mode. All of them pass. Bugs inside other apps and operating systems cannot be tested here.
+
+Random typing on 1 January 2027 found these, all fixed and with tests in core/tests/typing.rs and desktop/src/app/tests.rs:
+
+- A letter typed right after a period and then deleted: ddi.t and Backspace left ddi. on screen, because the letter had turned it into an address. Opened in word.rs now keeps what was there, and deleting all letters after the period brings đi. back.
+- A wrong consonant that is then deleted: khoot shows khốt, and after Backspace, ng gave khống. The letters on screen stay, but the keys are khoo again, so it gives không.
+- A punctuation mark after an arrow key had moved past the space: it went before the space.
+- A tone typed before its vowel in Linux apps that get letters early (hand_over): bfa lost its à. Now only letters that start a word go early, and the r of tr.
+- A click or a deletion inside a word that ends in c, ch, p or t, then its tone key: việt was read from the screen with its tone, and j took the tone away again. Word::repeats_tone ignores that key.
+- Words in Markdown bold: \*\*Cos\*\* stayed as typed, because of pointers such as char \*\*var. See is_bold in code.rs.
 
 With guessing off, a word typed without any mark stays as typed: chuong is chuong, not chương. It used to get marks whenever the keys on their own were no word, or when the word before suggested one: 378 syllables, such as nguoi, truoc and giup. The marked readings are still in the switch key list, and once one is chosen there it is used from then on. See Slot::offered in decode.rs and three tests in core/tests/typing.rs, one of which tries every syllable of the model.
 

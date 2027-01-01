@@ -1,5 +1,5 @@
 //! A word in the typing layer, and small functions that check characters.
-use crate::engine::Lang;
+use crate::engine::{to_keys, Lang};
 use crate::syl::{compose, is_vowel, parse, plain, TONED};
 
 /// A word right after a period: only the keys can tell whether it is code or Vietnamese
@@ -18,6 +18,27 @@ pub(super) struct BeforeDot {
     pub text: String,
     /// showing raw keys
     pub shows_raw: bool,
+}
+
+impl BeforeDot {
+    /// The text on screen now
+    pub fn shown(&self) -> &str {
+        if self.shows_raw {
+            &self.raw
+        } else {
+            &self.text
+        }
+    }
+}
+
+/// The text before the first letter of a word that gave raw keys back: đi. before the n of ddi.n
+#[derive(Clone, Debug)]
+pub(super) struct Opened {
+    /// the word and everything attached before it, up to and with the punctuation
+    pub shown: Vec<char>,
+    /// where that part starts
+    pub from: usize,
+    pub last: Word,
 }
 
 /// The word before one more letter was typed
@@ -47,6 +68,8 @@ pub struct Word {
     pub(super) after_dot: AfterDot,
     /// the word attached before the period. If this word is code, that one goes back to raw keys too
     pub(super) before_dot: Option<BeforeDot>,
+    /// what this word changed before it when it began, to be undone if all its letters are deleted
+    pub(super) opened: Option<Box<Opened>>,
     /// raw comes from marked text, with the tone key last: more letters must go before that key
     pub(super) toned: bool,
     /// the cursor came back to letters that were there already
@@ -85,6 +108,7 @@ impl Word {
             code,
             after_dot: AfterDot::No,
             before_dot: None,
+            opened: None,
             locked: false,
             joined: false,
             kept: false,
@@ -166,14 +190,47 @@ impl Word {
         // contactlessv shows contactlesv, as if the second s cancelled a tone
         let swallowed = left.iter().all(char::is_ascii);
         let plain = (earlier.plain_word || swallowed) && string(&earlier.out) == earlier.raw;
-        if left.is_empty() || !(same || (plain && left.len() < earlier.out.len())) {
+        // khoot shows khốt, with a tone nobody typed, and uwon shows ươn. Without its last letter khố stays on screen, as
+        // one Backspace removes one letter, but the keys are khoo, on the way to không
+        let same_letters =
+            left.len() == earlier.out.len() && bare(&string(left)) == bare(&string(&earlier.out));
+        // tiee shows no marks yet, but tieet shows tiết
+        let only_tone = !earlier.toned && {
+            let text = string(&without_tone(left));
+            let gives = |vni| to_keys(&text, vni).eq_ignore_ascii_case(&earlier.raw);
+            gives(false) || gives(true)
+        };
+        self.kept = false;
+        if left.is_empty() {
+            self.earlier.clear();
+            return false;
+        } else if same || (plain && left.len() < earlier.out.len() && !only_tone) {
+            self.out = earlier.out;
+        } else if same_letters || only_tone {
+            self.out.pop();
+            self.kept = true;
+        } else {
             self.earlier.clear();
             return false;
         }
         self.raw = earlier.raw;
-        self.out = earlier.out;
         self.toned = earlier.toned;
         true
+    }
+
+    /// This key only repeats the tone of a word like việt. Such a word gets its tone as soon as it ends in t, so the
+    /// typist may still be on the way to vieetj, after a click or a backspace that lost the keys
+    pub(super) fn repeats_tone(&self, key: char) -> bool {
+        let keys = self.raw.to_lowercase();
+        let mut from_end = keys.chars().rev();
+        let tone = from_end.next();
+        let stops = matches!(from_end.next(), Some('c' | 'h' | 'p' | 't'));
+        self.toned
+            && !self.code
+            && self.rest.is_empty()
+            && stops
+            && tone == key.to_lowercase().next()
+            && matches!(tone, Some('s' | 'j' | '1' | '5'))
     }
 
     /// Adds a key at the cursor
@@ -232,6 +289,21 @@ pub(super) fn has_tone(text: &str) -> bool {
             .iter()
             .any(|(row, base)| row.contains(c) && *base != c)
     })
+}
+
+/// Removes the tones only: "Đường" becomes "Đương"
+fn without_tone(text: &[char]) -> Vec<char> {
+    let level = |c: &char| {
+        let low = c.to_lowercase().next().unwrap_or(*c);
+        let base = TONED.iter().find(|(row, _)| row.contains(low));
+        let base = base.map_or(low, |(_, base)| *base);
+        if low == *c {
+            base
+        } else {
+            base.to_uppercase().next().unwrap_or(base)
+        }
+    };
+    text.iter().map(level).collect()
 }
 
 /// Removes all marks: "Đường" becomes "Duong"

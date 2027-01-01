@@ -33,10 +33,19 @@ impl Edit {
     }
 }
 
-/// How many letters at the start of this text no later key can change: consonants, but not d and w, which give đ and ư
+/// How many letters at the start of this text no later key can change: consonants, but not d and w, which give đ and ư.
+/// After the first letter s, f, r, x and j may be a tone typed too early, as bfa for bà. Only tr is one consonant
 fn certain_start(text: &[char]) -> usize {
-    let certain = |c: &char| !is_word(*c) || "bcfghjklmnpqrstvxz".contains(c.to_ascii_lowercase());
-    text.iter().take_while(|c| certain(c)).count()
+    let mut before = ' ';
+    let certain = |c: &&char| {
+        let low = c.to_ascii_lowercase();
+        let before = std::mem::replace(&mut before, low);
+        !is_word(low)
+            || "bcghklmnpqtvz".contains(low)
+            || "sfrxj".contains(low) && !is_word(before)
+            || (before, low) == ('t', 'r')
+    };
+    text.iter().take_while(certain).count()
 }
 
 impl Typer {
@@ -87,15 +96,15 @@ impl Typer {
 
     /// Runs f as if the text ended at the cursor. An app only lets Vilex change what is before the cursor
     fn before_the_rest<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        // a word that the cursor left behind, also when it came to the end: a period after "và |" follows the space
+        if !self.is_in_word() {
+            self.cur = None;
+        }
         if self.is_at_end() {
             return f(self);
         }
         let rest = self.text.split_off(self.pos);
         self.after = rest.iter().take_while(|c| is_word(**c)).collect();
-        // words that the cursor left behind
-        if !self.is_in_word() {
-            self.cur = None;
-        }
         if self.last.as_ref().is_some_and(|w| w.end() > self.pos) {
             self.last = None;
             self.ctx.clear();
@@ -217,6 +226,10 @@ impl Typer {
         self.sent = self.sent.saturating_sub(cut);
         for word in self.last.iter_mut().chain(&mut self.cur) {
             word.start -= cut;
+            word.opened.take_if(|opened| opened.from < cut);
+            if let Some(opened) = &mut word.opened {
+                opened.from -= cut;
+            }
         }
     }
 }

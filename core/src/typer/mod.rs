@@ -24,6 +24,7 @@ use crate::syl::parse;
 use std::collections::BTreeSet;
 use word::{
     after_dot, bare, has_tone, is_letter, looks_like_code, place_tone, string, AfterDot, BeforeDot,
+    Opened,
 };
 
 /// From this much English on, wait for the end of the word before adding marks
@@ -236,7 +237,7 @@ impl Typer {
     /// Whether a word at this place starts a sentence. After a comma it does not: A1, A2
     fn opens(&self, start: usize) -> bool {
         let before = self.text[..start].iter().rev().find(|c| **c != ' ');
-        before.is_none_or(|c| "\n.!?…:\"'“‘([-–—".contains(*c))
+        before.is_none_or(|c| "\n.!?…:\"'“‘([-–—*".contains(*c))
     }
 
     /// The two words right before the word being typed
@@ -295,6 +296,15 @@ impl Typer {
                 let (raw, text) = (last.raw.clone(), last.text());
                 let (after, inside) = (self.text.len() - start, self.pos - start);
                 let end_inside = end - start;
+                // a.b.c: the word before b changes too, unless the app has it already
+                let attached = last
+                    .before_dot
+                    .as_ref()
+                    .map_or(0, |dot| dot.shown().chars().count() + 1);
+                let from = last.start.checked_sub(attached);
+                let from = from.filter(|at| *at >= self.sent).unwrap_or(last.start);
+                let shown = self.text[from..start].to_vec();
+                let before = last.clone();
                 self.put(&mut last, &raw);
                 self.show_before_dot(&mut last, true);
                 let start = self.text.len() - after;
@@ -304,6 +314,11 @@ impl Typer {
                 let right = &right[..end_inside - inside];
                 let out = [left, right].concat();
                 let mut word = Word::new(start, string(left), string(right), out, code);
+                word.opened = Some(Box::new(Opened {
+                    from,
+                    shown,
+                    last: before,
+                }));
                 if dot != AfterDot::No {
                     // học.rồi: the first word has marks and is not an English word with the same keys, as in os.path
                     let english = engine.model.en.contains_key(raw.to_lowercase().as_str());
@@ -444,6 +459,12 @@ impl Typer {
                 word.raw = self.keys_of(&word.text());
                 word.toned = has_tone(&word.text());
             }
+        }
+        if self.kind == Kind::Vilex && word.repeats_tone(key) {
+            word.toned = false;
+            word.kept = false;
+            self.cur = Some(word);
+            return;
         }
         if self.kind == Kind::Vilex {
             let plain = engine.rules.level(&word.raw.to_lowercase(), 0) == 2;
@@ -705,8 +726,6 @@ impl Typer {
             self.pos = word.end();
             word.guess = word.text();
             word.locked = false;
-            // the keys are known, so there is nothing to keep
-            word.kept = false;
             word.choices.clear();
             self.cur = Some(word);
             return;
@@ -744,7 +763,22 @@ impl Typer {
         word.choices.clear();
         if !word.out.is_empty() {
             self.cur = Some(word);
+        } else if let Some(opened) = word.opened {
+            self.undo_opening(word.start, *opened);
         }
+    }
+
+    /// All letters after the period are deleted again: ddi.n becomes đi. as before the n
+    fn undo_opening(&mut self, start: usize, opened: Opened) {
+        let from = opened.from;
+        if from < self.sent || from >= start {
+            return;
+        }
+        self.text.splice(from..start, opened.shown.iter().copied());
+        self.pos = from + opened.shown.len();
+        let mut last = opened.last;
+        last.start = self.pos - 1 - last.out.len();
+        self.last = Some(last);
     }
 }
 

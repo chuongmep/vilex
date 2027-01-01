@@ -1823,3 +1823,117 @@ fn acronyms_in_the_news() {
         (Method::Mix, "BOJ CANHS CAM ", "BỌ CÁNH CAM "),
     ]);
 }
+
+/// Types keys into an app, as the system layer does. < is a backspace, ← and → are arrow keys. Returns the text of the app
+fn in_an_app(e: &mut Engine, keys: &str) -> String {
+    e.reset();
+    let (mut t, mut app, mut at) = (Typer::tail(), Vec::<char>::new(), 0);
+    for c in keys.chars() {
+        let edit = match c {
+            '←' | '→' => {
+                assert!(t.step(c == '→'), "{keys}");
+                at = if c == '→' { at + 1 } else { at - 1 };
+                continue;
+            }
+            '<' => t.edit_backspace().unwrap(),
+            c => t.edit_key(e, c),
+        };
+        app.splice(at - edit.delete..at, edit.insert.chars());
+        at = at - edit.delete + edit.insert.chars().count();
+        assert_eq!(app, t.text, "{keys}");
+    }
+    app.into_iter().collect()
+}
+
+/// The space after a period was forgotten: đi.t gives ddi.t, as in an address, but deleting the t must give đi. again
+#[test]
+fn deleting_back_to_a_period_gives_the_word_back() {
+    let mut e = engine();
+    for (keys, want) in [
+        ("an comw ddi.t< tooi ", "an cơm đi. tôi "),
+        ("camr own.q< ", "cảm ơn. "),
+        ("vaayj.Tows<< Tows ", "vậy. Tớ "),
+        ("hocj.rooif<<< ", "học. "),
+        // what follows can still be an address
+        ("hocj.rooif<<<vn nhes ", "hocj.vn nhé "),
+        ("tooi.q<com ", "tooi.com "),
+        ("tooi@q<gmail.com ", "tooi@gmail.com "),
+        ("tooi.v<<< ddi ", "tô đi "),
+        ("hocj.hanhf.q< ", "học.hành. "),
+    ] {
+        assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "{keys}");
+        assert_eq!(in_an_app(&mut e, keys), want, "{keys}, system");
+    }
+}
+
+/// A consonant typed by mistake and deleted leaves the keys as they were: khoot shows khốt, and the tone stayed in không
+#[test]
+fn a_wrong_consonant_leaves_no_tone_behind() {
+    let mut e = engine();
+    for (keys, want) in [
+        ("khoot<ng ", "không "),
+        ("car tieet<ngs ", "cả tiếng "),
+        ("nawm muwowp<i ", "năm mươi "),
+        ("dduwon<wcj ", "được "),
+        ("nguwoi<wif ", "người "),
+        ("D9u7on<7c5 ", "Được "),
+        // a word that ends there keeps the letters on screen
+        ("truwowcs< ", "trướ "),
+    ] {
+        assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "{keys}");
+        assert_eq!(in_an_app(&mut e, keys), want, "{keys}, system");
+    }
+}
+
+/// An arrow key left the word, so what comes next does not belong to it: the period went before the space
+#[test]
+fn an_arrow_key_past_the_word_leaves_it() {
+    let mut e = engine();
+    for (keys, want) in [
+        ("ca ←s→.", "cá ."),
+        ("ddi vaf ←n→. ", "đi vàn . "),
+        ("ddi ←→f ", "đi f "),
+        ("va←→f ", "và "),
+    ] {
+        assert_eq!(in_an_app(&mut e, keys), want, "{keys}");
+    }
+}
+
+/// The app gets first consonants early and cannot give them back. A tone typed before its vowel is no such consonant:
+/// bfa is bà, and the app got bf without the à
+#[test]
+fn a_tone_before_its_vowel_is_not_handed_over() {
+    let mut e = engine();
+    for keys in [
+        "bfa ", "mja ", "pja ", "kso ", "trafi ", "thfi ", "str ", "Bfa.cso ",
+    ] {
+        e.reset();
+        let want = simulate(&mut e, Kind::Vilex, keys);
+        e.reset();
+        let (mut t, mut sent, mut rest) = (Typer::tail(), String::new(), String::new());
+        for c in keys.chars() {
+            t.edit_key(&mut e, c);
+            let (ready, later) = t.hand_over();
+            sent += &ready;
+            rest = later;
+        }
+        assert_eq!(sent + &rest, want, "{keys}");
+    }
+}
+
+/// **Cos** in Markdown is Có, but char **var and *buf are pointers
+#[test]
+fn bold_text_is_no_pointer() {
+    let mut e = engine();
+    for (keys, want) in [
+        ("**Cos, ", "**Có, "),
+        ("- **Cos** ", "- **Có** "),
+        ("*Cos* ", "*Có* "),
+        ("tooi **cos** nhas ", "tôi **có** nhá "),
+        ("char **var; ", "char **var; "),
+        ("char *buf, *res; ", "char *buf, *res; "),
+        ("dungf char* nhes ", "dùng char* nhé "),
+    ] {
+        assert_eq!(simulate(&mut e, Kind::Vilex, keys), want, "{keys}");
+    }
+}
