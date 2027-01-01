@@ -8,21 +8,19 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v7
+      - run: python .github/pw/probe.py
       - run: cd desktop; export RUSTFLAGS="-C target-feature=+crt-static"; mkdir -p new; cargo build --release 2>&1 | tail -3; cp target/release/vilex.exe new/vilex-windows-x64.exe
       - uses: actions/upload-artifact@v7
         with: { name: new, path: desktop/new/* }
-      - run: git fetch -q --depth=1 origin main && git checkout -q -f FETCH_HEAD && cd desktop && export RUSTFLAGS="-C target-feature=+crt-static" && mkdir -p main && cargo build --release 2>&1 | tail -3 && cp target/release/vilex.exe main/vilex-windows-x64.exe
-      - uses: actions/upload-artifact@v7
-        with: { name: main, path: desktop/main/* }
   pw:
     needs: build
     strategy:
       fail-fast: false
       matrix:
-        b: [chrome, edge]
+        b: [chrome, firefox]
         p: ["form"]
-        r: [1, 2, 3]
-        v: [new, main]
+        r: [1]
+        v: [new]
     name: ${{ matrix.v }}-${{ matrix.b }}-${{ matrix.p }}-${{ matrix.r }}
     runs-on: windows-2025
     timeout-minutes: 45
@@ -31,4 +29,4 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { name: "${{ matrix.v }}", path: dl }
-      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/pw/pw.ps1; exit 0
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/pw/pw.ps1; Get-Content -Encoding UTF8 $env:TEMP\probe.txt; exit 0

@@ -168,6 +168,11 @@ def form():
             def run():
                 b.ready() if 0 else None; F(i); tap(65,CTRL); tap(BACK); time.sleep(.1); typ(k); return b.read(read or V(i))
             judge(name or i+' '+k[:14],'form',run,w)
+        def bold(n,k):
+            def g():
+                fresh(); F('bold'); b.at(n); typ(k); return b.read(lambda:p.evaluate('bold.innerText'))
+            return g
+        judge('mark inside bold text','form',bold(7,'f'),'xin chà anh'); judge('new word after bold text','form',bold(8,'cacs '),'xin cha các anh'); b.close() if 0 else None; return
         fresh()
         for i in ('a','se','em','te','ur','re'): field(i,M,WM,i+' sentence')
         field('pw','matjkhaaur vaf123','matjkhaaur vaf123','password keeps keys'); field('a','vaf ','và','after the password box'); field('nu','123','123'); field('up',M,WM,'uppercase style'); field('cap','nguyeenx vawn an ','Nguyễn Văn An','page rewrites the capital letters')
@@ -186,10 +191,6 @@ def form():
         def chat():
             fresh(); F('chat'); typ('ddi vaf\nhocj baif\nquas\nok nhes\nvaf\n',.01); return b.read(lambda:p.evaluate('out.textContent'))
         judge('chat, Enter right after the mark','form',chat,'đi và|học bài|quá|ok nhé|và|')
-        def bold(n,k):
-            def g():
-                fresh(); F('bold'); b.at(n); typ(k); return b.read(lambda:p.evaluate('bold.innerText'))
-            return g
         judge('mark inside bold text','form',bold(7,'f'),'xin chà anh'); judge('new word after bold text','form',bold(8,'cacs '),'xin cha các anh')
         def ifr():
             fresh(); F('fr'); x=p.evaluate("()=>{let r=fr.getBoundingClientRect();return[r.left+30,r.top+20]}"); click(b.o[0]+x[0],b.o[1]+x[1]); typ('ru '); tap(LEFT); typ('awr'); return b.read(lambda:p.evaluate("fr.contentDocument.getElementById('fi').value"))
