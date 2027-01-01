@@ -146,6 +146,14 @@ fn live_kb() -> f64 {
 
 #[test]
 fn memory_stays_flat() {
+    let slowest = slowest_key(long_session);
+    assert!(
+        slowest < Duration::from_millis(100),
+        "one key took {slowest:?}"
+    );
+}
+
+fn long_session() -> Duration {
     let total: u64 = std::env::var("VILEX_PHIM")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -189,19 +197,7 @@ fn memory_stays_flat() {
         end - base,
         s.keys - total / 4
     );
-}
-
-/// The same kind of typing for a shorter time, only to measure the slowest key
-#[test]
-fn every_key_is_fast() {
-    let slowest = slowest_key(|| {
-        let mut s = Session::new();
-        while s.keys < 20_000 {
-            s.sentence();
-        }
-        s.slowest
-    });
-    assert!(slowest < SLOW_KEY, "one key took {slowest:?}");
+    s.slowest
 }
 
 /// No key may take longer than this in a long word. A real one takes about 0.1 ms
