@@ -11,5 +11,5 @@ if ($env:APP -eq "word") { & .\office.ps1 }
 if ($env:APP -eq "wt") { choco install -y microsoft-windows-terminal --no-progress | Select-Object -Last 1 }
 if ($env:PROBE) { python -m pip install -q uiautomation; python -u $env:PROBE x 0 1; $env:SKIP=1 }
 if ($env:PKG) { $p=$env:PKG.Split('_'); $env:KINDS=$p[0]; $env:ONLY=Get-Content "only-$($p[0]).txt"; if ($p.Length -gt 1) { $env:GAP=$p[1] } }
-$env:CASES='moi132.json'; python -u run.py $env:APP 0 1 900; $env:CASES=''; if (-not $env:SKIP) { python -u run.py $env:APP $env:PART $env:OF $env:SECS }
+$env:CASES='moi132.json'; python -u run.py $env:APP 0 1 900; if ($env:APP -in 'chrome','firefox') { $env:KINDS='react'; $env:GAP='80'; python -u run.py $env:APP 0 4 600; $env:KINDS=''; $env:GAP='' }; $env:CASES=''; if (-not $env:SKIP) { python -u run.py $env:APP $env:PART $env:OF $env:SECS }
 if ($env:VER -eq "both") { $r=Start-Process $v "--go-vscode" -Wait -PassThru; "go: $($r.ExitCode)"; Test-Path "HKLM:\Software\Classes\CLSID\{6F0F5A3E-2C0B-4B0E-9B61-7A1D5F0C8E21}"; Get-ChildItem "C:\Program Files\Vilex" -Recurse | ForEach-Object { $_.FullName } }
