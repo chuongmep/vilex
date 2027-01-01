@@ -19,10 +19,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        b: [chrome, firefox]
-        p: ["edit", "form"]
+        b: [chrome, edge]
+        p: ["form"]
+        r: [1, 2, 3]
         v: [new, main]
-    name: ${{ matrix.v }}-${{ matrix.b }}-${{ matrix.p }}
+    name: ${{ matrix.v }}-${{ matrix.b }}-${{ matrix.p }}-${{ matrix.r }}
     runs-on: windows-2025
     timeout-minutes: 45
     env: { BROWSER: "${{ matrix.b }}", PART: "${{ matrix.p }}", DL: "${{ github.workspace }}/dl" }
@@ -31,40 +32,3 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: "${{ matrix.v }}", path: dl }
       - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/pw/pw.ps1; exit 0
-  win:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { n: bam-chrome-new, v: new, apps: "bamweb" }
-          - { n: bam-chrome-main, v: main, apps: "bamweb" }
-          - { n: bam-firefox-new, v: new, apps: "bamff" }
-          - { n: bam-firefox-main, v: main, apps: "bamff" }
-          - { n: bam-code-new, v: new, apps: "bamcode", choco: "vscode notepadplusplus" }
-          - { n: bam-code-main, v: main, apps: "bamcode", choco: "vscode notepadplusplus" }
-    name: ${{ matrix.n }}
-    runs-on: ${{ matrix.os || 'windows-2025' }}
-    timeout-minutes: 45
-    env: { APPS: "${{ matrix.apps }}", CHOCO: "${{ matrix.choco }}", DL: "${{ github.workspace }}/dl" }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with: { name: "${{ matrix.v }}", path: dl }
-      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/kt11/win.ps1; exit 0
-  luat:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        app: ["chrome", "edge", "firefox", "notepad", "word", "vscode"]
-        v: [new, main]
-    name: luat-${{ matrix.v }}-${{ matrix.app }}
-    runs-on: windows-2025
-    timeout-minutes: 60
-    env: { APP: "${{ matrix.app }}", PART: "7", OF: "60", SECS: "1200", VER: "${{ matrix.v }}", DL: "${{ github.workspace }}/dl" }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with: { name: "${{ matrix.v }}", path: dl }
-      - run: cp dl/vilex-windows-x64.exe dl/vilex.exe; powershell -NoProfile -ExecutionPolicy Bypass -File .github/luat/win.ps1; exit 0
