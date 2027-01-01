@@ -22,6 +22,8 @@ pub enum Item {
     Vim,
     /// Windows only
     Admin,
+    /// Windows only
+    VsCode,
 }
 
 impl Item {
@@ -39,6 +41,8 @@ impl Item {
         Item::Guess,
         Item::NewStyle,
         Item::CtrlSwitch,
+        #[cfg(windows)]
+        Item::VsCode,
         #[cfg(windows)]
         Item::Admin,
         Item::Login,
@@ -84,6 +88,10 @@ impl Item {
             Item::Admin => (
                 "Gõ cả trong ứng dụng quản trị (tới khi thoát)",
                 "Type in administrator apps too (until you quit)",
+            ),
+            Item::VsCode => (
+                "Sửa được từ cũ trong VS Code (cần quyền quản trị)",
+                "Correct old words in VS Code (needs administrator)",
             ),
             Item::SkipApp => ("Tắt trong ứng dụng này", "Turn off in this app"),
         };

@@ -1,11 +1,12 @@
 //! Windows: a keyboard hook, text fixes with SendInput, an icon in the tray.
-//! A single process that loads nothing into other apps.
+//! A single process that loads nothing into other apps, except in VS Code if the user asks for it, see service.rs.
 
 mod admin;
 mod classic;
 mod ffi;
 mod keyboard;
 mod password;
+mod service;
 mod text;
 mod tray;
 mod window;
@@ -28,7 +29,8 @@ use tray::TrayAction;
 const CLASS: &str = "Vilex";
 /// A key tap just finished. wparam 1: Ctrl+Shift, 0: Shift
 const WM_TAP: u32 = 0x8002;
-/// The settings may have changed. wparam 1: the icon must be redrawn for sure
+/// The settings may have changed. wparam 1: the icon must be redrawn for sure, 2: the service for VS Code was added or
+/// removed
 const WM_SYNC: u32 = 0x8003;
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -36,6 +38,10 @@ const RUN_NAME: &str = "Vilex";
 
 /// --an: open at login, without showing the window
 pub fn run(arg: Option<&str>) {
+    if let Some(change @ (service::ADD | service::REMOVE)) = arg {
+        let done = service::change(change == service::ADD);
+        std::process::exit(!done as i32);
+    }
     unsafe { start(arg != Some("--an")) }
 }
 
@@ -58,6 +64,7 @@ unsafe fn start(show: bool) {
     }
     tray::start_watching();
     keyboard::watch_front_window();
+    service::activate(true);
     if show {
         ui::open();
     }
@@ -66,6 +73,7 @@ unsafe fn start(show: bool) {
         DispatchMessageW(&msg);
     }
     with(App::save_words);
+    service::activate(false);
     tray::tray(TrayAction::Remove);
 }
 

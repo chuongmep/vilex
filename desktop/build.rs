@@ -9,6 +9,13 @@ fn main() {
         return;
     }
     let dir = var("OUT_DIR").unwrap();
+    // The text service for VS Code, built from the folder tsf before this. Without it that item is not in the menu
+    println!("cargo:rerun-if-env-changed=VILEX_TSF");
+    let service = var("VILEX_TSF").map(|path| {
+        println!("cargo:rerun-if-changed={path}");
+        std::fs::read(path).expect("VILEX_TSF")
+    });
+    std::fs::write(format!("{dir}/vilex_tsf.dll"), service.unwrap_or_default()).unwrap();
     let ok = |c: &mut Command| c.status().is_ok_and(|s| s.success());
     if var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
         let out = format!("{dir}/icon.o");

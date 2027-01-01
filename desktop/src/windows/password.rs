@@ -1,7 +1,7 @@
 //! Which box has the cursor: a password box, where keys go straight through, unchanged and not learned, or a box inside
 //! a web page.
 
-use super::{ffi::*, keyboard::program, text};
+use super::{ffi::*, keyboard::program, service, text};
 use crate::app::is_browser;
 use std::{
     mem::zeroed,
@@ -164,6 +164,11 @@ unsafe fn check_focus(automation: Ptr) {
     let bar = element.is_some_and(|e| {
         is_browser_window(window) && is_text_box(e) && is_in_page(automation, e) == Some(false)
     });
+    if service::ACTIVE.load(Relaxed) {
+        if let Some(editor) = element.map_or(Some(false), |e| is_editor(e)) {
+            service::EDITOR.store(mark(editor), Relaxed);
+        }
+    }
     if moves == MOVES.load(Relaxed) {
         ADDRESS_BAR.store(mark(bar), Relaxed);
     }
@@ -211,6 +216,26 @@ unsafe fn is_password(element: Ptr) -> bool {
     const UIA_IS_PASSWORD_PROPERTY_ID: i32 = 30019;
     const VT_BOOL: u16 = 11;
     property(element, UIA_IS_PASSWORD_PROPERTY_ID, VT_BOOL).is_some_and(|yes| yes as u16 != 0)
+}
+
+/// An editor of VS Code, by the class of the element that takes the keys. The terminal has another one, and it takes text
+/// but does not let it be changed. None: a line of a list, such as the suggestions while typing. The keys still go where
+/// they went before
+unsafe fn is_editor(element: Ptr) -> Option<bool> {
+    const GET_CURRENT_CLASS_NAME: usize = 30;
+    type GetText = unsafe extern "system" fn(Ptr, *mut *const u16) -> i32;
+    let get_class: GetText = com_method(element, GET_CURRENT_CLASS_NAME);
+    let mut class = std::ptr::null();
+    if get_class(element, &mut class) < 0 || class.is_null() {
+        return Some(false);
+    }
+    let units = std::slice::from_raw_parts(class, SysStringLen(class) as usize);
+    let name = String::from_utf16_lossy(units);
+    SysFreeString(class);
+    if name.contains("monaco-list-row") {
+        return None;
+    }
+    Some(name.contains("native-edit-context") || name.contains("inputarea"))
 }
 
 const UIA_COMBO_BOX_CONTROL_TYPE_ID: u32 = 50003;

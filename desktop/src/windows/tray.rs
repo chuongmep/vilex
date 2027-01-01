@@ -1,6 +1,7 @@
 //! The tray icon, the menu, and the hidden window that receives every message of the input method.
 
-use super::{admin, ffi::*, keyboard, login, set_login, CLASS, WM_SYNC, WM_TAP};
+use super::service::State;
+use super::{admin, ffi::*, keyboard, login, service, set_login, CLASS, WM_SYNC, WM_TAP};
 use crate::{
     app::{icon_at, with, App, Item, Mode, Tap, DOUBLE_MS},
     ui,
@@ -100,6 +101,9 @@ unsafe extern "system" fn on_message(hwnd: Ptr, msg: u32, wparam: usize, lparam:
             switch(App::switch_after_wait);
         }
         WM_SYNC => {
+            if wparam == 2 {
+                service::activate(true);
+            }
             if with(App::sync) || wparam == 1 {
                 tray(TrayAction::Update);
             }
@@ -129,6 +133,9 @@ unsafe extern "system" fn on_message(hwnd: Ptr, msg: u32, wparam: usize, lparam:
 unsafe fn switch(change: fn(&mut App) -> Option<Edit>) {
     // a window may have come up by itself after the last key
     keyboard::follow_front_window();
+    if service::switch() {
+        return;
+    }
     if let Some(edit) = with(change) {
         keyboard::send(&edit, None);
     }
@@ -140,6 +147,7 @@ unsafe fn choose(item: Item) {
         Item::Settings => return ui::open(),
         Item::Login => set_login(login() == Some(false)),
         Item::Admin => return admin::switch(),
+        Item::VsCode => return service::ask_to_change(),
         _ => with(|a| a.toggle(item)),
     }
     tray(TrayAction::Update);
@@ -152,17 +160,30 @@ unsafe fn show_menu(hwnd: Ptr) {
     const TPM_RETURNCMD: u32 = 0x100;
 
     let menu = CreatePopupMenu();
+    let vs_code = service::state();
     for &item in Item::ALL {
+        if item == Item::VsCode && vs_code == State::Missing {
+            continue;
+        }
         if item.starts_group() {
             AppendMenuW(menu, MF_SEPARATOR, 0, null());
         }
         let checked = match item {
             Item::Login => login() == Some(true),
             Item::Admin => admin::is_admin(),
+            Item::VsCode => vs_code == State::On,
             _ => with(|a| a.checked(item)),
         };
         let flags = if checked { MF_CHECKED } else { 0 };
-        let label = wide(&with(|a| a.label(item)));
+        let mut label = with(|a| a.label(item));
+        if item == Item::VsCode && vs_code == State::Old {
+            label += if with(|a| a.english()) {
+                ": update"
+            } else {
+                ": cập nhật"
+            };
+        }
+        let label = wide(&label);
         AppendMenuW(menu, flags, item as usize, label.as_ptr());
     }
     let mut at = Point { x: 0, y: 0 };

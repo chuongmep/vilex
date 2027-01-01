@@ -409,6 +409,7 @@ extern "system" {
     pub fn GetModuleHandleW(n: *const u16) -> Ptr;
     pub fn GetProcAddress(m: Ptr, n: *const u8) -> Ptr;
     pub fn GetTickCount() -> u32;
+    pub fn MoveFileExW(from: *const u16, to: *const u16, flags: u32) -> i32;
     pub fn LoadLibraryW(n: *const u16) -> Ptr;
     pub fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Ptr;
     pub fn QueryFullProcessImageNameW(p: Ptr, flags: u32, buf: *mut u16, n: *mut u32) -> i32;
