@@ -870,6 +870,30 @@ fn a_finished_word_can_be_corrected_after_a_click() {
     assert_eq!(click_into("rất khó ru|", "awr", true), "rất khó rửa");
 }
 
+/// Word drops the space at the end of pasted text, and then the next word came right after it: cà and phee gave capheef,
+/// with the word that was there already turned back into keys
+#[test]
+fn a_word_on_screen_stays_when_the_next_one_joins_it() {
+    for (on_screen, keys, want) in [
+        ("cà|", "phee ", "càphê "),
+        ("giao tận|", "noiw ", "giao tậnnơi "),
+        ("nhà|", "cuar ", "nhàcủa "),
+        ("đi|", "sang ", "đisang "),
+        ("đặt|", "ddoof ", "đặtđồ "),
+        ("cà|", "p", "càp"),
+        ("cà|", "phe<e ", "càphe "),
+        ("nhàn|", "<cuar ", "nhàcủa "),
+        // letters and marks that do go on with the word
+        ("hoà|", "ng ", "hoàng "),
+        ("đi|", "eenj ", "điện "),
+        ("đươ|", "ngf ", "đường "),
+        ("mà|", "ts ", "mát "),
+        ("sữa|", "r ", "sửa "),
+    ] {
+        assert_eq!(click_into(on_screen, keys, true), want, "{on_screen}{keys}");
+    }
+}
+
 /// Types into an empty box after a click. The app tells its hint as text around the cursor until a letter comes, and
 /// shows a letter only `late` keys after it was typed
 fn type_over_hint(hint: (&str, &str), keys: &str, late: usize) -> String {

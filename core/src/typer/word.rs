@@ -74,6 +74,11 @@ pub struct Word {
     pub(super) toned: bool,
     /// the cursor came back to letters that were there already
     pub(super) continues: bool,
+    /// the marked text that was there then, and the keys typed right after it. Empty: no such text
+    pub(super) found: String,
+    pub(super) added: String,
+    /// those keys make no syllable with that text, so the text stays as it is: cà before phee
+    pub(super) apart: bool,
     /// it makes one word with the letters after the cursor, so it is no word of its own to put right at the end
     pub(super) fits_after: bool,
     /// the typist chose this, the machine no longer changes it
@@ -104,6 +109,9 @@ impl Word {
             lang: Lang::Neutral,
             toned: false,
             continues: false,
+            found: String::new(),
+            added: String::new(),
+            apart: false,
             fits_after: false,
             code,
             after_dot: AfterDot::No,
@@ -231,6 +239,30 @@ impl Word {
             && stops
             && tone == key.to_lowercase().next()
             && matches!(tone, Some('s' | 'j' | '1' | '5'))
+    }
+
+    /// After a backspace the text on screen is what later keys are added to
+    pub(super) fn found_again(&mut self) {
+        if !self.found.is_empty() {
+            let text = self.text();
+            self.found = if text.is_ascii() { String::new() } else { text };
+        }
+    }
+
+    /// The keys added to the text that was there begin a word of their own, and no mark for that text
+    pub(super) fn adds_a_word(&self) -> bool {
+        let mut keys = self.added.chars().map(|c| c.to_ascii_lowercase());
+        let first = keys.next();
+        !self.found.is_empty()
+            && !self.code
+            && self.rest.is_empty()
+            && match first {
+                Some('f' | 'j' | 'w' | 'z') | None => false,
+                Some('a' | 'd' | 'e' | 'o' | 'r' | 's' | 'x') => {
+                    self.added.len() > 1 && (first.is_some_and(is_vowel) || keys.any(is_vowel))
+                }
+                Some(c) => c.is_ascii_alphabetic(),
+            }
     }
 
     /// Adds a key at the cursor

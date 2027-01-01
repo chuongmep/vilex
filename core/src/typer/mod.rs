@@ -20,7 +20,7 @@ pub use word::{is_word, Word};
 use crate::engine::{to_keys, Context, Engine, Lang, Method, Token};
 use crate::model::UNKNOWN;
 use crate::sim;
-use crate::syl::parse;
+use crate::syl::{is_vowel, parse};
 use std::collections::BTreeSet;
 use word::{
     after_dot, bare, has_tone, is_letter, looks_like_code, place_tone, string, AfterDot, BeforeDot,
@@ -354,6 +354,9 @@ impl Typer {
         let mut word = Word::new(start, raw, rest, self.text[start..end].to_vec(), code);
         word.toned = toned;
         word.continues = start < self.pos;
+        if word.continues && marked && !code {
+            word.found = word.text();
+        }
         if code {
             word.after_dot = dot;
         }
@@ -471,6 +474,9 @@ impl Typer {
             word.remember(key, plain);
         }
         word.push_key(key);
+        if !word.found.is_empty() {
+            word.added.push(key);
+        }
         if word.after_dot != AfterDot::No {
             word.code = !self.is_vietnamese_after_dot(engine, &word);
             let code = word.code;
@@ -480,10 +486,22 @@ impl Typer {
         word.kept = false;
         let fit = self.fit_after(engine, &word, key);
         word.fits_after = fit.is_some();
-        let (show, guess) = match fit {
+        let (mut show, mut guess) = match fit {
             Some(show) => (show.clone(), show),
             None => self.preview(engine, &word),
         };
+        // giving the raw keys back would change text that was right: cà and phee gave capheef
+        word.apart = self.kind == Kind::Vilex
+            && self.after.is_empty()
+            && show.is_ascii()
+            && word.adds_a_word();
+        if word.apart && word.added.chars().any(is_vowel) {
+            word = self.stand_alone(word);
+            (show, guess) = self.preview(engine, &word);
+        } else if word.apart {
+            show = format!("{}{}", word.found, word.added);
+            guess = show.clone();
+        }
         word.guess = guess;
         if self.kind == Kind::Vilex {
             let english = engine.is_basic(&word.raw_before());
@@ -502,6 +520,23 @@ impl Typer {
         };
         self.pos = word.start + word.out.len().saturating_sub(after);
         self.cur = Some(word);
+    }
+
+    /// The keys added to the text that was there become a word of their own right after it
+    fn stand_alone(&mut self, mut word: Word) -> Word {
+        let (found, added) = (word.found.clone(), word.added.clone());
+        self.put(&mut word, &format!("{found}{added}"));
+        self.last = None;
+        self.ctx = vec![(found.clone(), Lang::Vi)];
+        let start = word.start + found.chars().count();
+        self.pos = word.end();
+        Word::new(
+            start,
+            added.clone(),
+            String::new(),
+            added.chars().collect(),
+            false,
+        )
     }
 
     /// The text shown while typing, and the text once the word ends.
@@ -576,6 +611,9 @@ impl Typer {
     }
 
     fn settle(&mut self, engine: &mut Engine, mut word: Word, sep: char, ja: Vec<String>) {
+        if word.apart {
+            word = self.stand_alone(word);
+        }
         let previous = self.last.take().filter(|w| w.joined);
         let keys = word.keys();
         // Enter with the cursor in thầ|n: thầ alone is no word and would go back to thaaf
@@ -720,7 +758,10 @@ impl Typer {
     fn shorten(&mut self, mut word: Word) {
         let old_len = word.out.len();
         let english_before = word.english_before.take();
+        word.apart = false;
+        word.added.clear();
         if word.after_dot == AfterDot::No && word.take_back() {
+            word.found_again();
             let out = word.out.iter().copied();
             self.text.splice(word.start..word.start + old_len, out);
             self.pos = word.end();
@@ -732,6 +773,7 @@ impl Typer {
         }
         self.remove_before_cursor();
         word.out.pop();
+        word.found_again();
         let text = word.text();
         if let Some(raw) = english_before.filter(|_| word.after_dot == AfterDot::No) {
             // Thisk shows Thík. Without its k it shows Thí, and the end of the word gives This
