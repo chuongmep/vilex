@@ -8,7 +8,6 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v7
-      - run: python .github/pw/probe.py
       - run: cd desktop; export RUSTFLAGS="-C target-feature=+crt-static"; mkdir -p new; cargo build --release 2>&1 | tail -3; cp target/release/vilex.exe new/vilex-windows-x64.exe
       - uses: actions/upload-artifact@v7
         with: { name: new, path: desktop/new/* }
@@ -17,8 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        b: [chrome, firefox]
-        p: ["form"]
+        b: [chrome, edge, firefox]
+        p: ["form", "edit"]
         r: [1]
         v: [new]
     name: ${{ matrix.v }}-${{ matrix.b }}-${{ matrix.p }}-${{ matrix.r }}
@@ -29,4 +28,4 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { name: "${{ matrix.v }}", path: dl }
-      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/pw/pw.ps1; Get-Content -Encoding UTF8 $env:TEMP\probe.txt; exit 0
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/pw/pw.ps1; exit 0
