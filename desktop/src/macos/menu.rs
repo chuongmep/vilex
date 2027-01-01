@@ -146,8 +146,8 @@ pub unsafe fn refresh() {
     let warnings = warnings::now();
     let blocked = warnings.blocked_by.map(|app| blocked_text(&app, english));
     let tip = match (wait, mode, english) {
-        (true, _, false) => "Vilex: chờ quyền Trợ năng",
-        (true, _, true) => "Vilex is waiting for Accessibility permission",
+        (true, _, false) => "Vilex: chờ bạn cấp quyền",
+        (true, _, true) => "Vilex is waiting for your permission",
         (_, Mode::Viet, false) => "Vilex: đang bật",
         (_, Mode::Viet, true) => "Vilex is on",
         (_, Mode::Off, false) => "Vilex: đang gõ tiếng Anh",

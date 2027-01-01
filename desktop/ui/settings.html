@@ -34,9 +34,18 @@
         <button id="power" role="switch">V</button>
         <p id="state" aria-live="polite"></p>
         <p id="state-hint"></p>
+        <div id="guide" hidden>
+          <ol>
+            <li data-text="guideOpen"></li>
+            <li data-text="guideAdd"></li>
+            <li data-text="guideReview"></li>
+            <li data-text="guideConfirm"></li>
+          </ol>
+          <p data-text="guideWhy"></p>
+        </div>
       </div>
       <footer>
-        <button data-text="allow" id="allow" hidden></button>
+        <button id="allow" hidden></button>
         <button id="pause" aria-pressed="false"></button>
         <button id="resize"></button>
         <p id="closing-hint"></p>

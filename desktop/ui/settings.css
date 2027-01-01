@@ -328,6 +328,37 @@ aside footer #pause[aria-pressed='true'] {
   min-height: 3em;
 }
 
+/* macOS 27.3 or later: the steps to give the permission take the place of the switch, also in the expanded window */
+.guiding :is(#power, #resize, #closing-hint) {
+  display: none;
+}
+
+.guiding #state {
+  font-size: 18px;
+  margin-top: 0;
+}
+
+#guide ol {
+  padding-left: 20px;
+  margin: 8px 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+#guide li + li {
+  margin-top: 6px;
+}
+
+#guide li::marker {
+  font-weight: 600;
+}
+
+#guide p {
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgb(255 255 255 / 0.86);
+}
+
 .small aside footer {
   display: grid;
   gap: 8px;

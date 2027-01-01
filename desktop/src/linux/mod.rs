@@ -69,5 +69,9 @@ pub fn allowed() -> Option<bool> {
 
 pub fn ask_permission() {}
 
+pub fn needs_override() -> bool {
+    false
+}
+
 /// The input method notices the file change at the next key
 pub fn changed() {}

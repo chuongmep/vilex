@@ -23,6 +23,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
     ptr::null_mut,
+    sync::OnceLock,
     thread,
     time::{Duration, Instant},
 };
@@ -52,7 +53,8 @@ unsafe fn start(show: bool) {
     let is_new = config_dir()
         .zip(std::env::current_exe().ok())
         .is_some_and(|(dir, exe)| new_build(&dir, &exe));
-    if !keyboard::listen() {
+    let waiting = !keyboard::listen();
+    if waiting {
         // the Accessibility permission belongs to the exact build it was granted to. For a new build the old switch still looks on
         // but does nothing, so remove it to make macOS ask again
         if is_new && !bundle_id.is_null() {
@@ -64,7 +66,8 @@ unsafe fn start(show: bool) {
     menu::watch_front_app(); // also draws the menu
     warnings::watch();
     watch_permission();
-    if show {
+    // since macOS 27.3 there is no dialog, so the steps in the window are the only sign that Vilex waits
+    if show || (waiting && needs_override()) {
         ui::open();
     }
     objc_autoreleasePoolPop(pool);
@@ -125,7 +128,7 @@ fn reset_permission(bundle_id: &str) {
         .status();
 }
 
-/// Shows the macOS permission dialog
+/// Shows the macOS permission dialog. Since macOS 27.3 nothing appears, see needs_override
 unsafe fn request_permission() {
     let yes = msg!(class(c"NSNumber"), c"numberWithBool:", 1 => i8);
     let options = msg!(
@@ -172,9 +175,36 @@ pub fn allowed() -> Option<bool> {
 
 /// Opens the right permission page in System Settings
 pub fn ask_permission() {
+    let pane = if needs_override() {
+        "com.apple.settings.PrivacySecurity.extension"
+    } else {
+        "com.apple.preference.security"
+    };
     let _ = Command::new("open")
-        .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        .arg(format!(
+            "x-apple.systempreferences:{pane}?Privacy_Accessibility"
+        ))
         .status();
+}
+
+/// Since macOS 27.3 the permission is called System & App Protection Override, macOS no longer shows a dialog for it,
+/// and people have to add the app by hand. The settings window then shows the steps
+pub fn needs_override() -> bool {
+    static ANSWER: OnceLock<bool> = OnceLock::new();
+    // sw_vers, because macOS may report an older version to an app built with an older SDK
+    *ANSWER.get_or_init(|| {
+        Command::new("/usr/bin/sw_vers")
+            .arg("-productVersion")
+            .output()
+            .is_ok_and(|out| has_override(&String::from_utf8_lossy(&out.stdout)))
+    })
+}
+
+/// version: such as 27.3.1
+fn has_override(version: &str) -> bool {
+    let mut parts = version.trim().split('.').map(|part| part.parse().ok());
+    let mut next = || parts.next().flatten().unwrap_or(0u32);
+    (next(), next()) >= (27, 3)
 }
 
 // ---- open at login
@@ -256,6 +286,16 @@ mod tests {
         assert!(new_build(&conf, &exe));
         assert!(!new_build(&conf, &exe));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn knows_which_macos_has_no_dialog() {
+        for version in ["27.3", "27.3.1\n", "27.10", "28.0", "28"] {
+            assert!(has_override(version), "{version}");
+        }
+        for version in ["", "11.7.10", "15.6", "26.4", "27", "27.2.1"] {
+            assert!(!has_override(version), "{version}");
+        }
     }
 
     #[test]

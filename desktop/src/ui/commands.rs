@@ -133,6 +133,7 @@ fn status(config: &Config, outdated: bool, refused: bool) -> String {
         ("rong", config.wide.to_string()),
         ("en", config.english.to_string()),
         ("quyen", maybe(os::allowed())),
+        ("ghide", os::needs_override().to_string()),
         ("cu", outdated.to_string()),
         ("tuchoi", refused.to_string()),
         ("khung", os::framed().to_string()),
