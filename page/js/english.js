@@ -263,6 +263,10 @@ export const ENGLISH = {
   'kho mã trên GitHub': 'GitHub repository',
   '. Gặp lỗi thì báo ở': '. Report problems in',
   'mục Issues': 'Issues',
+  'Từ macOS 27.3, máy không tự hỏi quyền nữa nên bạn cần thêm Vilex bằng tay. Xem':
+    'Since macOS 27.3, your Mac no longer asks for the permission, so you need to add Vilex by hand. See',
+  'cách cấp quyền và vì sao Vilex cần quyền này':
+    'how to give the permission and why Vilex needs it',
   'Còn những việc này': 'What remains',
   'bản đầu xoá rồi gõ lại, một tiến trình nên nhẹ, nhưng có thể rối chữ trong Notepad mới. Bản sau cần đi qua TSF, là đường chính thức cho bộ gõ.':
     'the first version deletes and retypes. It is one light process, but text may get garbled in the new Notepad. The next version should use TSF, the official way for input methods.',

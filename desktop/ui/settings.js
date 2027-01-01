@@ -45,6 +45,7 @@ const readState = json => ({
   wide: json.rong,
   language: json.en ? 'en' : 'vi',
   allowed: json.quyen, // null: this system needs no permission
+  needsOverride: json.ghide, // macOS 27.3 or later: no dialog, people add Vilex by hand
   refused: json.tuchoi, // what this command asked for is not possible
   replaced: json.cu, // there is a newer window
   frameless: json.khung, // a window made by Vilex, without a title bar
@@ -90,6 +91,7 @@ function showLost(message) {
 
 let text = TEXT.vi;
 let wide = null; // null: never drawn yet
+let guiding = false; // showing how to give the permission, which needs the whole window
 
 function draw(state) {
   if (state.replaced) {
@@ -137,7 +139,7 @@ function drawWindowButton(button, label) {
 }
 
 // the main switch and the buttons around it
-function drawPower({ on, paused, allowed, wide, shortcutName }) {
+function drawPower({ on, paused, allowed, needsOverride, wide, shortcutName }) {
   const typing = on && !paused;
   const needsPermission = allowed === false;
 
@@ -155,12 +157,18 @@ function drawPower({ on, paused, allowed, wide, shortcutName }) {
     state = text.statePaused;
     hint = text.hintPaused;
   }
+  guiding = needsPermission && needsOverride && !paused;
+  if (guiding) state = text.stateGuide;
+  root.classList.toggle('guiding', guiding);
+  byId('guide').hidden = !guiding;
+  byId('state-hint').hidden = guiding;
   setText(byId('state'), state);
   setText(byId('state-hint'), hint);
 
   // without the permission there is nothing to pause yet
   const showAllow = needsPermission && !paused;
   byId('allow').hidden = !showAllow;
+  setText(byId('allow'), guiding ? text.openPermission : text.allow);
   byId('pause').hidden = showAllow;
   byId('pause').setAttribute('aria-pressed', paused);
   setText(byId('pause'), paused ? text.resume : text.pause);
@@ -324,7 +332,7 @@ function drawLayout(state) {
 // When expanding, wait for the window to grow before showing the settings, to avoid a flash of the narrow layout
 function applyLayout() {
   const stillGrowing = innerWidth < 440 && Date.now() < growingUntil;
-  root.classList.toggle('small', !wide || stillGrowing);
+  root.classList.toggle('small', !wide || stillGrowing || guiding);
 }
 
 // Edge and Chrome ignore the opening size if the browser is already running, and always allow resizing, so the page restores the size itself

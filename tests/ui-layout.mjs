@@ -73,6 +73,7 @@ function createState({ system, language, wide, ...changes }) {
     rong: wide,
     en: language === 'en',
     quyen: null,
+    ghide: false,
     cu: false,
     khung: true,
     cap: '',
@@ -128,7 +129,10 @@ function* createCases() {
         yield create('off', { bat: false });
         const login = system === 'linux' ? null : true;
         yield create('Ctrl, open at login', { ctrl: true, cung: login, moi: true });
-        if (system === 'macos') yield create('no permission yet', { quyen: false });
+        if (system === 'macos') {
+          yield create('no permission yet', { quyen: false });
+          yield create('no permission yet, macOS 27.3', { quyen: false, ghide: true });
+        }
       }
     }
   }

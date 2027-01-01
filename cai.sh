@@ -53,6 +53,6 @@ main() {
   fi
   mv "$tmp/Vilex.app" "$dir/"
   open "$dir/Vilex.app"
-  echo "Đã cài vào $dir. Cho phép Vilex trong mục Trợ năng một lần là gõ được."
+  echo "Đã cài vào $dir. Làm theo cửa sổ Vilex để cấp quyền là gõ được. Mỗi lần cài bản mới, macOS cần bạn cấp lại quyền."
 }
 main

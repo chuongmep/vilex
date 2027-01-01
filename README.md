@@ -105,8 +105,23 @@ To get a new version, click Update in the Vilex window or run the command again.
 | System | Do once after installing | Uninstall |
 | --- | --- | --- |
 | Windows | Nothing | Turn off Correct old words in VS Code if you turned it on, and Open at login, quit Vilex, delete vilex.exe (if you installed with the command or the Update button, it is in %LOCALAPPDATA%\Programs\Vilex, with a Vilex shortcut in Start), then delete %APPDATA%\vilex and %LOCALAPPDATA%\Vilex |
-| macOS 11 or later, Apple M1 chip or later | Turn on Vilex under Accessibility. If the build is not notarized by Apple, macOS blocks the first launch: go to System Settings, Privacy & Security, and click Open Anyway | Quit Vilex from the menu bar icon first, then turn it off under Accessibility and delete Vilex.app and ~/Library/Application Support/vilex |
+| macOS 11 or later, Apple M1 chip or later | Turn on Vilex under Accessibility. On macOS 27.3 or later, [add it by hand](#give-the-permission-on-macos-273-or-later). If the build is not notarized by Apple, macOS blocks the first launch: go to System Settings, Privacy & Security, and click Open Anyway | Quit Vilex from the menu bar icon first, then turn it off under Accessibility, or remove it from System & App Protection Override on macOS 27.3 or later, and delete Vilex.app and ~/Library/Application Support/vilex |
 | Linux with IBus | GNOME: Vilex adds itself to the keyboard list on first launch, press Super+Space to select it. Others: add Vietnamese (Vilex) in your keyboard settings | Remove the vilex package in your software manager, or run setup.sh --go if you installed with the command |
+
+### Give the permission on macOS 27.3 or later
+
+macOS 27.3 renamed Accessibility to System & App Protection Override and no longer shows a dialog when an app asks for it. The Vilex window shows these steps until Vilex can type:
+
+<img src="docs/images/permission.png" width="300" alt="The Vilex window with the four steps to give the permission">
+
+1. In the Vilex window, click Open the permission page. Or open System Settings, Privacy & Security. Then choose System & App Protection Override.
+2. Click +, choose Vilex in Applications, then click Override System Protections. Choose Apps is not enough, because Vilex types in every app.
+3. Click OK beside every item. Scroll to see them all. The last button stays gray until every item is accepted.
+4. Click Allow System & App Protection Override, enter your Mac password and click Modify Settings.
+
+If Vilex still does not type after that, quit it from the menu bar and open it again. You need to do this again after every update, because macOS ties the permission to one exact build.
+
+Why such a broad permission? macOS lists everything an app with this permission could do, such as seeing hidden photos and web history. It has no smaller permission that covers what Vilex does: receive keys in every app, replace the letters you typed with Vietnamese ones, and read the text around the cursor and the window title to fix the right word. Vilex does not open your photos or web history, and only goes online when you click Update. The source code is open, so anyone can check. If you are not comfortable with this, click Cancel. Vilex then cannot type on that Mac. To take the permission away later, quit Vilex first, then select it in the same list and click the minus button.
 
 ## Use
 

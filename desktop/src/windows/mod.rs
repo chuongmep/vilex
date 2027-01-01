@@ -178,3 +178,7 @@ pub fn allowed() -> Option<bool> {
 }
 
 pub fn ask_permission() {}
+
+pub fn needs_override() -> bool {
+    false
+}

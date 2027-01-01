@@ -4,7 +4,13 @@
 const TEXT = {
   vi: {
     // text of the elements with data-text
-    allow: 'Cho phép Vilex nhận phím',
+    // the names in English are those on the screens of macOS
+    guideOpen: 'Bấm nút trắng bên dưới, chọn System & App Protection Override.',
+    guideAdd: 'Bấm dấu +, chọn Vilex, rồi bấm Override System Protections.',
+    guideReview: 'Bấm OK ở từng mục, cuộn để thấy hết.',
+    guideConfirm: 'Bấm Allow System & App Protection Override, nhập mật khẩu máy.',
+    guideWhy:
+      'Quyền này rất rộng, nhưng Vilex chỉ dùng để gõ, không xem ảnh hay lịch sử web của bạn.',
     tabTyping: 'Cách gõ',
     tabShorthand: 'Gõ tắt',
     tabWords: 'Từ đã đổi',
@@ -35,6 +41,9 @@ const TEXT = {
     hintOn: keys => `Bấm phím này${keys && ` hoặc nhấn ${keys}`} để gõ tiếng Anh.`,
     hintOff: keys => `Bấm phím này${keys && ` hoặc nhấn ${keys}`} để gõ tiếng Việt.`,
     hintPaused: 'Mọi phím đi thẳng tới bộ gõ của máy.',
+    allow: 'Cho phép Vilex nhận phím',
+    openPermission: 'Mở trang cấp quyền',
+    stateGuide: 'Cấp quyền để gõ',
     hintAllow: 'macOS cần bạn cho phép một lần, rồi gõ được ngay.',
 
     // the Typing tab
@@ -102,7 +111,12 @@ const TEXT = {
   },
   en: {
     // text of the elements with data-text
-    allow: 'Let Vilex receive keys',
+    guideOpen: 'Click the white button below, then System & App Protection Override.',
+    guideAdd: 'Click +, choose Vilex, then click Override System Protections.',
+    guideReview: 'Click OK beside every item. Scroll to see them all.',
+    guideConfirm: 'Click Allow System & App Protection Override and enter your Mac password.',
+    guideWhy:
+      'This permission is very broad, but Vilex only uses it for typing. It does not look at your photos or web history.',
     tabTyping: 'Typing',
     tabShorthand: 'Shorthand',
     tabWords: 'Changed words',
@@ -133,6 +147,9 @@ const TEXT = {
     hintOn: keys => `Click this key${keys && ` or press ${keys}`} for English.`,
     hintOff: keys => `Click this key${keys && ` or press ${keys}`} for Vietnamese.`,
     hintPaused: 'Every key goes straight to the system input.',
+    allow: 'Let Vilex receive keys',
+    openPermission: 'Open the permission page',
+    stateGuide: 'Allow Vilex to type',
     hintAllow: 'macOS needs your permission once, then you can type.',
 
     // the Typing tab
