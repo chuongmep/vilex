@@ -340,15 +340,11 @@ fn ten_thousand_everyday_sentences() {
         (true, false, "VNI, tone at the end of the word"),
         (true, true, "VNI, tone right after the vowel"),
     ];
-    let (mut bad, mut guessed, mut n, mut log, mut words) = (
-        0usize,
-        0usize,
-        0usize,
-        vec![],
-        std::collections::BTreeMap::<String, usize>::new(),
-    );
-    // with all marks typed, Guess missing marks on or off must both give exactly that sentence
-    for guess in [false, true] {
+    // with all marks typed, Guess missing marks on or off must both give exactly that sentence. Each has its own engine,
+    // so the two run side by side
+    let run = |guess: bool| {
+        let (mut bad, mut n, mut log) = (0usize, 0usize, vec![]);
+        let mut words = std::collections::BTreeMap::<String, usize>::new();
         let mut e =
             Engine::new(Model::load_static(include_bytes!("../../model/ship.bin")).unwrap());
         e.guess = guess;
@@ -362,11 +358,7 @@ fn ten_thousand_everyday_sentences() {
                 if got == *s {
                     continue;
                 }
-                if guess {
-                    guessed += 1
-                } else {
-                    bad += 1
-                }
+                bad += 1;
                 for (a, b) in got.split(' ').zip(s.split(' ')) {
                     if a != b {
                         *words.entry(format!("{b} gives {a} ({way})")).or_default() += 1;
@@ -377,8 +369,16 @@ fn ten_thousand_everyday_sentences() {
                 }
             }
         }
-    }
-    let mut worst: Vec<_> = words.into_iter().collect();
+        (bad, n, log, words)
+    };
+    let (off, on) = std::thread::scope(|scope| {
+        let on = scope.spawn(|| run(true));
+        (run(false), on.join().unwrap())
+    });
+    let (bad, guessed, n) = (off.0, on.0, off.1 + on.1);
+    let log: Vec<String> = off.2.into_iter().chain(on.2).take(30).collect();
+    let words = off.3.into_iter().chain(on.3);
+    let mut worst: Vec<_> = words.collect();
     worst.sort_by(|a, b| b.1.cmp(&a.1));
     println!("everyday sentences: {bad} wrong with guessing off, {guessed} with it on, out of {n} typed\nmost often wrong: {:?}\n{}", &worst[..worst.len().min(20)], log.join("\n"));
     if let Ok(p) = std::env::var("VILEX_LOI") {

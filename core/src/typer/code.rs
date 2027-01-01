@@ -52,6 +52,18 @@ fn opens_name(run: &[char]) -> bool {
     }
 }
 
+/// Inside *bold* or **bold** text in Markdown or a chat. A pointer such as char **var has no capital and no Vietnamese in
+/// its line
+fn is_bold(line: &[char], keys: &str) -> bool {
+    let runs = line.split(|c| *c != '*').filter(|run| !run.is_empty());
+    let has_marks = !line.iter().all(char::is_ascii);
+    let (mut open, mut double) = (false, false);
+    for run in runs {
+        (open, double) = (!open, run.len() > 1);
+    }
+    open && (keys.starts_with(char::is_uppercase) || double && has_marks)
+}
+
 impl Typer {
     /// char, buf and other names in code are also the keys of chả, bù. The characters around this word decide.
     /// sep: what was just typed after it
@@ -69,7 +81,9 @@ impl Typer {
         if !run.iter().all(char::is_ascii) {
             return false;
         }
-        if listed && (CLOSES_NAME.contains(sep) || opens_name(run)) {
+        let by_star = sep == '*' || !run.is_empty() && run.iter().all(|c| *c == '*');
+        let attached = CLOSES_NAME.contains(sep) || opens_name(run);
+        if listed && attached && !(by_star && is_bold(line, keys)) {
             return true;
         }
         // a line with Vietnamese in it is a sentence, even with a semicolon or a formula
@@ -89,7 +103,15 @@ impl Typer {
             return;
         };
         let name = last.raw.clone();
-        if is_code_name(&name) && !engine.is_changed(&name) && string(&last.out) != name {
+        // **bold** in a sentence starts with a star too
+        let before = &self.text[..last.start];
+        let line = before.rsplit(|c| *c == '\n').next().unwrap_or(before);
+        let in_sentence = sep == '*' && !line.iter().all(char::is_ascii);
+        if !in_sentence
+            && is_code_name(&name)
+            && !engine.is_changed(&name)
+            && string(&last.out) != name
+        {
             let old = last.out.len();
             self.put(&mut last, &name);
             self.pos = pos - old + last.out.len();

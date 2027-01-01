@@ -788,6 +788,20 @@ fn a_word_lost_halfway_is_taken_up_again() {
     }
 }
 
+/// A click before the last key of vieetj: việt was read from the screen with its tone, and the tone key only says it
+/// again. It is no second press that takes the tone away
+#[test]
+fn a_tone_after_a_click_is_not_doubled() {
+    for (keys, want) in [
+        ("vieet|j ", "việt "),
+        ("Tuyeet|j voiwf ", "Tuyệt vời "),
+        ("cacs|s ", "các "),
+        ("hocj|j ", "học "),
+    ] {
+        assert_eq!(with_clicks("", keys, true), want, "{keys}");
+    }
+}
+
 /// Types keys at the place of | in a text that Vilex never saw, after a click there, then Enter. < is a backspace
 fn click_into(on_screen: &str, keys: &str, tells: bool) -> String {
     let (before, after) = on_screen.split_once('|').unwrap();
@@ -854,6 +868,55 @@ fn a_finished_word_can_be_corrected_after_a_click() {
     // the app does not tell: only the letters typed after the click are known
     assert_eq!(click_into("rất khó ru|", "awr", false), "rất khó ruawr");
     assert_eq!(click_into("rất khó ru|", "awr", true), "rất khó rửa");
+}
+
+/// Measured in Chrome and Firefox: in xin <b>cha</b> anh the space before the cursor becomes one that does not break with
+/// the first letter. That looked like a hint that went away, and cacs stayed as typed
+#[test]
+fn a_space_that_does_not_break_is_still_a_space() {
+    let mut a = App::at(None);
+    let mut out: Vec<char> = "xin cha ".chars().collect();
+    a.forgetting("mouse click");
+    a.press(Key::Other);
+    for c in "cacs ".chars() {
+        let key = Key::Char(c);
+        if a.needs_word(key) {
+            let mut before: String = out.iter().collect();
+            if out.len() > 8 {
+                before.replace_range(7..8, "\u{a0}");
+            }
+            a.take_up(Some((&before, "anh")));
+        }
+        match a.press(key) {
+            Some(edit) => edit.apply(&mut out),
+            None => out.push(c),
+        }
+    }
+    assert_eq!(out.iter().collect::<String>(), "xin cha các ");
+}
+
+/// Word drops the space at the end of pasted text, and then the next word came right after it: cà and phee gave capheef,
+/// with the word that was there already turned back into keys
+#[test]
+fn a_word_on_screen_stays_when_the_next_one_joins_it() {
+    for (on_screen, keys, want) in [
+        ("cà|", "phee ", "càphê "),
+        ("giao tận|", "noiw ", "giao tậnnơi "),
+        ("nhà|", "cuar ", "nhàcủa "),
+        ("đi|", "sang ", "đisang "),
+        ("đặt|", "ddoof ", "đặtđồ "),
+        ("cà|", "p", "càp"),
+        ("cà|", "phe<e ", "càphe "),
+        ("nhàn|", "<cuar ", "nhàcủa "),
+        // letters and marks that do go on with the word
+        ("hoà|", "ng ", "hoàng "),
+        ("đi|", "eenj ", "điện "),
+        ("đươ|", "ngf ", "đường "),
+        ("mà|", "ts ", "mát "),
+        ("sữa|", "r ", "sửa "),
+    ] {
+        assert_eq!(click_into(on_screen, keys, true), want, "{on_screen}{keys}");
+    }
 }
 
 /// Types into an empty box after a click. The app tells its hint as text around the cursor until a letter comes, and

@@ -20,10 +20,11 @@ pub use word::{is_word, Word};
 use crate::engine::{to_keys, Context, Engine, Lang, Method, Token};
 use crate::model::UNKNOWN;
 use crate::sim;
-use crate::syl::parse;
+use crate::syl::{is_vowel, parse};
 use std::collections::BTreeSet;
 use word::{
     after_dot, bare, has_tone, is_letter, looks_like_code, place_tone, string, AfterDot, BeforeDot,
+    Opened,
 };
 
 /// From this much English on, wait for the end of the word before adding marks
@@ -236,7 +237,7 @@ impl Typer {
     /// Whether a word at this place starts a sentence. After a comma it does not: A1, A2
     fn opens(&self, start: usize) -> bool {
         let before = self.text[..start].iter().rev().find(|c| **c != ' ');
-        before.is_none_or(|c| "\n.!?…:\"'“‘([-–—".contains(*c))
+        before.is_none_or(|c| "\n.!?…:\"'“‘([-–—*".contains(*c))
     }
 
     /// The two words right before the word being typed
@@ -295,6 +296,15 @@ impl Typer {
                 let (raw, text) = (last.raw.clone(), last.text());
                 let (after, inside) = (self.text.len() - start, self.pos - start);
                 let end_inside = end - start;
+                // a.b.c: the word before b changes too, unless the app has it already
+                let attached = last
+                    .before_dot
+                    .as_ref()
+                    .map_or(0, |dot| dot.shown().chars().count() + 1);
+                let from = last.start.checked_sub(attached);
+                let from = from.filter(|at| *at >= self.sent).unwrap_or(last.start);
+                let shown = self.text[from..start].to_vec();
+                let before = last.clone();
                 self.put(&mut last, &raw);
                 self.show_before_dot(&mut last, true);
                 let start = self.text.len() - after;
@@ -304,6 +314,11 @@ impl Typer {
                 let right = &right[..end_inside - inside];
                 let out = [left, right].concat();
                 let mut word = Word::new(start, string(left), string(right), out, code);
+                word.opened = Some(Box::new(Opened {
+                    from,
+                    shown,
+                    last: before,
+                }));
                 if dot != AfterDot::No {
                     // học.rồi: the first word has marks and is not an English word with the same keys, as in os.path
                     let english = engine.model.en.contains_key(raw.to_lowercase().as_str());
@@ -339,6 +354,9 @@ impl Typer {
         let mut word = Word::new(start, raw, rest, self.text[start..end].to_vec(), code);
         word.toned = toned;
         word.continues = start < self.pos;
+        if word.continues && marked && !code {
+            word.found = word.text();
+        }
         if code {
             word.after_dot = dot;
         }
@@ -445,11 +463,20 @@ impl Typer {
                 word.toned = has_tone(&word.text());
             }
         }
+        if self.kind == Kind::Vilex && word.repeats_tone(key) {
+            word.toned = false;
+            word.kept = false;
+            self.cur = Some(word);
+            return;
+        }
         if self.kind == Kind::Vilex {
             let plain = engine.rules.level(&word.raw.to_lowercase(), 0) == 2;
             word.remember(key, plain);
         }
         word.push_key(key);
+        if !word.found.is_empty() {
+            word.added.push(key);
+        }
         if word.after_dot != AfterDot::No {
             word.code = !self.is_vietnamese_after_dot(engine, &word);
             let code = word.code;
@@ -459,10 +486,22 @@ impl Typer {
         word.kept = false;
         let fit = self.fit_after(engine, &word, key);
         word.fits_after = fit.is_some();
-        let (show, guess) = match fit {
+        let (mut show, mut guess) = match fit {
             Some(show) => (show.clone(), show),
             None => self.preview(engine, &word),
         };
+        // giving the raw keys back would change text that was right: cà and phee gave capheef
+        word.apart = self.kind == Kind::Vilex
+            && self.after.is_empty()
+            && show.is_ascii()
+            && word.adds_a_word();
+        if word.apart && word.added.chars().any(is_vowel) {
+            word = self.stand_alone(word);
+            (show, guess) = self.preview(engine, &word);
+        } else if word.apart {
+            show = format!("{}{}", word.found, word.added);
+            guess = show.clone();
+        }
         word.guess = guess;
         if self.kind == Kind::Vilex {
             let english = engine.is_basic(&word.raw_before());
@@ -481,6 +520,23 @@ impl Typer {
         };
         self.pos = word.start + word.out.len().saturating_sub(after);
         self.cur = Some(word);
+    }
+
+    /// The keys added to the text that was there become a word of their own right after it
+    fn stand_alone(&mut self, mut word: Word) -> Word {
+        let (found, added) = (word.found.clone(), word.added.clone());
+        self.put(&mut word, &format!("{found}{added}"));
+        self.last = None;
+        self.ctx = vec![(found.clone(), Lang::Vi)];
+        let start = word.start + found.chars().count();
+        self.pos = word.end();
+        Word::new(
+            start,
+            added.clone(),
+            String::new(),
+            added.chars().collect(),
+            false,
+        )
     }
 
     /// The text shown while typing, and the text once the word ends.
@@ -555,6 +611,9 @@ impl Typer {
     }
 
     fn settle(&mut self, engine: &mut Engine, mut word: Word, sep: char, ja: Vec<String>) {
+        if word.apart {
+            word = self.stand_alone(word);
+        }
         let previous = self.last.take().filter(|w| w.joined);
         let keys = word.keys();
         // Enter with the cursor in thầ|n: thầ alone is no word and would go back to thaaf
@@ -699,20 +758,22 @@ impl Typer {
     fn shorten(&mut self, mut word: Word) {
         let old_len = word.out.len();
         let english_before = word.english_before.take();
+        word.apart = false;
+        word.added.clear();
         if word.after_dot == AfterDot::No && word.take_back() {
+            word.found_again();
             let out = word.out.iter().copied();
             self.text.splice(word.start..word.start + old_len, out);
             self.pos = word.end();
             word.guess = word.text();
             word.locked = false;
-            // the keys are known, so there is nothing to keep
-            word.kept = false;
             word.choices.clear();
             self.cur = Some(word);
             return;
         }
         self.remove_before_cursor();
         word.out.pop();
+        word.found_again();
         let text = word.text();
         if let Some(raw) = english_before.filter(|_| word.after_dot == AfterDot::No) {
             // Thisk shows Thík. Without its k it shows Thí, and the end of the word gives This
@@ -744,7 +805,22 @@ impl Typer {
         word.choices.clear();
         if !word.out.is_empty() {
             self.cur = Some(word);
+        } else if let Some(opened) = word.opened {
+            self.undo_opening(word.start, *opened);
         }
+    }
+
+    /// All letters after the period are deleted again: ddi.n becomes đi. as before the n
+    fn undo_opening(&mut self, start: usize, opened: Opened) {
+        let from = opened.from;
+        if from < self.sent || from >= start {
+            return;
+        }
+        self.text.splice(from..start, opened.shown.iter().copied());
+        self.pos = from + opened.shown.len();
+        let mut last = opened.last;
+        last.start = self.pos - 1 - last.out.len();
+        self.last = Some(last);
     }
 }
 

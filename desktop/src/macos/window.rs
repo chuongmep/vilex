@@ -51,6 +51,7 @@ pub fn window(url: &str) -> bool {
     unsafe {
         let pool = objc_autoreleasePoolPush();
         msg!(application(), c"setActivationPolicy:", ACCESSORY => isize);
+        add_edit_keys();
         let Size { w, h } = content_size(false);
         let frame = Rect {
             x: 0.0,
@@ -82,6 +83,33 @@ pub fn window(url: &str) -> bool {
         msg!(application(), c"run");
     }
     true
+}
+
+/// Cmd+C, Cmd+V and the like are keys of the Edit menu on macOS. Without that menu they do nothing in the boxes of the
+/// page. The menu itself is never shown, because this app is not in the Dock
+unsafe fn add_edit_keys() {
+    let edit = msg!(class(c"NSMenu"), c"new");
+    // a capital letter is the key with Shift
+    for (action, key) in [
+        (c"undo:", "z"),
+        (c"redo:", "Z"),
+        (c"cut:", "x"),
+        (c"copy:", "c"),
+        (c"paste:", "v"),
+        (c"selectAll:", "a"),
+    ] {
+        msg!(
+            edit, c"addItemWithTitle:action:keyEquivalent:",
+            string("") => Ptr,
+            sel_registerName(action.as_ptr()) => Ptr,
+            string(key) => Ptr,
+        );
+    }
+    let bar = msg!(class(c"NSMenu"), c"new");
+    let row = msg!(class(c"NSMenuItem"), c"new");
+    msg!(row, c"setSubmenu:", edit => Ptr);
+    msg!(bar, c"addItem:", row => Ptr);
+    msg!(application(), c"setMainMenu:", bar => Ptr);
 }
 
 /// Still declares a title bar to receive keys and get rounded corners, but it is transparent and the page fills the whole

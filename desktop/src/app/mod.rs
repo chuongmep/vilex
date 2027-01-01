@@ -302,6 +302,10 @@ impl App {
     /// Takes up the word at the cursor again, from the text before and after it. None: the app does not tell
     pub fn take_up(&mut self, around: Option<(&str, &str)>) {
         self.moved = false;
+        // browsers turn the space before the cursor into one that does not break, and back, as letters come
+        let plain = |text: &str| text.replace('\u{a0}', " ");
+        let around = around.map(|(before, after)| (plain(before), plain(after)));
+        let around = around.as_ref().map(|(a, b)| (a.as_str(), b.as_str()));
         if let Some(doubt) = self.doubt.take() {
             let told = around
                 .and_then(|(before, after)| Some((before, after, doubt.check(before, after)?)));
