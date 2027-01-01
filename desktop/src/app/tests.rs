@@ -870,6 +870,31 @@ fn a_finished_word_can_be_corrected_after_a_click() {
     assert_eq!(click_into("rất khó ru|", "awr", true), "rất khó rửa");
 }
 
+/// Measured in Chrome and Firefox: in xin <b>cha</b> anh the space before the cursor becomes one that does not break with
+/// the first letter. That looked like a hint that went away, and cacs stayed as typed
+#[test]
+fn a_space_that_does_not_break_is_still_a_space() {
+    let mut a = App::at(None);
+    let mut out: Vec<char> = "xin cha ".chars().collect();
+    a.forgetting("mouse click");
+    a.press(Key::Other);
+    for c in "cacs ".chars() {
+        let key = Key::Char(c);
+        if a.needs_word(key) {
+            let mut before: String = out.iter().collect();
+            if out.len() > 8 {
+                before.replace_range(7..8, "\u{a0}");
+            }
+            a.take_up(Some((&before, "anh")));
+        }
+        match a.press(key) {
+            Some(edit) => edit.apply(&mut out),
+            None => out.push(c),
+        }
+    }
+    assert_eq!(out.iter().collect::<String>(), "xin cha các ");
+}
+
 /// Word drops the space at the end of pasted text, and then the next word came right after it: cà and phee gave capheef,
 /// with the word that was there already turned back into keys
 #[test]
