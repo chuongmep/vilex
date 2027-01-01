@@ -1,0 +1,57 @@
+name: tmp-win
+on: { push: { branches: [claude/project-thread-te0owp], paths: [.github/workflows/tmp-win.yml] } }
+permissions: { contents: read, actions: read }
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: cd desktop && (cargo test 2>&1 | grep -E 'test result|FAILED|error|panicked') ; export RUSTFLAGS="-C target-feature=+crt-static"; mkdir -p out; cargo build --release 2>&1 | tail -3; cp target/release/vilex.exe out/vilex-windows-x64.exe
+      - uses: actions/upload-artifact@v7
+        with: { name: new, path: desktop/out/* }
+  win:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: bam-win11, apps: "accept,bamrich,bamnative,notepad", os: windows-11-arm }
+    name: ${{ matrix.n }}
+    runs-on: ${{ matrix.os || 'windows-2025' }}
+    timeout-minutes: 40
+    env: { APPS: "${{ matrix.apps }}", CHOCO: "${{ matrix.choco }}", DL: "${{ github.workspace }}/dl" }
+    steps:
+      - uses: actions/checkout@v7
+      - if: ${{ !matrix.old }}
+        uses: actions/download-artifact@v8
+        with: { name: new, path: dl }
+      - if: ${{ matrix.old }}
+        uses: actions/download-artifact@v8
+        with: { name: vilex-windows, path: dl, run-id: 52723683644, github-token: "${{ github.token }}" }
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/kt11/win.ps1; exit 0
+  word:
+    needs: build
+    strategy: { fail-fast: false, matrix: { apps: ["bamword", "bamword,bamword"] } }
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env: { APPS: "${{ matrix.apps }}", PRE: office.ps1, EXE: new }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: new, path: dl }
+      - run: mkdir built | Out-Null; cp dl/vilex-windows-x64.exe built/vilex.exe; powershell -NoProfile -ExecutionPolicy Bypass -File .github/kt3/win.ps1; exit 0
+  win10:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: new, path: dl }
+      - run: |
+          mkdir -p oem shared; cp -r .github/kt11/* oem/; cp .github/w10/* oem/; cp dl/vilex-windows-x64.exe oem/vilex.exe
+          sudo mkdir -p /mnt/win; docker run -d --name win -e VERSION=10e -e RAM_SIZE=8G -e CPU_CORES=4 -e DISK_SIZE=40G -e USERNAME=thu -e PASSWORD=thu --device=/dev/kvm --device=/dev/net/tun --cap-add NET_ADMIN -v /mnt/win:/storage -v $PWD/oem:/oem -v $PWD/shared:/shared docker.io/dockurr/windows
+          for i in $(seq 200); do sleep 20; grep -aq DONE shared/out.txt 2>/dev/null && break; if [ "$(docker inspect -f '{{.State.Running}}' win)" = false ]; then echo "STOPPED at $((i / 3)) min"; docker logs win 2>&1 | tail -15 | cut -c1-200; docker start win; fi; done
+          cat shared/out.txt

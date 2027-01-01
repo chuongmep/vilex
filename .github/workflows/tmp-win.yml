@@ -1,0 +1,120 @@
+name: tmp-win
+on: { push: { branches: [claude/project-thread-vnraui], paths: [.github/workflows/tmp-win.yml] } }
+permissions: { contents: read, actions: read }
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: cd desktop; export RUSTFLAGS="-C target-feature=+crt-static"; mkdir -p new; cargo build --release 2>&1 | tail -3; cp target/release/vilex.exe new/vilex-windows-x64.exe
+      - uses: actions/upload-artifact@v7
+        with: { name: new, path: desktop/new/* }
+      - run: git fetch -q --depth=1 origin main && git checkout -q -f FETCH_HEAD && cd desktop && export RUSTFLAGS="-C target-feature=+crt-static" && mkdir -p main && cargo build --release 2>&1 | tail -3 && cp target/release/vilex.exe main/vilex-windows-x64.exe
+      - uses: actions/upload-artifact@v7
+        with: { name: main, path: desktop/main/* }
+  pw:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        b: [chrome, edge, firefox]
+        p: ["edit", "form", "0"]
+        v: [new]
+    name: ${{ matrix.v }}-${{ matrix.b }}-${{ matrix.p }}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env: { BROWSER: "${{ matrix.b }}", PART: "${{ matrix.p }}", DL: "${{ github.workspace }}/dl" }
+    steps:
+      - uses: actions/checkout@v7
+      - if: ${{ matrix.v == 'new' }}
+        uses: actions/download-artifact@v8
+        with: { name: new, path: dl }
+      - if: ${{ matrix.v == 'old' }}
+        uses: actions/download-artifact@v8
+        with: { name: vilex-windows, path: dl, run-id: 52723683644, github-token: "${{ github.token }}" }
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/pw/pw.ps1; exit 0
+  win:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: bam-native, apps: "bamrich,bamnative,bamterm" }
+          - { n: bam-chrome, apps: "bamweb" }
+          - { n: bam-firefox, apps: "bamff" }
+          - { n: bam-code, apps: "bamcode", choco: "vscode notepadplusplus" }
+          - { n: native, apps: "winforms,richedit,suggest,swing,run_box,shnp,doi2,tep2,sua" }
+          - { n: luu-tep, apps: "luu,tep,tim,bocuc,ime,cai" }
+          - { n: goi, apps: "goi,tai,lau" }
+          - { n: goi-web, apps: "goiweb,goiff,goiterm" }
+          - { n: term, apps: "conhost,wt,mintty,psread,cmdexe,vimgit" }
+          - { n: chrome-edge, apps: "chrome,edge" }
+          - { n: firefox, apps: "firefox" }
+          - { n: editors, apps: "code2,codeterm,npp2,goicode", choco: "vscode notepadplusplus" }
+          - { n: pycharm, apps: "pycharm2", choco: "pycharm-community" }
+          - { n: office-libre, apps: "writer,calc", choco: "libreoffice-fresh" }
+          - { n: tui, apps: "tui", choco: "microsoft-windows-terminal" }
+          - { n: win11-a, apps: "accept,luu,bamrich,bamnative,winforms,wpf", os: windows-11-arm }
+          - { n: win11-b, apps: "accept,edge,tep2,tep", os: windows-11-arm }
+          - { n: win11-c, apps: "accept,goi,doi2,conhost,wt", os: windows-11-arm }
+    name: ${{ matrix.n }}
+    runs-on: ${{ matrix.os || 'windows-2025' }}
+    timeout-minutes: 45
+    env: { APPS: "${{ matrix.apps }}", CHOCO: "${{ matrix.choco }}", DL: "${{ github.workspace }}/dl" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: new, path: dl }
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github/kt11/win.ps1; exit 0
+  win3:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: word, apps: "word,goiword", pre: office.ps1 }
+          - { n: word-click, apps: "bamword,bamword", pre: office.ps1 }
+          - { n: excel, apps: "excel", pre: office.ps1 }
+          - { n: visual-studio, apps: vs2 }
+          - { n: admin-vim, apps: "firefoxup,vimswitch,admin" }
+          - { n: vni, apps: "winforms,chrome", method: vni }
+    name: ${{ matrix.n }}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env: { APPS: "${{ matrix.apps }}", PRE: "${{ matrix.pre }}", METHOD: "${{ matrix.method }}", EXE: new }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: new, path: dl }
+      - run: mkdir built | Out-Null; cp dl/vilex-windows-x64.exe built/vilex.exe; powershell -NoProfile -ExecutionPolicy Bypass -File .github/kt3/win.ps1; exit 0
+  win10:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: new, path: dl }
+      - run: |
+          mkdir -p oem shared; cp -r .github/kt11/* oem/; cp .github/w10/* oem/; cp dl/vilex-windows-x64.exe oem/vilex.exe
+          sudo mkdir -p /mnt/win; docker run -d --name win -e VERSION=10e -e RAM_SIZE=8G -e CPU_CORES=4 -e DISK_SIZE=40G -e USERNAME=thu -e PASSWORD=thu --device=/dev/kvm --device=/dev/net/tun --cap-add NET_ADMIN -v /mnt/win:/storage -v $PWD/oem:/oem -v $PWD/shared:/shared docker.io/dockurr/windows
+          for i in $(seq 200); do sleep 20; grep -aq DONE shared/out.txt 2>/dev/null && break; if [ "$(docker inspect -f '{{.State.Running}}' win)" = false ]; then echo "STOPPED at $((i / 3)) min"; docker logs win 2>&1 | tail -15 | cut -c1-200; docker start win; fi; done
+          cat shared/out.txt
+  luat:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ["chrome", "edge", "firefox", "notepad", "word", "wt", "vscode", "notepad++"]
+        v: [new, main]
+    name: luat-${{ matrix.v }}-${{ matrix.app }}
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env: { APP: "${{ matrix.app }}", PART: "7", OF: "60", SECS: "1200", VER: "${{ matrix.v }}", DL: "${{ github.workspace }}/dl" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: "${{ matrix.v }}", path: dl }
+      - run: cp dl/vilex-windows-x64.exe dl/vilex.exe; powershell -NoProfile -ExecutionPolicy Bypass -File .github/luat/win.ps1; exit 0

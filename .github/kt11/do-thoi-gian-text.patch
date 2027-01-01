@@ -1,0 +1,66 @@
+diff --git a/desktop/src/windows/text.rs b/desktop/src/windows/text.rs
+index d378772..2e4b347 100644
+--- a/desktop/src/windows/text.rs
++++ b/desktop/src/windows/text.rs
+@@ -44,6 +44,7 @@ static ANSWER: Condvar = Condvar::new();
+ /// The characters before and after the cursor. Both are empty while some text is selected. None: the app does not tell,
+ /// or not in time. Another thread asks, because an app that hangs must not hold up the keyboard
+ pub fn text_around() -> Around {
++    *CLOCK.lock().unwrap() = Some(std::time::Instant::now());
+     let mut talk = TALK.lock().unwrap_or_else(PoisonError::into_inner);
+     talk.asked = talk.asked.wrapping_add(1);
+     if unsafe { PostThreadMessageW(thread(), WM_READ, 0, 0) } == 0 {
+@@ -53,14 +54,28 @@ pub fn text_around() -> Around {
+         .wait_timeout_while(talk, WAIT, |talk| talk.answered != talk.asked)
+         .unwrap_or_else(PoisonError::into_inner);
+     let in_time = talk.answered == talk.asked;
++    note(&format!("hook goes on, in time {in_time}"));
+     talk.around.take().filter(|_| in_time)
+ }
+ 
++static CLOCK: Mutex<Option<std::time::Instant>> = Mutex::new(None);
++fn note(what: &str) {
++    use std::io::Write;
++    let ms = CLOCK.lock().unwrap().map_or(-1.0, |t| t.elapsed().as_secs_f64() * 1000.0);
++    let path = std::env::temp_dir().join("vilex-first.txt");
++    if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(path) {
++        let _ = writeln!(f, "{ms:.1} {what}");
++    }
++}
++
+ /// Runs in the thread of password.rs when WM_READ arrives
+ pub unsafe fn answer(automation: Ptr) {
+     let lock = || TALK.lock().unwrap_or_else(PoisonError::into_inner);
+     let question = lock().asked;
+-    let around = read(automation).or_else(|| classic::text_around(MAX_BEFORE, MAX_AFTER));
++    note("thread starts");
++    let around = read(automation);
++    note(&format!("read gave {around:?}"));
++    let around = around.or_else(|| classic::text_around(MAX_BEFORE, MAX_AFTER));
+     let mut talk = lock();
+     talk.answered = question;
+     talk.around = around;
+@@ -117,6 +132,7 @@ unsafe fn read(automation: Ptr) -> Around {
+     let all = pattern.get(DOCUMENT_RANGE)?;
+     let before = stretch(&cursor, START, -MAX_BEFORE, &all)?;
+     let after = stretch(&cursor, END, MAX_AFTER, &all)?;
++    note(&format!("text {before:?} {after:?}"));
+     // Before the first letter there is no word to go on with, and the text after may be a hint that goes away: VS Code
+     // answers with "The editor is not accessible at this time", and empty boxes of a page with their label
+     if before.is_empty() && !after.is_empty() {
+@@ -132,6 +148,7 @@ unsafe fn touches_letter(cursor: &Object) -> Option<bool> {
+     let Some(&at) = places(cursor)?.first() else {
+         return Some(true);
+     };
++    note(&format!("cursor at {at:?}"));
+     let letter = moved(cursor, START, -1)?;
+     let mut found = places(&letter)?;
+     // Firefox only starts to work out where letters are when asked for the first time, and answers with nothing
+@@ -142,6 +159,7 @@ unsafe fn touches_letter(cursor: &Object) -> Option<bool> {
+         std::thread::sleep(Duration::from_millis(10));
+         found = places(&letter)?;
+     }
++    note(&format!("letter at {found:?}"));
+     Some(found.iter().any(|place| follows(at, *place)))
+ }
+ 
