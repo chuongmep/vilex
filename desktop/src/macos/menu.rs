@@ -15,6 +15,8 @@ const NOTICE_END_TAG: isize = 103;
 thread_local! {
     static BUTTON: Cell<Ptr> = const { Cell::new(null_mut()) };
     static MENU: Cell<Ptr> = const { Cell::new(null_mut()) };
+    /// what the icon shows now
+    static DRAWN: Cell<Option<Mode>> = const { Cell::new(None) };
 }
 
 /// Creates the icon and the menu. refresh sets the labels and check marks
@@ -137,11 +139,17 @@ unsafe extern "C" fn on_reopen(_: Ptr, _: Ptr, _: Ptr, _: i8) -> i8 {
     1
 }
 
+/// The icon shows another state than the one Vilex types in
+pub fn is_outdated() -> bool {
+    DRAWN.get() != Some(with(|a| a.mode()))
+}
+
 /// Redraws the icon, labels and check marks from the current state
 pub unsafe fn refresh() {
     const IMAGE_ONLY: usize = 1;
     const IMAGE_LEFT: usize = 2;
     let (mode, english, skipping) = with(|a| (a.mode(), a.english(), a.is_skipping()));
+    DRAWN.set(Some(mode));
     let wait = !keyboard::is_ready();
     let warnings = warnings::now();
     let blocked = warnings.blocked_by.map(|app| blocked_text(&app, english));

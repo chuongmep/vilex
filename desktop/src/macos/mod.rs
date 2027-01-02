@@ -28,7 +28,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Check every this many seconds whether the Accessibility permission was granted or taken away
+/// Check every this many seconds whether the Accessibility permission was granted or taken away,
+/// and whether the icon still shows the right state
 const PERMISSION_CHECK_EVERY: f64 = 1.0;
 /// Wait at most this long for another copy to stop
 const STOP_WAIT: Duration = Duration::from_secs(3);
@@ -167,6 +168,7 @@ unsafe extern "C" fn on_change(_: Ptr, _: Ptr, _: Ptr) {
 
 unsafe extern "C" fn on_timer(_: Ptr, _: Ptr) {
     keyboard::check();
+    keyboard::follow();
 }
 
 pub fn allowed() -> Option<bool> {
