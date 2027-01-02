@@ -1,6 +1,11 @@
 //! Event tap: receives keys and mouse for the whole computer, fixes text with synthetic keys.
 
-use super::{ffi::*, focus, menu::refresh, spotlight};
+use super::{
+    ffi::*,
+    focus,
+    menu::{self, refresh},
+    spotlight,
+};
 use crate::app::{
     carrier, is_browser, needs_clear, one_letter_a_key, with, App, FrontApp, Held, Item, Key, Mod,
     Tap, CLEAR, DOUBLE_MS,
@@ -167,12 +172,18 @@ unsafe extern "C" fn check_once(_: Ptr, _: Ptr) {
     check();
 }
 
-unsafe extern "C" fn on_event(proxy: Ptr, kind: u32, event: Ptr, _: Ptr) -> Ptr {
-    // the window just changed something, or the computer changed its input method
+/// Takes over what the settings window just changed and the input method the computer uses now, and shows it in the menu
+/// bar. Called at each key and click, and regularly, so that the icon is right before the next key too
+pub unsafe fn follow() {
     let other = uses_other_ime();
-    if with(|a| a.sync() | a.yield_to_system(other)) {
+    let changed = with(|a| a.sync() | a.yield_to_system(other));
+    if changed || menu::is_outdated() {
         refresh();
     }
+}
+
+unsafe extern "C" fn on_event(proxy: Ptr, kind: u32, event: Ptr, _: Ptr) -> Ptr {
+    follow();
     match kind {
         KEY_DOWN => {
             if handle_key(proxy, event) {
